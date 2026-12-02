@@ -165,6 +165,13 @@ push_data.py       run after every session: commits the files of data/ BY NAME
                    into a sparse data-only checkout next to it. Skips
                    folders (*_snr/), robot_* and BROWSERTEST_*. DECISIONS 28.
 
+make_premixed_     writes stimuli/snr3/: the 192 SFT tokens pre-mixed at +3 dB,
+  stimuli.py       one fixed noise sample each, with manifest.csv (seed, sha256).
+                   For listening and for use outside PsychoPy. The experiment
+                   does NOT play them: it still mixes per presentation, so the
+                   probe never shares a waveform with the studied item.
+                   DECISIONS 29.
+
 sft_noise.py       SFT counterpart of snr_runtime: mixes the consonant
                    tokens into speech-shaped noise at ONE session-wide SNR
                    (`SND_SNR_DB` in SFT_WM_nochange_EN.py, 3.0 dB since
