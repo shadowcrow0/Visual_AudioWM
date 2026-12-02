@@ -21,6 +21,11 @@ included), and the GitHub login of 1c.
 Python route A below (step 2) is what `setup_pymc_coder.bat` does and what the lab machine uses. Python route B is
 new and untested on Windows. Report what breaks, with the exact line.
 
+`push_data.py` (the "after every session" step): its tests ran here against local stand-in repositories (new files,
+changed files, the public repository refused, no network, newer commits on the remote); against GitHub, `--setup` and
+`--dry-run` ran from a checkout of the private repository and from a clone of the public bundle, and nothing was
+pushed by them. **Not tested:** a real push of participant data from an experiment machine, and the login steps.
+
 ```
  VAWM_run\
     Visual_AudioWM\     SFT_WM_nochange_EN.py, sound_perception_EN.py, adaptive_vawm_EN.py, sft_noise.py,
@@ -113,8 +118,8 @@ every sound without noise, and the guides inside the bundle are the older ones. 
 shown `3.0` since. The value shows up a second time in step 5, in group `[8]` of
 `debug_adaptivesft_EN.py`.
 
-Participant data in `Visual_AudioWM\data\` never go into the public VAWM_run repository; they go back to the
-private Visual_AudioWM repository (commit them in a 1c checkout, or copy the files off a route-1 machine).
+Participant data in `Visual_AudioWM\data\` never go into the public VAWM_run repository; `& $py push_data.py` sends
+them to the private Visual_AudioWM repository after every session, from either route (step 6b).
 
 ## 2. Choose the Python: `$py`
 
@@ -223,7 +228,7 @@ device properties); they change the noise.
 ```powershell
 & $py debug_adaptivesft_EN.py
 $LASTEXITCODE                              # 0 = everything passed
-& $py -m pytest -q tests                   # 36 tests, about half a minute; route 2 (1c) only, the bundle has no tests\
+& $py -m pytest -q tests                   # 45 tests, under a minute; route 2 (1c) only, the bundle has no tests\
 ```
 
 Nine numbered groups `[0]`–`[8]`: environment and packages, `adaptiveSFT` found, imports, which calibration methods
@@ -239,16 +244,21 @@ must show `SND_SNR_DB = 3.0 (every sound mixed at that SNR)`. That line gets a `
 & $py SFT_WM_nochange_EN.py --robot --quick
 
 # pure perception, no memory load
-& $py sound_perception_EN.py --require-headphones                          # ~7 min, fixed 80 pairs + 40 same, clean speech
-& $py sound_perception_EN.py --axis dprime --snr 3 --require-headphones    # the experiment's axis, in +3 dB noise
+& $py sound_perception_EN.py --require-headphones; & $py push_data.py                          # ~7 min, fixed 80 pairs + 40 same, clean speech
+& $py sound_perception_EN.py --axis dprime --snr 3 --require-headphones; & $py push_data.py    # the experiment's axis, in +3 dB noise
 
 # SFT experiment: colour calibration -> sound calibration -> practice -> 6 blocks
-& $py SFT_WM_nochange_EN.py --require-headphones
+& $py SFT_WM_nochange_EN.py --require-headphones; & $py push_data.py
 
 # GRT experiment
 & $py snr_runtime.py                                 # noise-mixer self-check
-& $py GRTv3_ada_EN.py
+& $py GRTv3_ada_EN.py; & $py push_data.py
 ```
+
+`; & $py push_data.py` sends the session's files to the private GitHub repository as soon as the window closes
+(step 6b). The self-test line has none: `robot_*` files are never sent. The `.bat` files of the bundle
+(`4_…`, `4c_…`, `5_run_experiment.bat`, `6_run_grt.bat`) do the same at their end, and `7_push_data.bat` does only
+the push.
 
 `--robot --quick` overwrites `data\robot_simple_*`, which are tracked in the source repository; in a route-2 (1c)
 checkout run `git checkout -- data/` afterwards (the bundle ignores `data\`; nothing to restore there).
@@ -266,12 +276,56 @@ Output lands in `Visual_AudioWM\data\`:
  <id>_simple_calib.json                                fitted L / H per dimension, 50 % point and plateau with intervals, warnings
  <id>_simple_main.csv                                  main-task probes
  <id>_SFT_WM_<date>.csv / .psydat / .log               PsychoPy's standard files
- <id>_snr\                                             the mixed wavs; delete after copying the csv files
+ <id>_snr\                                             the mixed wavs; never pushed, delete when the disk fills up
                                                        (each is rebuildable from the SNR and seed logged in its row)
 ```
 
-Participant data go back to the private Visual_AudioWM repository, never into the public VAWM_run repository
-(step 1d).
+## 6b. After every session: the data go to GitHub
+
+Every participant command in this guide ends with `; & $py push_data.py`. The `;` matters: it runs the push whether
+the session finished or was ended with `Esc` (which still saves what was collected).
+
+```powershell
+& $py push_data.py              # commit every new or changed file of data\ and push it to the PRIVATE repository
+& $py push_data.py --dry-run    # only list what would be sent
+& $py push_data.py --setup      # once per machine: make the private checkout it pushes through, and test the login
+```
+
+What it does (`push_data.py`, docstring at the top):
+
+- **Where the data go.** Only to `shadowcrow0/Visual_AudioWM`, the private repository. Before it commits anything it
+  reads the remote of the repository it is about to use and stops if that is not Visual_AudioWM
+  (`push_data.py:92`); a checkout of the public VAWM_run is refused by name.
+- **From a route-2 (1c) checkout of the source repositories** it commits the files of `data\` in that checkout and
+  pushes the branch it is on. If the checkout has unpushed commits that are not data, it commits the data and leaves
+  the push to you, so that unfinished code is not published because a session ended (`push_data.py:190`).
+- **From the public bundle** (`data\` is ignored there on purpose) it copies the files into a second, small
+  checkout of the private repository and pushes from that. The checkout is made on first use next to the bundle
+  folder, as `Visual_AudioWM_data\`, and holds only `data\` (no stimuli). To keep it somewhere else, write the path
+  into `data_repo_path.txt` next to `push_data.py` before the first run.
+- **What is sent:** the `.csv`, `.json`, `.psydat`, `.log` and `.npy` files directly in `data\`, added by name.
+  **Not sent:** folders (the mixed wavs in `data\<id>_snr\`, about 130 MB a session and rebuildable from the seeds in
+  each row), `robot_*` and `BROWSERTEST_*` files (`push_data.py:48`–`49`).
+- **Same participant id twice.** `<id>_simple_calib.json` and `<id>_simple_main.csv` carry no date, so a second
+  session under the same id replaces them. The script pushes that as a change and prints the file as `CHANGED`; the
+  earlier version stays in the repository's history. Better: give every session its own id.
+- **No network.** Every git call has a time limit of 3 minutes. If the push fails the script says `NOT pushed`, the
+  files stay in `data\`, and the next `& $py push_data.py` sends them along.
+
+The last line tells you what happened: `pushed to … commit abc1234: 5 new, 0 changed`, or `nothing new`, or
+`NOT pushed` with the reason. **Read it before the participant's files are deleted or the machine is handed on.**
+
+**Once per machine: the login.** The push needs git and a GitHub account that may write to the private repository.
+```powershell
+winget install --id Git.Git -e          # if `git --version` fails; then open a new PowerShell window
+& $py push_data.py --setup              # a browser window asks you to sign in to GitHub (Git Credential Manager);
+                                        # expect:  login: accepted for pushing
+```
+
+Git for Windows keeps the login in the Windows Credential Manager, so the sign-in is asked once per Windows user.
+A machine set up without git (step 1b) needs the `winget` line: the experiment runs without git, the push does not.
+On a shared lab machine do not store your main GitHub password: make a fine-grained personal access token that is
+limited to the one repository `Visual_AudioWM` with *Contents: read and write*, and sign in with that.
 
 ## 7. The knobs, and where they live
 
@@ -289,6 +343,10 @@ The reasons behind every value are in `DECISIONS.md` of the source repository; t
 
 | symptom | cause | fix |
 |---|---|---|
+| `[push_data] NOT pushed` | no network, or the login was not accepted (the lines above it say which) | nothing is lost; fix it and run `& $py push_data.py` again |
+| `[push_data] git is not installed` | the machine was set up by step 1b | `winget install --id Git.Git -e`, new window, `& $py push_data.py --setup` |
+| `[push_data] REFUSED` | the checkout it would use does not push to Visual_AudioWM | check `data_repo_path.txt`; it must not point at the VAWM_run folder |
+| `[push_data] … also has unpushed commits that are not data` | a 1c checkout with your own unpushed work | the data are committed; `git push` when your work is ready |
 | `pip` SSL / proxy errors | institutional network | add `--proxy http://...` to the pip line, or install from a hotspot once |
 | `ModuleNotFoundError: pymc` when run from Coder but not from the terminal (route A) | `PYTHONUSERBASE` differs | step 2 route A: use the folder Coder prints, redo step 3 |
 | `No module named pip` (route B) | the venv was made without `--seed` | `& $py -m ensurepip --upgrade` |

@@ -71,8 +71,10 @@ data row (`audio_device`).
 cd Visual_AudioWM
 
 # Builder version (branch main)
-python GRTv3_ada_EN.py                          # dialog: participant, session; needs a headphone-like device
-python GRTv3_ada_EN.py --audio-device "USB Audio"
+python GRTv3_ada_EN.py; python push_data.py     # dialog: participant, session; needs a headphone-like device
+python GRTv3_ada_EN.py --audio-device "USB Audio"; python push_data.py
+                                                # push_data.py: the session's files go to the private GitHub repository
+                                                # (RUN_ON_LINUX.md §5b; one-time login there; the *_snr/ folders are not sent)
 python GRTv3_ada_EN.py --pilot                  # windowed 1024×768, participant id 'pilot'
 python GRTv3_ada_EN.py --list-audio             # only list devices and exit
 
