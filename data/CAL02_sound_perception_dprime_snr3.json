@@ -1,5 +1,5 @@
 {
-  "participant": "P20261201_151106",
+  "participant": "CAL02",
   "axis": "acoustic",
   "snr_db": 3.0,
   "source": "pavlovia",
@@ -78,5 +78,5 @@
   "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:161.0) Gecko/20100101 Firefox/161.0",
   "test_maxtrials": null,
   "seeds_repaired_from_plan": 0,
-  "source_file": "P20261201_151106_calib_pilot_2026-12-01_15h38.csv"
+  "source_file": "CAL02_calib_pilot_2026-12-01_15h38.csv"
 }

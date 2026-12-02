@@ -1,6 +1,6 @@
 """線上校準前測：兩場（不同 SNR）的命中率和換算曲線畫在同一張圖上。
 
-    python analyze/calib_pilot_compare_fig.py [--a P20261201_151106:3] [--b CAL01:6]
+    python analyze/calib_pilot_compare_fig.py [--a CAL02:3] [--b CAL01:6]
 
 讀：data/<id>_sound_perception_dprime_snr<dB>.csv（online/pavlovia_to_perception_csv.py 轉好的；x_acoustic 是該場 SNR 下的頻譜圖差別）
 算：每一場的換算曲線  P(答不一樣 | x) = FA + (1 - FA - lam) / (1 + exp(-(x - x50)/s))，FA 用「相同」題量到的誤報（不擬合），
@@ -42,7 +42,7 @@ def session(spec):
 
 
 if __name__ == "__main__":
-    A, B = session(arg("--a", "P20261201_151106:3")), session(arg("--b", "CAL01:6"))
+    A, B = session(arg("--a", "CAL02:3")), session(arg("--b", "CAL01:6"))
     out = C.out_dir(None); plt = C.setup_plot()
     json.dump([A, B], open(os.path.join(out, "calib_pilot_compare.json"), "w"), indent=1)
     fig, ax = plt.subplots(figsize=(8, 4.8)); xs = np.linspace(0, 8.6, 300)

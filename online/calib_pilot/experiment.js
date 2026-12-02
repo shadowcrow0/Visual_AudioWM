@@ -99,7 +99,9 @@ Promise.resolve(participantId()).then(who => {
     if (lost.length) fatal(`${lost.length} of the ${want.length} sounds are not in the uploaded <code>bundles/</code> files (first one: <code>${lost[0]}</code>).`);
     document.body.innerHTML = "";
     window.__hp = cond.headphone_check;   // test hook: lets an automated driver answer the headphone check
-    jsPsych.data.addProperties({ participant: PID, design: cond.design, plan_seed: cond.plan_seed, snr_db: cond.snr_db, order_seed: String(ORDER_SEED),
+    // snr_db is NOT a session property since version 3 (two SNRs in one session): jsPsych writes properties over a trial's own data,
+    // so a session-wide snr_db would replace the trial's. It is written per pair trial below.
+    jsPsych.data.addProperties({ participant: PID, design: cond.design, plan_seed: cond.plan_seed, order_seed: String(ORDER_SEED),
                                  id_source: who.id_source,
                                  test_maxtrials: MAX_TRIALS === null ? "" : MAX_TRIALS, user_agent: navigator.userAgent });
     let order = shuffled(cond.trials.length, ORDER_SEED);
@@ -158,7 +160,8 @@ Promise.resolve(participantId()).then(who => {
       if (k > 0 && k % BREAK_EVERY === 0)
         timeline.push(page(`<p>Part ${k / BREAK_EVERY} of ${nBlocks} is done. Take a short break if you like.</p><p>Press the space bar to continue.</p>`));
       const t = cond.trials[idx];
-      const base = { task: "pair", trial: k + 1, row: t.row, is_same: t.is_same, consonant: t.consonant, foil: t.foil, talker: t.talker, group: t.group,
+      const base = { task: "pair", trial: k + 1, row: t.row, snr_db: t.snr_db !== undefined ? t.snr_db : cond.snr_db,   // v3 rows carry their own SNR; v1 / v2 have one for the session
+                     is_same: t.is_same, consonant: t.consonant, foil: t.foil, talker: t.talker, group: t.group,
                      pair: t.pair, pair_type: t.pair_type, voicing_only: t.voicing_only, x_acoustic: t.x_acoustic, x_acoustic_pair: t.x_acoustic_pair,
                      bin: t.bin, mn_dprime: t.mn_dprime, feature_distance: t.feature_distance,
                      snd1: t.snd1, snd2: t.snd2, seed1: String(t.seed1), seed2: String(t.seed2) };
