@@ -234,6 +234,16 @@
 - **線上前測**：Pavlovia 那邊的資料不經過這支腳本自動回來；下載檔案、轉檔之後同樣執行 `python push_data.py`（`online/calib_pilot/README.md`「轉檔與分析」）。
 - **在哪**：`push_data.py`；`tests/test_push_data.py`；`RUN_ON_LINUX.md` §5b、`RUN_ON_MAC.md` §6b、`RUN_ON_WINDOWS_CLI.md` step 6b；`make_run_bundle.py` 的 `FILES`。
 
+## 29. 192 個子音音檔預先混成 +3 dB 放進 repo：`stimuli/snr3/`（2026-12-02）
+- **決定**：新增 `make_premixed_stimuli.py`，把 12 位說話者 × 16 個子音 = 192 個音檔各混一份 +3 dB 的語音形噪音，存成 `stimuli/snr3/<原檔名>.wav`，連同 `manifest.csv`（來源檔、SNR、種子、實際 SNR、長度、sha256）一起進版控。使用者 12-02 指定。
+- **做法和實驗完全相同**：直接呼叫 `sft_noise.rebuild`（`make_premixed_stimuli.py:75`），所以噪音頻譜、SNR 的定義、前導 150 ms / 尾 100 ms、輸出音量都是實驗用的那一套。種子 = `sft_noise.seed_for("premix", 來源檔, SNR, 版本)`（`:73`），每台機器產生的檔相同。
+- **實驗沒有改成播這些檔**：`SFT_WM_nochange_EN.py` 仍然在執行時即時混音，每一次呈現用不同的種子（第 24 條）。原因：每個音檔只有一份固定噪音的話，探測音和學過的那個音會是**同一段波形**，「有沒有出現過」可以靠噪音的紋路回答，不必聽子音。要拿這些檔去跑實驗，至少要兩個版本（`--versions 2`），而且學習項目和它的探測不能用同一個版本。這一點寫在腳本檔頭和資料夾裡的 README。
+- **用途**：不必跑 PsychoPy 或混音程式就能聽、能檢查、能放進網頁或簡報；「+3 dB 聽起來是什麼樣」從此是一個檔，不是一句描述。
+- **大小**：192 個檔共 5.4 MB（乾淨的原檔 5.0 MB）。
+- **驗證**：192 個檔的實際 SNR 都是 3.000 dB，長度 0.81–0.93 秒（都小於實驗播放的 1 秒）；`python make_premixed_stimuli.py --check` 逐檔重混、比對 sha256，全部逐位元相同；`tests/test_premixed_stimuli.py` 2 項。沒有人實際聽過這批檔來確認聽感。
+- **圖**：`review/figures/fig46_premixed_snr3_before_after.png`（`analyze/premixed_stimuli_fig.py`）：同一個音節加噪前後的波形和頻譜圖。
+- **在哪**：`make_premixed_stimuli.py`；`stimuli/snr3/`；其他 SNR 用 `--snr`（寫到 `stimuli/snr<dB>/`）。`make_run_bundle.py` 會把整個 `stimuli/` 複製到公開的 bundle，所以這批檔也會在那裡。
+
 ## 還沒決定的
 - ~~反解負根與 clip 規則~~ → 第 25 條定案（中位數、50% 點、L ≥ H 時推 H）。
 - **記憶負荷**：11-03 在 2 色 + 2 音負荷下聲音全部層級都在猜測率，純知覺卻在 d′ ≥ 2 全對。尺換成 d′ 後這個問題還在；要不要先只記聲音、縮短保留時間、或降項目數，使用者 11-10 表示目標數不改，其餘未定。
@@ -257,5 +267,5 @@
 2. 想改任何數字：先讀對應那一條的「為什麼」，再照最後那張表先跑測試、再改、再跑測試。
 3. 改了遮蔽（第 13 條）或作業形式（第 10 條）之後，之前校過的受試者要重校。
 4. 行號對不上時，用 grep 搜「在哪」裡的名字（例如 `grep -n alpha2_rule adaptive_vawm_EN.py`），不要猜。
-5. 「還沒決定的」如果有一天要定案，接著第 28 條往下加，格式照舊。
+5. 「還沒決定的」如果有一天要定案，接著第 29 條往下加，格式照舊。
 6. 改檔案結構、搬檔案、加常數之前先讀 `ARCHITECTURE.md`。

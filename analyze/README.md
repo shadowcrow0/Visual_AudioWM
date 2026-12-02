@@ -112,3 +112,7 @@ python analyze/<name>.py --help                           # 每支都有
 ## 沒有收進來的
 
 session 裡還有一批純示意、不讀受試者資料的畫圖腳本（模擬為什麼地板不是 50%、層級怎麼選、連結函數形狀），以及被後來版本取代的中間版本（refit / refit2 / refit3、bias、nob0、ppinv、linear、cmp_links、satexp —— 內容已併進上面三支 PyMC 程式）。論文附錄用的圖（`review/paper/figures/fig1-18`）有幾張是那些示意腳本畫的，這裡不重現。
+
+## 預先混好的音檔長什麼樣
+
+`premixed_stimuli_fig.py [--token T01_sh3] [--snr 3]`：同一個音節在 `stimuli/` 與 `stimuli/snr3/` 的波形和頻譜圖並排，寫出 `review/figures/fig46_premixed_snr3_before_after.png`。只畫圖，不做統計。音檔由根目錄的 `make_premixed_stimuli.py` 產生（DECISIONS 29）。
