@@ -20,7 +20,7 @@ SFT = os.path.join(os.path.dirname(HERE), "adaptiveSFT")
 OUT = os.path.join(HERE, "VAWM_run.zip")
 
 FILES = ["SFT_WM_nochange_EN.py", "sound_perception_EN.py", "adaptive_vawm_EN.py", "audio_pick.py", "consonant_distance.py",
-         "debug_adaptivesft_EN.py", "sft_noise.py", "setup_pymc_coder.bat", "RUN_ON_LINUX.md",
+         "debug_adaptivesft_EN.py", "sft_noise.py", "push_data.py", "setup_pymc_coder.bat", "RUN_ON_LINUX.md",
          # GRTv3_ada (the GRT experiment; same audio_pick, no PyMC): script + Psi + SNR mixing + colour LUT + Linux note
          "GRTv3_ada_EN.py", "AGRT.py", "snr_audio.py", "snr_runtime.py", "agrt_colour_lut.json", "RUN_GRTv3_ON_LINUX.md", "RUN_ON_MAC.md", "RUN_ON_WINDOWS_CLI.md"]
 README = """# VAWM_run — how to run the experiment on a new PC
@@ -50,7 +50,14 @@ Keep `VAWM_run/` and `adaptiveSFT/` side by side (as unzipped).
        python SFT_WM_nochange_EN.py --robot --quick    <- simulated participant, no window, a few minutes
 
 Data land in `data/`: `<id>_simple_calib_trials.csv`, `<id>_simple_calib.json`, `<id>_simple_main.csv`,
-plus PsychoPy's `<id>_SFT_WM_<date>.csv / .psydat / .log`. Copy the whole `data/` folder back.
+plus PsychoPy's `<id>_SFT_WM_<date>.csv / .psydat / .log`.
+
+6. After every session, send the data to the private GitHub repository (never to the public one; the script checks):
+
+       python push_data.py                             <- once per machine first:  python push_data.py --setup
+
+   It prints `pushed to ...`, `nothing new` or `NOT pushed` with the reason; if it could not push, nothing is lost and
+   the next run sends the files along.
 
 Since 2026-11-26 every speech sound in the SFT experiment is mixed into speech-shaped noise at +3 dB
 (`SND_SNR_DB = 3.0`); the mixed wavs go to `data/<id>_snr/` and can be deleted after the csv files are copied.

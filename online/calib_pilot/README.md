@@ -78,7 +78,7 @@ online/calib_pilot/                 上傳這個資料夾裡的 15 個檔（每�
    stim/                            產生 bundles 用的 666 個 wav（不用上傳；不進 git）
 online/make_calib_pilot_stimuli.py  產生 stim/、conditions.json、design.*（固定的 PLAN_SEED，結果可重現）
 online/pack_stimuli.py calib_pilot  stim/ → bundles/
-online/pavlovia_to_perception_csv.py   資料檔 → data/<id>_sound_perception_dprime_snr6.csv + .json
+online/pavlovia_to_perception_csv.py   資料檔 → data/<id>_sound_perception_dprime_snr<dB>.csv + .json（之後 `python push_data.py` 推到私有 repo）
 online/calib_pilot_browser_test.js  用無頭瀏覽器把整場跑一遍的測試程式（不用上傳）
 online/calib_pilot_failure_test.js  檔案壞掉時頁面會怎樣：六種損壞各跑一次（不用上傳）
 online/check_pavlovia_deploy.py     上傳後的驗證：把 Pavlovia 上的 15 個檔和這個資料夾逐一比對
@@ -169,7 +169,9 @@ Pavlovia 的橋接程式沿用 `snr_pilot` 的寫法（`index.html` 載入 `http
 ## 轉檔與分析
 
 ```bash
-python online/pavlovia_to_perception_csv.py <下載的檔>.csv              # 寫 data/<id>_sound_perception_dprime_snr6.csv 與 .json
+cp <下載的檔>.csv data/                                                  # 原始檔也留一份在 data/（CAL01 的是 data/CAL01_calib_pilot_2026-11-26_04h10.csv）
+python online/pavlovia_to_perception_csv.py data/<下載的檔>.csv         # 寫 data/<id>_sound_perception_dprime_snr<dB>.csv 與 .json（第 2 版是 snr3，第 1 版 snr6）
+python push_data.py                                                      # 每做完一位就推到私有 repo（DECISIONS 28）；原始檔和轉好的檔一起上去
 python analyze/acoustic_scale_validate.py --participant <id> --snrs 6    # 三把尺的排序力；寫 analyze/out/acoustic_scale_trials_<id>.csv
 python analyze/acoustic_scale_listener_curve.py --participant <id>       # 換算曲線：x50、x90、區間
 python analyze/acoustic_scale_criteria.py --participants <id> --fit-points   # C1、C5（含實驗自己的校準擬合，需要 PyMC）

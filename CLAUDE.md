@@ -158,6 +158,13 @@ snr_runtime.py     the thin layer between snr_audio and the experiment:
 audio_device.py    resolves the output device BY NAME, never by index
                    (indices shift between machines and across replugging).
 
+push_data.py       run after every session: commits the files of data/ BY NAME
+                   and pushes them to the private repository. Refuses any
+                   checkout whose origin is not Visual_AudioWM (the run
+                   bundle VAWM_run is public). From the bundle it copies
+                   into a sparse data-only checkout next to it. Skips
+                   folders (*_snr/), robot_* and BROWSERTEST_*. DECISIONS 28.
+
 sft_noise.py       SFT counterpart of snr_runtime: mixes the consonant
                    tokens into speech-shaped noise at ONE session-wide SNR
                    (`SND_SNR_DB` in SFT_WM_nochange_EN.py, 3.0 dB since

@@ -100,8 +100,8 @@ route-1 clone showed `2026-11-24` and `None`; the bundle was refreshed later the
 (commit `67a437f`) and has shown `3.0` since. The value shows up a second time in §4, in group `[8]` of
 `debug_adaptivesft_EN.py`.
 
-Participant data in `Visual_AudioWM/data/` never go into the public VAWM_run repository; they go back to the
-private Visual_AudioWM repository (commit them in a route-2 checkout, or copy the files off a route-1 machine).
+Participant data in `Visual_AudioWM/data/` never go into the public VAWM_run repository; `python push_data.py` sends
+them to the private Visual_AudioWM repository after every session, from either route (§6b).
 
 ## 1. Install (once per Mac, about 10 min, needs internet)
 
@@ -176,7 +176,7 @@ The device name goes into every data row (`audio_device`).
 cd Visual_AudioWM
 python debug_adaptivesft_EN.py      # SFT: nine groups [0]-[8]; packages, adaptiveSFT found, simulated calibration, a short PyMC fit, audio device, noise mixer
 python snr_runtime.py               # GRT: mixes a few stimuli at exact SNRs and verifies the realised SNR (~1 s)
-python -m pytest -q tests           # 36 tests, about half a minute; route 2 only, the bundle has no tests/
+python -m pytest -q tests           # 45 tests, under a minute; route 2 only, the bundle has no tests/
 ```
 
 Every line of the first one should start with `✔`; a `✘` line prints the fix. It ends with
@@ -189,10 +189,17 @@ means an old bundle (§0).
 ```bash
 cd Visual_AudioWM
 python SFT_WM_nochange_EN.py --robot --quick           # self-test with a simulated participant, no window, under a minute
-python sound_perception_EN.py --require-headphones     # ~7 min: fixed 80-pair table + 40 same, no memory load, clean speech
-python sound_perception_EN.py --axis dprime --snr 3 --require-headphones   # the same test on the experiment's axis, in +3 dB noise
-python SFT_WM_nochange_EN.py --require-headphones      # colour calibration -> sound calibration -> practice -> 6 blocks
+
+# ~7 min: fixed 80-pair table + 40 same, no memory load, clean speech
+python sound_perception_EN.py --require-headphones; python push_data.py
+# the same test on the experiment's axis, in +3 dB noise
+python sound_perception_EN.py --axis dprime --snr 3 --require-headphones; python push_data.py
+# colour calibration -> sound calibration -> practice -> 6 blocks
+python SFT_WM_nochange_EN.py --require-headphones; python push_data.py
 ```
+
+`; python push_data.py` sends the session's files to the private GitHub repository as soon as the window closes
+(§6b). The self-test line has none: `robot_*` files are never sent.
 
 `--robot --quick` overwrites `data/robot_simple_*`; those files are tracked in the source repository, so in a
 route-2 checkout run `git checkout -- data/` afterwards (the bundle ignores `data/`; nothing to restore there).
@@ -210,23 +217,77 @@ Output in `data/`:
  <id>_simple_calib.json                                fitted L / H for colour (dE) and sound (d'), intervals, warnings
  <id>_simple_main.csv                                  main-task probes
  <id>_SFT_WM_<date>.csv / .psydat / .log               PsychoPy's standard files (all phases)
- <id>_snr/                                             the mixed wavs; delete after copying the csv files
+ <id>_snr/                                             the mixed wavs; never pushed, delete when the disk fills up
 ```
 
 ## 6. GRT experiment (per participant)
 
 ```bash
 cd Visual_AudioWM
-python GRTv3_ada_EN.py                          # ~75–90 min: 72 colour + 72 sound Psi trials → 15 practice → 576 main
-python GRTv3_ada_EN.py --pilot                  # windowed 1024×768, id 'pilot'
-python GRTv3_ada_EN.py --audio-device "External Headphones"
+# ~75–90 min: 72 colour + 72 sound Psi trials → 15 practice → 576 main
+python GRTv3_ada_EN.py; python push_data.py
+python GRTv3_ada_EN.py --audio-device "External Headphones"; python push_data.py
+python GRTv3_ada_EN.py --pilot                  # windowed 1024×768, id 'pilot'; push it or not, as you like
 
 # modular version (route 2 only: git checkout modular): same flags, plus
 python GRTv3_ada_modular.py --no-headphone-check
 ```
 
 No PyMC needed. Output `data/<id>_GRTv3_ada_<date>.csv/.psydat/.log`, `data/<id>_GRTv3_ada_<date>_snr/` (every wav
-played, ~130 MB — delete after copying the csv; each is rebuildable from the logged seed + dB), `…_posterior*.npy`.
+played, ~130 MB — never pushed; each is rebuildable from the logged seed + dB), `…_posterior*.npy`.
+
+## 6b. After every session: the data go to GitHub
+
+Every participant command in this guide ends with `; python push_data.py`. The `;` matters: it runs the push whether
+the session finished or was ended with `Esc` (which still saves what was collected).
+
+```bash
+python push_data.py              # commit every new or changed file of data/ and push it to the PRIVATE repository
+python push_data.py --dry-run    # only list what would be sent
+python push_data.py --setup      # once per machine: make the private checkout it pushes through, and test the login
+```
+
+What it does (`push_data.py`, docstring at the top):
+
+- **Where the data go.** Only to `shadowcrow0/Visual_AudioWM`, the private repository. Before it commits anything it
+  reads the remote of the repository it is about to use and stops if that is not Visual_AudioWM
+  (`push_data.py:92`); a checkout of the public VAWM_run is refused by name.
+- **From a route-2 checkout of the source repositories** it commits the files of `data/` in that checkout and
+  pushes the branch it is on. If the checkout has unpushed commits that are not data, it commits the data and leaves
+  the push to you, so that unfinished code is not published because a session ended (`push_data.py:190`).
+- **From the public bundle** (`data/` is ignored there on purpose) it copies the files into a second, small
+  checkout of the private repository and pushes from that. The checkout is made on first use next to the bundle
+  folder, as `Visual_AudioWM_data/`, and holds only `data/` (no stimuli). To keep it somewhere else, write the path
+  into `data_repo_path.txt` next to `push_data.py` before the first run.
+- **What is sent:** the `.csv`, `.json`, `.psydat`, `.log` and `.npy` files directly in `data/`, added by name.
+  **Not sent:** folders (the mixed wavs in `data/<id>_snr/`, about 130 MB a session and rebuildable from the seeds in
+  each row), `robot_*` and `BROWSERTEST_*` files (`push_data.py:48`–`49`).
+- **Same participant id twice.** `<id>_simple_calib.json` and `<id>_simple_main.csv` carry no date, so a second
+  session under the same id replaces them. The script pushes that as a change and prints the file as `CHANGED`; the
+  earlier version stays in the repository's history. Better: give every session its own id.
+- **No network.** Every git call has a time limit of 3 minutes. If the push fails the script says `NOT pushed`, the
+  files stay in `data/`, and the next `python push_data.py` sends them along.
+
+The last line tells you what happened: `pushed to … commit abc1234: 5 new, 0 changed`, or `nothing new`, or
+`NOT pushed` with the reason. **Read it before the participant's files are deleted or the machine is handed on.**
+
+**Once per machine: the login.** The push needs git and a GitHub account that may write to the private repository.
+```bash
+brew install gh
+gh auth login                     # choose GitHub.com, HTTPS, and sign in
+gh auth setup-git                 # lets git use that login
+python push_data.py --setup       # expect:  login: accepted for pushing
+```
+
+With an SSH key instead of `gh`: `VAWM_DATA_URL=git@github.com:shadowcrow0/Visual_AudioWM.git python push_data.py --setup`
+(the variable is only needed for that first call from the bundle; the checkout remembers the address).
+On a shared lab machine do not store your main GitHub password: make a fine-grained personal access token that is
+limited to the one repository `Visual_AudioWM` with *Contents: read and write*, and sign in with that.
+
+`push_data.py` (the "after every session" step): its tests ran here against local stand-in repositories (new files,
+changed files, the public repository refused, no network, newer commits on the remote); against GitHub, `--setup` and
+`--dry-run` ran from a checkout of the private repository and from a clone of the public bundle, and nothing was
+pushed by them. **Not tested:** a real push of participant data from an experiment machine, and the login steps.
 
 ## 7. Editing parameters in vim — where the knobs are
 
@@ -253,13 +314,16 @@ only (route 2 in §0).
 - Fullscreen on a laptop with an external display: screen 0 is the one macOS calls main; the scripts open there.
 - `Esc` ends a session and saves what was collected (both experiments).
 - Keep `data/` on the local disk, not iCloud Drive or OneDrive: both experiments write a wav for every sound played.
-- Participant data go back to the private Visual_AudioWM repository, never into the public VAWM_run repository
-  (§0).
+- Participant data go to the private Visual_AudioWM repository after every session (§6b), never into the public
+  VAWM_run repository.
 
 ## 9. If something fails
 
 | symptom | cause | fix |
 |---|---|---|
+| `[push_data] NOT pushed` | no network, or the login was not accepted (the lines above it say which) | nothing is lost; fix it and run `python push_data.py` again |
+| `[push_data] REFUSED` | the checkout it would use does not push to Visual_AudioWM | check `data_repo_path.txt`; it must not point at the VAWM_run folder |
+| `[push_data] … also has unpushed commits that are not data` | a route-2 checkout with your own unpushed work | the data are committed; `git push` when your work is ready |
 | the `OK` line in §1 shows Python 3.13 or newer | the venv was made without `--python 3.12` | delete `~/venv-vawm`, redo §1 |
 | `ModuleNotFoundError: No module named 'psychopy'` | the venv is not active in this terminal | `source ~/venv-vawm/bin/activate` |
 | every trial times out, keys do nothing | Input Monitoring not granted | §2, then quit and reopen the terminal |

@@ -222,6 +222,18 @@
 - **驗證**：212 個音檔在 3.0 dB 的實際 SNR 全部是 3.000；`python sft_noise.py` 自檢與 `pytest tests/`（36 項）通過。PsychoPy 不在開發容器裡，實驗本身沒有在這裡跑過。
 - **在哪**：`SFT_WM_nochange_EN.py:51`。實驗機要重新打包（`make_run_bundle.py`）才會生效。
 
+## 28. 每場結束後把資料推到私有 repo：`push_data.py`（2026-12-02）
+- **決定**：新增 `push_data.py`（只用標準函式庫和 git）。操作指引裡每一條受試者指令後面接 `; python push_data.py`，`VAWM_run` 的 `4_`、`4c_`、`5_run_experiment`、`6_run_grt` 四個 .bat 結尾也呼叫它，另有 `7_push_data.bat` 只做推送。資料只會到 `shadowcrow0/Visual_AudioWM`。
+- **為什麼不是在指引裡寫三行 git 指令**：(1) 實驗機用的 `VAWM_run` 是**公開**的，在錯的資料夾打 `git add data/` 就會把受試者資料公開；腳本在提交前讀目標 repo 的 origin，不是 Visual_AudioWM 就停（`push_data.py:92` `must_be_private`）。(2) 用檔名逐一加入，不用 `git add .`，機器上其他東西不會被帶上去。(3) 場次結束時沒網路不能讓資料遺失或卡住受試者：每個 git 呼叫限時 180 秒（`:50`），推不上去就留在本機，下次執行一併推。
+- **兩種位置**：(A) 腳本在私有 repo 的 checkout 裡：直接在那裡提交 `data/` 的檔並推目前的分支。checkout 裡若有不是資料的未推提交，只提交資料、不推（`:190` `foreign_commits`），免得場次一結束就把寫到一半的程式推上去。(B) 腳本在公開的 bundle 裡：把檔案複製到 bundle 旁邊的 `Visual_AudioWM_data/`（私有 repo 的 sparse、blobless clone，只取 `data/`，第一次執行時建立，`:122` `make_data_repo`），從那裡推。
+- **推什麼**：`data/` 最上層的 `.csv .json .psydat .log .npy`（`:48`）。不推：資料夾（`<id>_snr/` 每場約 130 MB，可由種子重建）、`robot_*`、`BROWSERTEST_*`（`:49`）。
+- **同一個編號做第二次**：`<id>_simple_calib.json`、`<id>_simple_main.csv` 檔名沒有日期，會被新的一場蓋掉。腳本把它當成修改推上去並印 `CHANGED`；舊版留在 git 歷史裡。沒有擋下來，因為擋下來等於這場資料上不去。
+- **驗證**：`tests/test_push_data.py` 9 項，用本機的替身 repo（資料夾名稱 `Visual_AudioWM.git` / `VAWM_run.git`）測新增、修改、公開 repo 被拒、推不上去後下次補推、遠端有較新提交、未推的程式提交不被帶上去。對真的 GitHub 只跑過 `--setup` 與 `--dry-run`（兩種位置各一次），沒有推任何東西。
+- **沒驗證的**：實驗機上真的推一次受試者資料；Windows 的 Git Credential Manager 登入、Mac / Linux 的 `gh auth login`；在 PsychoPy 獨立版的 Python 底下執行（腳本沒有用到 PsychoPy，推論可行）。
+- **登入的風險**：實驗機上會存一組能寫入私有 repo 的 GitHub 登入。共用的機器建議用只限這一個 repo、權限只有 Contents 讀寫的 fine-grained token（指引裡有寫）。
+- **線上前測**：Pavlovia 那邊的資料不經過這支腳本自動回來；下載檔案、轉檔之後同樣執行 `python push_data.py`（`online/calib_pilot/README.md`「轉檔與分析」）。
+- **在哪**：`push_data.py`；`tests/test_push_data.py`；`RUN_ON_LINUX.md` §5b、`RUN_ON_MAC.md` §6b、`RUN_ON_WINDOWS_CLI.md` step 6b；`make_run_bundle.py` 的 `FILES`。
+
 ## 還沒決定的
 - ~~反解負根與 clip 規則~~ → 第 25 條定案（中位數、50% 點、L ≥ H 時推 H）。
 - **記憶負荷**：11-03 在 2 色 + 2 音負荷下聲音全部層級都在猜測率，純知覺卻在 d′ ≥ 2 全對。尺換成 d′ 後這個問題還在；要不要先只記聲音、縮短保留時間、或降項目數，使用者 11-10 表示目標數不改，其餘未定。
@@ -245,5 +257,5 @@
 2. 想改任何數字：先讀對應那一條的「為什麼」，再照最後那張表先跑測試、再改、再跑測試。
 3. 改了遮蔽（第 13 條）或作業形式（第 10 條）之後，之前校過的受試者要重校。
 4. 行號對不上時，用 grep 搜「在哪」裡的名字（例如 `grep -n alpha2_rule adaptive_vawm_EN.py`），不要猜。
-5. 「還沒決定的」如果有一天要定案，接著第 27 條往下加，格式照舊。
+5. 「還沒決定的」如果有一天要定案，接著第 28 條往下加，格式照舊。
 6. 改檔案結構、搬檔案、加常數之前先讀 `ARCHITECTURE.md`。

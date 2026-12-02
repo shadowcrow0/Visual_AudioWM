@@ -51,6 +51,7 @@ VAWM_run 的內容 = `make_run_bundle.py --repo <VAWM_run>` 的輸出。要改�
 | 噪音種子規則 `seed_for(phase, 試次, slot)`，探測另一個種子 | `sft_noise.py` docstring | SFT 腳本 `snd_path`、`sound_perception_EN.py` |
 | GRT 的常數（Builder 版） | `GRTv3_ada_EN.py` 434–479、866–889 行 | 只有它自己（modular 版在 `grtv3/config.py`） |
 | 實驗機的 PsychoPy 路徑 | `VAWM_run/_env.bat` | 所有 .bat |
+| 資料推到哪個 repo、哪些檔會被推（`PRIVATE`、`KEEP`、`SKIP_PREFIX`） | `push_data.py` 44–49 行 | 操作指引 `RUN_ON_*.md`、`VAWM_run` 的 .bat（每場結束後呼叫） |
 | 每個數字為什麼是這個值 | `DECISIONS.md` | 人 |
 
 同一個值出現在第二個地方 = bug。新增常數時先問：它屬於上表哪一列？
