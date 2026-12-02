@@ -143,10 +143,12 @@ python online/pack_stimuli.py calib_pilot
    不一致時會說是哪一種：被截斷（部署的是本機檔的前 N 位元組）、只有縮排不同（貼進會自動縮排的編輯器）、或內容不同（舊版）。
    手邊沒有 Python 時，下載回來的資料夾可以用 `sha256sum -c MANIFEST.sha256` 檢查。
 4. 實驗狀態設成 **Piloting** 可以免費試跑；**Running** 才能正式收（要點數或授權）。
-5. 給受試者的連結：`https://run.pavlovia.org/<帳號>/<實驗名>/?participant=CAL01`
-   - 編號只從 `participant=` 來，頁面不會問受試者任何問題。不帶、或帶的是 `test`、`anon` 這類佔位字（`experiment.js:23`），頁面會自己產生 `P年月日_時分秒` 當編號，資料的 `id_source` 欄寫 `generated`。
-   - **母語等背景頁面不記錄**，請在發連結時自己記下「編號 ↔ 是誰、母語是什麼」。
-   - 測試用：`&skipcheck=1` 跳過耳機檢查；`&maxtrials=12` 只跑前 12 題；`&order_seed=數字` 固定題目順序。
+5. 給受試者的連結：`https://run.pavlovia.org/<帳號>/<實驗名>/`（**不帶任何參數**；2026-12-02 起不在連結裡放受試者編號）
+   - 頁面不會問受試者任何問題，會自己產生 `P年月日_時分秒` 當編號（資料的 `id_source` 欄寫 `generated`）。
+   - 編號在轉檔時才給：研究者從 Pavlovia 下載資料檔後，依完成時間對出是誰，用 `--id` 指定（例如 `--id CAL03`，見「轉檔與分析」）。CAL02 就是這樣處理的。
+   - **母語等背景頁面不記錄**，請在發連結時自己記下「誰、什麼時候做、母語是什麼」，之後才對得上。兩個人如果在同一時段做，要靠他們回報的完成時間分辨。
+   - 頁面仍然認得 `?participant=`（`experiment.js:23`），但不再使用。
+   - 測試用（接在 `?` 後面）：`skipcheck=1` 跳過耳機檢查；`maxtrials=12` 只跑前 12 題；`order_seed=數字` 固定題目順序。
 6. 資料：Dashboard → 該實驗 → Download results，每位受試者一個 CSV。
 
 Pavlovia 的橋接程式沿用 `snr_pilot` 的寫法（`index.html` 載入 `https://lib.pavlovia.org/jspsych-7-pavlovia-2022.1.1.js`）；WEB01 那一場用它存到了資料。
