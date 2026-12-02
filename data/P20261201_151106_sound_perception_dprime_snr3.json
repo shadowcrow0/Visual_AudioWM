@@ -1,0 +1,82 @@
+{
+  "participant": "P20261201_151106",
+  "axis": "acoustic",
+  "snr_db": 3.0,
+  "source": "pavlovia",
+  "n_trials": 324,
+  "n_no_response": 14,
+  "same_trials": 103,
+  "false_alarm": 0.20388349514563106,
+  "headphone_check": {
+    "correct": 6,
+    "n": 6
+  },
+  "levels": {
+    "bin0": {
+      "n": 26,
+      "hit": 0.5384615384615384,
+      "x_acoustic_mean": 1.1922307692307692,
+      "dprime": 0.9243882480552261,
+      "median_rt": 1.504
+    },
+    "bin1": {
+      "n": 25,
+      "hit": 0.8,
+      "x_acoustic_mean": 1.7940639999999999,
+      "dprime": 1.6694508663385015,
+      "median_rt": 1.307
+    },
+    "bin2": {
+      "n": 25,
+      "hit": 0.96,
+      "x_acoustic_mean": 2.863308,
+      "dprime": 2.5785157040177564,
+      "median_rt": 1.227
+    },
+    "bin3": {
+      "n": 25,
+      "hit": 0.96,
+      "x_acoustic_mean": 4.010084,
+      "dprime": 2.5785157040177564,
+      "median_rt": 1.163
+    },
+    "bin4": {
+      "n": 27,
+      "hit": 0.9629629629629629,
+      "x_acoustic_mean": 4.829203703703704,
+      "dprime": 2.6139851940266636,
+      "median_rt": 1.141
+    },
+    "bin5": {
+      "n": 27,
+      "hit": 1.0,
+      "x_acoustic_mean": 5.823337037037037,
+      "dprime": 2.913185198797416,
+      "median_rt": 1.168
+    },
+    "bin6": {
+      "n": 27,
+      "hit": 1.0,
+      "x_acoustic_mean": 6.856022222222221,
+      "dprime": 2.913185198797416,
+      "median_rt": 1.243
+    },
+    "bin7": {
+      "n": 25,
+      "hit": 1.0,
+      "x_acoustic_mean": 8.122648,
+      "dprime": 2.881578543397409,
+      "median_rt": 1.221
+    }
+  },
+  "design": "calib_pilot",
+  "plan_seed": "20261125",
+  "order_seed": "1660470752",
+  "native_language": null,
+  "english_at_home": null,
+  "english_start_age": null,
+  "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:161.0) Gecko/20100101 Firefox/161.0",
+  "test_maxtrials": null,
+  "seeds_repaired_from_plan": 0,
+  "source_file": "P20261201_151106_calib_pilot_2026-12-01_15h38.csv"
+}

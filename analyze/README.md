@@ -116,3 +116,11 @@ session 裡還有一批純示意、不讀受試者資料的畫圖腳本（模擬
 ## 預先混好的音檔長什麼樣
 
 `premixed_stimuli_fig.py [--token T01_sh3] [--snr 3]`：同一個音節在 `stimuli/` 與 `stimuli/snr3/` 的波形和頻譜圖並排，寫出 `review/figures/fig46_premixed_snr3_before_after.png`。只畫圖，不做統計。音檔由根目錄的 `make_premixed_stimuli.py` 產生（DECISIONS 29）。
+
+## 噪音是什麼、SNR 的正負、兩場線上前測的比較（2026-12-02）
+
+- `noise_check.py [--snr 6]`：語音、實際產生的噪音、白噪音三者的頻譜；每個倍頻帶裡的 SNR（我們的噪音對白噪音）；192 個檔實際量到的 SNR；音節前三分之一與後三分之二各自的 SNR。寫出 `review/figures/fig47_noise_spectrum.png`、`fig48_noise_band_snr.png`、`analyze/out/noise_check.json`。
+- `snr_meaning_fig.py [--token T01_sh3]`：同一個音節配 +6 / +3 / 0 / -3 / -6 dB 的噪音，語音和噪音分開畫，說明 SNR 正負的意思。寫出 `review/figures/fig50_what_snr_db_means.png`。
+- `calib_pilot_compare_fig.py [--a <id>:<SNR>] [--b <id>:<SNR>]`：兩場線上前測的每格命中率與換算曲線畫在一起，寫出 `review/figures/fig49_calib_pilot_snr3_vs_snr6.png`、`analyze/out/calib_pilot_compare.json`。
+
+圖上的文字用英文（使用者 2026-12-02 指定）。
