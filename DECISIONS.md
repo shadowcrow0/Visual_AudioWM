@@ -230,7 +230,7 @@
 - **同一個編號做第二次**：`<id>_simple_calib.json`、`<id>_simple_main.csv` 檔名沒有日期，會被新的一場蓋掉。腳本把它當成修改推上去並印 `CHANGED`；舊版留在 git 歷史裡。沒有擋下來，因為擋下來等於這場資料上不去。
 - **驗證**：`tests/test_push_data.py` 9 項，用本機的替身 repo（資料夾名稱 `Visual_AudioWM.git` / `VAWM_run.git`）測新增、修改、公開 repo 被拒、推不上去後下次補推、遠端有較新提交、未推的程式提交不被帶上去。對真的 GitHub 只跑過 `--setup` 與 `--dry-run`（兩種位置各一次），沒有推任何東西。
 - **沒驗證的**：實驗機上真的推一次受試者資料；Windows 的 Git Credential Manager 登入、Mac / Linux 的 `gh auth login`；在 PsychoPy 獨立版的 Python 底下執行（腳本沒有用到 PsychoPy，推論可行）。
-- **登入的風險**：實驗機上會存一組能寫入私有 repo 的 GitHub 登入。共用的機器建議用只限這一個 repo、權限只有 Contents 讀寫的 fine-grained token（指引裡有寫）。
+- **登入的風險**：實驗機上會存一組能寫入私有 repo 的 GitHub 登入。登入的帳號不必是 repo 的擁有者，被加為 collaborator、能推送的帳號也可以（2026-12-02 補）。共用的機器有兩種只限這一個 repo 的做法：擁有者加一把有寫入權的 deploy key（機器上不存任何人的帳號），或擁有者做一個只限這個 repo、Contents 讀寫的 fine-grained token。collaborator 通常沒辦法替別人個人帳號下的 repo 做 fine-grained token，所以 collaborator 的機器用 deploy key；這一句是憑記憶寫的（寫的時候連不到 GitHub 文件），deploy key 的步驟也沒有在任何機器上跑過。指引裡有步驟。
 - **線上前測**：Pavlovia 那邊的資料不經過這支腳本自動回來；下載檔案、轉檔之後同樣執行 `python push_data.py`（`online/calib_pilot/README.md`「轉檔與分析」）。
 - **在哪**：`push_data.py`；`tests/test_push_data.py`；`RUN_ON_LINUX.md` §5b、`RUN_ON_MAC.md` §6b、`RUN_ON_WINDOWS_CLI.md` step 6b；`make_run_bundle.py` 的 `FILES`。
 
