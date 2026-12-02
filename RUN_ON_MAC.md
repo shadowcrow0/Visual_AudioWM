@@ -281,8 +281,50 @@ python push_data.py --setup       # expect:  login: accepted for pushing
 
 With an SSH key instead of `gh`: `VAWM_DATA_URL=git@github.com:shadowcrow0/Visual_AudioWM.git python push_data.py --setup`
 (the variable is only needed for that first call from the bundle; the checkout remembers the address).
-On a shared lab machine do not store your main GitHub password: make a fine-grained personal access token that is
-limited to the one repository `Visual_AudioWM` with *Contents: read and write*, and sign in with that.
+**Whose account.** It does not have to be the owner of the repository. Any account that can push to
+`shadowcrow0/Visual_AudioWM` works: the owner, or someone the owner added under the repository's
+*Settings → Collaborators* (a collaborator on a personal repository can push). The sign-in above is the same for both.
+`python push_data.py --setup` tells you whether the account is accepted before any data exist.
+
+**On a shared lab machine**, a sign-in with a personal account leaves that whole account usable from the machine.
+Two ways to limit it to this one repository:
+
+| | who can set it up | what the machine can then reach |
+|---|---|---|
+| a deploy key with write access (below) | the owner adds the key; nobody's account is stored on the machine | only `Visual_AudioWM` |
+| a fine-grained personal access token, repository `Visual_AudioWM`, *Contents: read and write* | the owner | only `Visual_AudioWM` |
+
+A collaborator cannot normally make such a token for a repository in someone else's personal account (the repository
+does not show up in the token's repository list); for a collaborator's machine the deploy key is the one that works.
+This row is from memory of GitHub's documentation, which could not be opened while this was written; if the
+repository does show up in the list, the token is fine.
+
+Deploy key (not run by the author on any machine):
+
+```bash
+ssh-keygen -t ed25519 -f ~/.ssh/vawm_data -N "" -C "vawm experiment machine"
+cat ~/.ssh/vawm_data.pub              # one line starting with ssh-ed25519
+```
+
+The owner pastes that one line into the repository's *Settings → Deploy keys → Add deploy key* and ticks
+**Allow write access**. Then add these lines to `~/.ssh/config` (create the file if it is not there):
+
+```
+Host github-vawm
+    HostName github.com
+    User git
+    IdentityFile ~/.ssh/vawm_data
+    IdentitiesOnly yes
+```
+
+and make the data checkout through that name:
+
+```bash
+VAWM_DATA_URL=git@github-vawm:shadowcrow0/Visual_AudioWM.git python push_data.py --setup
+```
+
+That is for the public bundle (route 1). In a route-2 checkout, point the existing clone at the same name instead:
+`git remote set-url origin git@github-vawm:shadowcrow0/Visual_AudioWM.git`.
 
 `push_data.py` (the "after every session" step): its tests ran here against local stand-in repositories (new files,
 changed files, the public repository refused, no network, newer commits on the remote); against GitHub, `--setup` and

@@ -324,8 +324,50 @@ winget install --id Git.Git -e          # if `git --version` fails; then open a 
 
 Git for Windows keeps the login in the Windows Credential Manager, so the sign-in is asked once per Windows user.
 A machine set up without git (step 1b) needs the `winget` line: the experiment runs without git, the push does not.
-On a shared lab machine do not store your main GitHub password: make a fine-grained personal access token that is
-limited to the one repository `Visual_AudioWM` with *Contents: read and write*, and sign in with that.
+**Whose account.** It does not have to be the owner of the repository. Any account that can push to
+`shadowcrow0/Visual_AudioWM` works: the owner, or someone the owner added under the repository's
+*Settings → Collaborators* (a collaborator on a personal repository can push). The sign-in above is the same for both.
+`& $py push_data.py --setup` tells you whether the account is accepted before any data exist.
+
+**On a shared lab machine**, a sign-in with a personal account leaves that whole account usable from the machine.
+Two ways to limit it to this one repository:
+
+| | who can set it up | what the machine can then reach |
+|---|---|---|
+| a deploy key with write access (below) | the owner adds the key; nobody's account is stored on the machine | only `Visual_AudioWM` |
+| a fine-grained personal access token, repository `Visual_AudioWM`, *Contents: read and write* | the owner | only `Visual_AudioWM` |
+
+A collaborator cannot normally make such a token for a repository in someone else's personal account (the repository
+does not show up in the token's repository list); for a collaborator's machine the deploy key is the one that works.
+This row is from memory of GitHub's documentation, which could not be opened while this was written; if the
+repository does show up in the list, the token is fine.
+
+Deploy key (not run by the author on any machine):
+
+```powershell
+ssh-keygen -t ed25519 -f $HOME\.ssh\vawm_data -C "vawm experiment machine"     # press Enter twice: no passphrase
+Get-Content $HOME\.ssh\vawm_data.pub     # one line starting with ssh-ed25519
+```
+
+The owner pastes that one line into the repository's *Settings → Deploy keys → Add deploy key* and ticks
+**Allow write access**. Then add these lines to `$HOME\.ssh\config` (create the file if it is not there):
+
+```
+Host github-vawm
+    HostName github.com
+    User git
+    IdentityFile ~/.ssh/vawm_data
+    IdentitiesOnly yes
+```
+
+and make the data checkout through that name:
+
+```powershell
+$env:VAWM_DATA_URL = "git@github-vawm:shadowcrow0/Visual_AudioWM.git"; & $py push_data.py --setup
+```
+
+That is for the public bundle (route 1). In a route-2 checkout, point the existing clone at the same name instead:
+`git remote set-url origin git@github-vawm:shadowcrow0/Visual_AudioWM.git`.
 
 ## 7. The knobs, and where they live
 

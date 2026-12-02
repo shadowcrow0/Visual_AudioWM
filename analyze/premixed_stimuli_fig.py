@@ -4,7 +4,7 @@
 
 讀：stimuli/<token>.wav（乾淨）、stimuli/snr<dB>/<token>.wav（make_premixed_stimuli.py 產生的）
 出：review/figures/fig46_premixed_snr3_before_after.png
-圖只是讓人看見「+3 dB 是多少噪音」，不做任何統計。
+圖只是讓人看見「+3 dB 是多少噪音」，不做任何統計。圖上的文字用英文（使用者 2026-12-02 指定）。
 """
 import os
 import sys
@@ -48,19 +48,19 @@ if __name__ == "__main__":
     # 混音時整段會重新定到固定音量，所以兩個檔的振幅不能直接比；各自除以自己的最大值再畫
     fig, ax = plt.subplots(2, 2, figsize=(10, 5.6), sharex=True, gridspec_kw=dict(height_ratios=[1, 1.6], hspace=0.12, wspace=0.08))
     dur = len(noisy) / sr
-    for k, (x, off, title) in enumerate(((clean, lead, "原本的音檔（乾淨）"), (noisy, 0.0, f"混好的音檔（{snr:+g} dB；語音前 0.15 秒、後 0.10 秒也有噪音）"))):
+    for k, (x, off, title) in enumerate(((clean, lead, "Original file (clean)"), (noisy, 0.0, f"Pre-mixed file ({snr:+g} dB)"))):
         t = np.arange(len(x)) / sr + off
         ax[0, k].plot(t, x / np.abs(x).max(), color="#2c3e50", lw=0.5)
         ax[0, k].set_title(title, loc="left", fontsize=11)
         ax[0, k].set_ylim(-1.1, 1.1); ax[0, k].set_yticks([])
         ts, f, S = spectrogram(x, sr)
         ax[1, k].pcolormesh(ts + off, f / 1000, S, vmin=S.max() - 60, vmax=S.max(), cmap="magma", shading="auto", rasterized=True)
-        ax[1, k].set_xlabel("時間（秒；0.15 秒 = 語音開始）"); ax[1, k].set_xlim(0, dur)
+        ax[1, k].set_xlabel("Time (s; speech starts at 0.15 s)"); ax[1, k].set_xlim(0, dur)
         for a in (ax[0, k], ax[1, k]):
             a.axvline(lead, color="#27ae60", lw=1.0, ls="--")
             a.axvline(lead + len(clean) / sr, color="#27ae60", lw=1.0, ls="--")
-    ax[0, 0].set_ylabel("波形"); ax[1, 0].set_ylabel("頻率（千赫）"); ax[1, 1].set_yticks([])
-    fig.suptitle(f"{token}：加噪音之前與之後（綠色虛線之間是語音）", x=0.01, ha="left", fontsize=12)
+    ax[0, 0].set_ylabel("Waveform"); ax[1, 0].set_ylabel("Frequency (kHz)"); ax[1, 1].set_yticks([])
+    fig.suptitle(f"{token} before and after adding noise. Green dashed lines: start and end of the speech;\nthe noise starts 0.15 s before it and ends 0.10 s after it.", x=0.01, y=1.03, ha="left", fontsize=12)
     out = os.path.join(ROOT, "review", "figures", f"fig46_premixed_snr{snr:g}_before_after.png")
     fig.savefig(out, bbox_inches="tight"); plt.close(fig)
     print("寫出：", os.path.relpath(out, ROOT))
