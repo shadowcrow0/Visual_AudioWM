@@ -34,6 +34,7 @@ review/paper/*.log
 online/snr_pilot/stim/
 online/snr_pilot/conditions.csv
 online/calib_pilot/stim/
+online/sft_calib/stim/
 
 # analyze/: the scripts are tracked, their outputs (tables, figures, refit json) are rebuilt by running them
 analyze/out/
