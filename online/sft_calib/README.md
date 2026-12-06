@@ -1,0 +1,129 @@
+# 線上版 SFT 校準階段（jsPsych 7，Pavlovia）
+
+只有 `SFT_WM_nochange_EN.py` 的**校準階段**：顏色校準、聲音校準，做完就結束，沒有練習和主實驗。
+目的（`DECISIONS.md` 第 31 條）：找大約十位受試者只做這一段，看校準模型能不能替每個人找到落在測試範圍內的 L 與 H。
+模型擬合不在瀏覽器裡做；頁面只收反應，回來用實驗室同一個擬合離線算。
+
+標記：**【碼】** 程式碼字面寫的；**【量】** 在開發容器裡實際跑出來的；**【推論】** 沒有直接量。
+
+## 一場是什麼
+
+| | 顏色 | 聲音 |
+|---|---|---|
+| 練習（有回饋） | 30 題 | 30 題 |
+| 校準（沒有回饋） | 72 題 = 六個層級 × 8 題 + 16 題相符 + 8 題填充 | 同左 |
+
+共 204 題，前面加 6 題耳機檢查。【碼】`online/make_sft_calib_stimuli.py:151`（`dim_plan`）。
+
+一題的流程和實驗室相同【碼】（`experiment.js:167`；實驗室是 `SFT_WM_nochange_EN.py:124` `study`、`:139` `probe_trial`）：
+
+```
++ 0.3 秒 → 左邊色塊 1 秒 → 右邊色塊 1 秒 → 第一個音 1 秒 → 第二個音 1 秒
++ 0.3 秒 → 中間出現一個顏色，同時播一個音，1 秒；從這一刻起 3 秒內按 Y（兩個都出現過）或 N（至少一個不一樣）
+```
+
+探測一定顯示滿 1 秒，即使更早按鍵；之後按了鍵就結束，沒按就等到 3 秒（`experiment.js:62` 自己寫的 `SftProbePlugin`，因為 jsPsych 內建的聲音元件做不到這個規則）。
+
+**一場多久**【量 + 推論】：無頭瀏覽器裡、每題 0.3 秒就按鍵時，相鄰兩題間隔 6.4 秒（練習，含 0.8 秒回饋）。
+照真人的反應時間（約 1–1.3 秒）估，204 題約 20–22 分鐘（練習 60 題 × 約 6.6 秒 + 校準 144 題 × 約 5.9 秒），加耳機檢查、說明、載入，**大約 24–27 分鐘**。沒有真人做過。
+
+## 和實驗室版一樣的
+
+【碼】層級（`adaptive_vawm_EN.LEVELS_COLOUR` / `LEVELS_AUDIO`）、相符題的比例、填充題、另一個維度用的暫定 H / L、
+一題怎麼由層級產生（`make_sft_calib_stimuli.py:102` `calib_trial` 逐行對照 `SFT_WM_nochange_EN.py:248` `run_calib_trial`，用同一批函式）、
+整場的 SNR（讀 `SND_SNR_DB`，目前 +3 dB）、噪音種子（`sft_noise.seed_for(phase, dim, 題號, 位置)`，探測和學過的音用不同的噪音）。
+實驗室程式一載入就會開視窗，不能 import，所以它檔頭的常數是**從檔案讀出來的**（`make_sft_calib_stimuli.py:67` `lab_constants`），不是抄一份。
+
+## 和實驗室版不一樣的
+
+1. **題數**（研究者 12-06 指定：一場約 25 分鐘，練習 30 題就夠，校準才需要題數）。【碼】`make_sft_calib_stimuli.py:57-58`。
+
+   | 每個維度 | 線上 | 實驗室 |
+   |---|---|---|
+   | 練習 | 30 | 10 |
+   | 每個層級的「不同」題 | 8（共 48） | 5（共 30） |
+   | 相符題 | 16 | 10 |
+   | 填充題 | 8 | 8 |
+   | 校準合計 | 72 | 48 |
+
+   每個層級 8 題的資料可以再抽成每層 5 題，回頭問「實驗室那個題數在同一個人身上會算出什麼」。
+   練習比實驗室多，可能讓校準出來的層級比較低（比較會分了）。線上和實驗室的數值在比對過之前不要當成同一個東西。
+2. **所有人用同一份題目。**【碼】`PLAN_SEED`。實驗室每個人各自抽目標顏色和子音；線上的聲音要事先混好，所以大家看到的是同一組目標，
+   只有校準題的順序每人不同（`experiment.js:115`，`order_seed` 記在資料裡）。十個人都在同一組目標上做，校準失敗時分不出是人還是這組目標的問題。
+3. **顏色沒有校正。** 瀏覽器在不明的螢幕上顯示不出 hex 色碼代表的 Lab 值。線上得到的顏色**數值**不是實驗室的；能回答的是「模型找不找得到」。
+4. **反應時間比實驗室粗。**【推論】鍵盤時間用瀏覽器的 `performance.now()`，聲音用 `Audio.play()` 啟動，兩者之間有幾毫秒到幾十毫秒不固定的延遲；
+   實驗室用的是 PsychToolbox。校準模型同時用正確率和反應時間，這個差別會不會影響結果沒有量過。
+5. **版面用像素**：色塊 100 px，位置 −200 / 0 / +200 px（`index.html` 的 `.stage`、`.patch`；實驗室 `SFT_WM_nochange_EN.py:96-98` 也是像素，不是視角）。
+6. **場中不擬合、不顯示「超出範圍」的提示。**
+7. **不帶受試者編號**：頁面自己產生 `P年月日_時分秒`，轉檔時用 `--id` 給編號。
+
+## 檔案
+
+```
+online/sft_calib/                  ← 要上傳到 Pavlovia 的就是這個資料夾裡的 15 個檔
+   index.html  experiment.js  conditions.json
+   js/            jsPsych 7.3.4 與三個元件（和 calib_pilot 的相同）
+   bundles/       stim_hp.json（耳機檢查）、stim_p1.json–stim_p6.json（612 個混好噪音的音節，連耳機檢查共約 26 MB）
+   MANIFEST.sha256   15 個檔的大小與雜湊值
+   stim/          中間產物（wav），不進版控、不上傳
+online/make_sft_calib_stimuli.py   產生 stim/ 與 conditions.json
+online/pack_stimuli.py sft_calib   stim/ → bundles/
+online/sft_calib_browser_test.js   無頭瀏覽器把整場跑一遍
+online/sft_calib_robot.py          實驗室的模擬受試者對每一題的答案（給上面那支用）
+online/pavlovia_to_sft_calib_csv.py   資料檔 → data/<編號>_simple_calib_trials.csv（實驗室的欄位）
+online/fit_sft_calib.py            離線擬合 → data/<編號>_simple_calib.json（實驗室的格式）
+tests/test_sft_calib_online.py
+```
+
+## 重新產生
+
+```bash
+python online/make_sft_calib_stimuli.py
+python online/pack_stimuli.py sft_calib
+python online/check_pavlovia_deploy.py --pilot sft_calib --write-manifest
+```
+
+改了 `SFT_WM_nochange_EN.py` 的 `SND_SNR_DB` 或 `adaptive_vawm_EN.py` 的層級之後要重跑這三行，再重新上傳 `conditions.json` 和七個 bundle。
+
+## 放上 Pavlovia（還沒做）
+
+這個資料夾還沒有對應的 Pavlovia 專案。做法和 `online/calib_pilot/README.md`「放上 Pavlovia」相同：新建一個專案，把 15 個檔**用上傳檔案或 git 推上去**（不要用貼上文字的方式建檔，會被截斷），
+然後 `python online/check_pavlovia_deploy.py <帳號> <專案名> --pilot sft_calib`，要看到 `15 of 15 files identical.`。
+給受試者的連結不帶任何參數。測試用參數：`?skipcheck=1`、`?maxtrials=4`、`?order_seed=數字`。
+
+## 資料回來之後
+
+```bash
+cp <下載的檔>.csv data/
+python online/pavlovia_to_sft_calib_csv.py data/<下載的檔>.csv --id <編號>   # 寫 data/<編號>_simple_calib_trials.csv，印出各層級答對數與誤報
+python online/fit_sft_calib.py --id <編號>                                  # 實驗室的擬合（需要 PyMC 和旁邊的 adaptiveSFT），寫 data/<編號>_simple_calib.json
+python push_data.py
+```
+
+`fit_sft_calib.py` 用的試次篩選和擬合就是實驗室場次裡那一段（`SFT_WM_nochange_EN.py:349-361`）：另一個維度是目標、不是相符題、有作答、反應時間在 0.15–3 秒之間；`fit_points` 與 `FIT_KW` 相同。
+
+**怎麼判斷「模型找到了」**：`simple_calib.json` 裡每個維度的 `in_range` 是 `true`、`warnings` 是空的、`low` < `high`。
+`in_range: false` 或出現「no 50 % point」「no plateau」的警告，就是這個人在這組層級上校準不出來。
+
+## 驗證
+
+【量】在開發容器裡（2026-12-06）：
+
+- `tests/test_sft_calib_online.py` 5 項：題目結構與實驗室常數相符、種子等於實驗室的 `seed_for`、同一題三個音的噪音都不同、15 個上傳檔與清單相符、轉檔寫出實驗室的欄位。
+- 無頭瀏覽器跑短場次（每段 4 題）：耳機檢查、兩個維度的練習與校準、結束畫面都走完，沒有頁面錯誤；資料每題有 `key`、`rt`、`correct`。
+- `fit_sft_calib.py` 用一場實驗室資料驗證（EN01，11-24）：選到的題數（29 / 30）和誤報率與當場的檔相同；顏色算出 L 18.6、H 41.5，
+  和 `review/pilot_2026-11-24_EN01_s002.md` 用同一個模型重算的 L 18.7、H 41.7 相符。
+- 612 個音節檔長度 0.81–0.93 秒（都短於 1 秒的呈現時間）。
+
+- **完整一場，從頁面到擬合**：實驗室的模擬受試者（`online/sft_calib_robot.py`，和 `SFT_WM_nochange_EN.py --robot` 同一個觀察者）在無頭瀏覽器裡做完 204 題，
+  22.1 分鐘，沒有頁面錯誤。190 個在時限內的按鍵全部被記到，記錄的反應時間比按下的時間晚 4–36 毫秒（中位數 16）；14 個超過 3 秒的答案如預期沒有被記。
+  每題的節奏：練習 6.7–7.1 秒、校準 6.1–6.2 秒。轉檔後用完整設定擬合：
+
+  | | 經過瀏覽器 | 同一批答案直接擬合 |
+  |---|---|---|
+  | 顏色 L / H | 9.93 / 17.98，in_range ✓，沒有警告 | 9.90 / 18.25，in_range ✓ |
+  | 聲音 L / H | 1.32 / 3.80，in_range ✓，沒有警告 | 1.33 / 3.81，in_range ✓ |
+
+  兩邊的差別在取樣雜訊之內：頁面沒有改變擬合的結果。這是模擬的觀察者，只說明流程是通的，不代表真人也校準得出來。
+
+**還沒做的**：真人；真的 Pavlovia（存檔、credit）；不同瀏覽器和作業系統；聲音啟動的延遲有多大（上面量到的 4–36 毫秒是按鍵記錄的延遲，不是聲音的）。

@@ -27,6 +27,7 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIXED = ["index.html", "experiment.js", "conditions.json", "js/jspsych.js", "js/jspsych.css",
          "js/plugin-html-keyboard-response.js", "js/plugin-audio-keyboard-response.js", "js/plugin-preload.js"]
+EXTRA = {"grt_calib": ["psi.js"]}        # page files one design needs beyond FIXED (grt_calib: the Psi procedure the page runs)
 
 
 def upload_list(pilot):
@@ -34,7 +35,7 @@ def upload_list(pilot):
     packing log and is not loaded by the page)."""
     d = os.path.join(HERE, pilot, "bundles")
     bundles = sorted(f"bundles/{f}" for f in os.listdir(d) if f.startswith("stim_") and f.endswith(".json"))
-    return FIXED + bundles
+    return FIXED + EXTRA.get(pilot, []) + bundles
 
 
 def digest(b):

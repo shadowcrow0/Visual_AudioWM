@@ -1,0 +1,434 @@
+/* Online GRT calibration (jsPsych 7.3.4): the two adaptive calibration blocks of GRTv3_ada_EN.py and nothing after them.
+ * Block 1 calibrates colour (72 trials), block 2 sound (72 trials). Every trial is the full working-memory trial of the
+ * lab program: four colour+sound items, one per corner -> mask -> cue -> four options (keys i / o / k / l) -> the correct
+ * option(s) framed. Two Psi procedures (psi.js, a port of AGRT.py) choose each trial's level from the answers so far.
+ *
+ * Where each rule comes from is cited as GRTv3_ada_EN.py:line. The numbers themselves (durations, sizes, grids, lapse,
+ * texts) are NOT written here: online/make_grt_calib_stimuli.py reads them out of the lab program into conditions.json.
+ * The sounds are pre-mixed by the lab's mixer; the browser plays files and never mixes.
+ *
+ * URL parameters:  ?participant=ID   optional; the public link carries none and the page then makes P<date>_<time>
+ *                  ?order_seed=N     fixes every random draw of the session (default: drawn at random and logged)
+ *                  ?skipcheck=1      no headphone check                              (testing only)
+ *                  ?maxtrials=N      only N trials per block                         (testing only; logged as test_maxtrials)
+ *                  ?speed=K          all durations divided by K                      (testing only; logged as test_speed)
+ * One data row per working-memory trial (task = "wm"); the columns are listed in README.md.
+ * Seeds are STRINGS everywhere: a 63-bit integer stored as a JavaScript number is rounded and cannot rebuild a sound. */
+
+const params = new URLSearchParams(window.location.search);
+const SKIP_CHECK = params.get("skipcheck") === "1";
+const MAX_TRIALS = params.get("maxtrials") ? parseInt(params.get("maxtrials")) : null;
+const SPEED = params.get("speed") ? Math.max(1, parseFloat(params.get("speed"))) : 1;
+const ORDER_SEED = params.get("order_seed") ? (parseInt(params.get("order_seed")) >>> 0) : (Math.floor(Math.random() * 4294967296) >>> 0);
+const HP_PASS = 5;
+const BAD_IDS = ["", "test", "anon", "participant", "id", "xx"];
+const onPavlovia = typeof jsPsychPavlovia !== "undefined";
+
+// ---- self-check: say what is wrong instead of showing an empty page (as in online/calib_pilot/experiment.js) ----
+function fatal(what) {
+  fatal.shown = true;                    // nothing may draw over this screen: bundles that are still arriving used to put the loading line back
+  document.body.innerHTML = `<div class="fatal"><p><b>The session could not start.</b></p><p>${what}</p>
+    <p>Nothing has been recorded. Please send this message to the researcher.</p></div>`;
+  throw new Error("grt_calib: " + what.replace(/<[^>]+>/g, ""));
+}
+const LIBS = [["js/jspsych.js", typeof initJsPsych], ["js/plugin-html-keyboard-response.js", typeof jsPsychHtmlKeyboardResponse],
+              ["js/plugin-audio-keyboard-response.js", typeof jsPsychAudioKeyboardResponse], ["js/plugin-preload.js", typeof jsPsychPreload]];
+// The plugins are built on jsPsych itself, so when js/jspsych.js is the broken one they all fail with it: name only the cause.
+// psi.js stands alone and is named whenever it is the one that is missing.
+const BROKEN = (LIBS[0][1] === "undefined" ? [LIBS[0][0]] : LIBS.filter(([, t]) => t === "undefined").map(([f]) => f))
+  .concat(typeof GrtPsi === "undefined" ? ["psi.js"] : []);
+if (BROKEN.length) fatal(`These program files are missing or incomplete on the server: <code>${BROKEN.join("</code>, <code>")}</code>.`);
+
+function loadJson(name) {
+  return fetch(name).then(r => { if (!r.ok) throw new Error(`<code>${name}</code> (the server answered ${r.status})`); return r.text(); })
+    .then(txt => { try { return JSON.parse(txt); } catch (e) { throw new Error(`<code>${name}</code> (incomplete: ${txt.length} characters arrived)`); } },
+          e => { throw (String(e.message).startsWith("<code>") ? e : new Error(`<code>${name}</code> (${e.message})`)); });
+}
+
+// Seeded generator (mulberry32, the one calib_pilot shuffles with) so that every draw of a session can be rebuilt from
+// order_seed and the answers. The lab program draws from numpy's unseeded default_rng (GRTv3_ada_EN.py:430).
+function makeRng(seed) {
+  let a = seed >>> 0;
+  const rnd = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const int = n => Math.floor(rnd() * n);
+  const perm = n => { const idx = Array.from({ length: n }, (_, i) => i); for (let i = n - 1; i > 0; i--) { const j = int(i + 1); [idx[i], idx[j]] = [idx[j], idx[i]]; } return idx; };
+  return { rnd, int, perm };
+}
+
+// ---- participant id: no questions are asked (as in calib_pilot; the code is assigned when the file is converted) ----
+function participantId() {
+  const given = (params.get("participant") || "").trim();
+  if (/^[A-Za-z0-9_-]+$/.test(given) && !BAD_IDS.includes(given.toLowerCase())) return { participant: given, id_source: "link" };
+  const d = new Date(), z = n => String(n).padStart(2, "0");
+  return { participant: `P${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}`, id_source: "generated" };
+}
+
+const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+
+Promise.resolve(participantId()).then(who => {
+  const PID = who.participant;
+  window.__pid = PID;                    // test hook
+  const jsPsych = initJsPsych({
+    on_finish: () => {
+      if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+      if (!onPavlovia) {
+        const csv = jsPsych.data.get().csv();
+        const pre = document.createElement("pre"); pre.id = "jspsych-data"; pre.textContent = csv; document.body.appendChild(pre);
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = `${PID}_grt_calib.csv`;
+        a.textContent = "Download the data file"; a.style.cssText = "display:block;color:#cfe6ff;font-size:24px;margin:40px";
+        document.body.appendChild(a);
+      }
+    }
+  });
+  window.jsPsychInstance = jsPsych;      // test hook
+
+  const BYTES = {};                      // wav name -> Uint8Array: decoded only when a trial needs the file
+  const URLS = {};                       // headphone tones and pictures as Blob URLs (played / shown by the browser directly)
+  const b64bytes = (b64) => { const bin = atob(b64); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
+  const say = (html) => { if (!fatal.shown) document.body.innerHTML = `<p style='font-size:22px;margin:40px'>${html}</p>`; };
+  say("Loading…");
+
+  loadJson("conditions.json").catch(e => fatal(`This file could not be loaded: ${e.message}.`)).then(cond => {
+    const groups = Object.keys(cond.bundle_groups).filter(g => !(SKIP_CHECK && g === "hp"));
+    let arrived = 0;
+    const tick = () => say(`Loading the sounds: ${arrived} of ${groups.length} files. This can take a minute or two; please wait…`);
+    tick();
+    return Promise.all(groups.map(g => loadJson(`bundles/stim_${g}.json`).then(b => {
+      Object.entries(b).forEach(([name, b64]) => {
+        const bytes = b64bytes(b64);
+        if (g === "hp") URLS[name] = URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
+        else if (g === "img") URLS[name] = URL.createObjectURL(new Blob([bytes], { type: "image/png" }));
+        else BYTES[name] = bytes;
+      });
+      arrived++; tick();
+    }))).catch(e => fatal(`This file could not be loaded: ${e.message}.`)).then(() => cond);
+  }).then(cond => {
+    // every file the plan names must have arrived (a bundle replaced by an older or different one would otherwise only
+    // show up as silence in the middle of the session)
+    const C = cond.constants, T = cond.timing, GEO = cond.geometry, S = cond.sound;
+    const wantSnd = S.levels.flatMap(lv => lv.hi.concat(lv.lo)).concat(S.fixed.samples, S.mask.samples).map(s => s.file);
+    const wantUrl = Object.values(cond.images).concat(SKIP_CHECK ? [] : cond.headphone_check.flatMap(t => t.files));
+    const lost = wantSnd.filter(f => !BYTES[f]).concat(wantUrl.filter(f => !URLS[f]));
+    if (lost.length) fatal(`${lost.length} of the ${wantSnd.length + wantUrl.length} sounds and pictures are not in the uploaded <code>bundles/</code> files (first one: <code>${lost[0]}</code>).`);
+
+    // ---- the two Psi objects, as AGRTHandler builds them (GRTv3_ada_EN.py:950-953, AGRT.py:307-316) ----
+    say("Preparing…");
+    let psiCol, psiSnd;
+    try {
+      psiCol = GrtPsi.makeDimension(cond.psi.colour.range, cond.psi.colour.steps, cond.psi.lapse, cond.psi.colour.beta_range);
+      psiSnd = GrtPsi.makeDimension(cond.psi.sound.range, cond.psi.sound.steps, cond.psi.lapse, cond.psi.sound.beta_range);
+      // The grid must be the lab's grid to the last bit, and the first proposal the one the lab's Python makes:
+      // otherwise this browser's arithmetic is not what the port was tested with, and the session would not be comparable.
+      [[psiCol, cond.psi.colour, "colour"], [psiSnd, cond.psi.sound, "sound"]].forEach(([p, ref, name]) => {
+        if (p.x.length !== ref.x.length || ref.x.some((v, i) => v !== p.x[i])) throw new Error(`the ${name} grid differs from the plan`);
+        if (p.nextIntensityIndex !== ref.first_index) throw new Error(`the first ${name} level is grid point ${p.nextIntensityIndex}, the plan expects ${ref.first_index}`);
+      });
+    } catch (e) { fatal(`The calibration procedure could not be set up in this browser: ${esc(e.message)}.`); }
+    const AC = jsPsych.pluginAPI.audioContext();
+    if (!AC) fatal("This browser cannot play the sounds (no Web Audio). Please use a current version of Chrome, Edge or Firefox.");
+    window.__psi = { col: psiCol, snd: psiSnd };   // test hook
+    window.__hp = cond.headphone_check;            // test hook: lets an automated driver answer the headphone check
+    document.body.innerHTML = "";
+
+    const N_COL = MAX_TRIALS === null ? C.N_ADAPT_COL : Math.min(MAX_TRIALS, C.N_ADAPT_COL);
+    const N_SND = MAX_TRIALS === null ? C.N_ADAPT_SND : Math.min(MAX_TRIALS, C.N_ADAPT_SND);
+    const RNG = makeRng(ORDER_SEED);
+    // target_serial: each of the four serial positions equally often per block, in random order (GRTv3_ada_EN.py:465-468).
+    // The plan is drawn for the full block length even when a test shortens the block, so a seed means one order.
+    const serialPlan = n => RNG.perm(n).map(i => i % 4);
+    const PLAN = { adapt_col: serialPlan(C.N_ADAPT_COL), adapt_snd: serialPlan(C.N_ADAPT_SND) };
+
+    jsPsych.data.addProperties({ participant: PID, id_source: who.id_source, design: cond.design, version: cond.version, built: cond.built,
+                                 order_seed: String(ORDER_SEED), test_maxtrials: MAX_TRIALS === null ? "" : MAX_TRIALS, test_speed: SPEED === 1 ? "" : SPEED,
+                                 user_agent: navigator.userAgent });
+
+    // ---- sounds: which pre-mixed sample plays ----
+    // The lab mixes a new noise sample for every presentation. Here each level has a fixed set, taken in rotation (a
+    // shuffled order, then round and round): within a trial no two presentations share a sample, and a sample returns
+    // only after all the others of its level have been used.
+    const queues = {};
+    function take(key, samples, n) {
+      const q = queues[key] || (queues[key] = { order: RNG.perm(samples.length), at: 0 });
+      const out = [];
+      for (let i = 0; i < n; i++) out.push(samples[q.order[q.at++ % q.order.length]]);
+      return out;
+    }
+    const half = cond.psi.sound.steps / 2;
+    const levelOf = k => S.levels[k >= half ? k - half : half - 1 - k];     // grid point k and its mirror share one magnitude
+    const decoded = {};
+    const buffer = name => decoded[name] || (decoded[name] = AC.decodeAudioData(BYTES[name].slice().buffer));
+
+    // ---- one trial's content: GRTv3_ada_EN.py:1138-1199 (study), :1786-1794 (cue), :2014-2029 (options) ----
+    function prepareTrial(phase, n) {
+      const colBlock = phase === "adapt_col";
+      const psi = colBlock ? psiCol : psiSnd;
+      const k = psi.nextIntensityIndex, x = psi.nextIntensity;
+      const s = { phase, block_trial: n + 1, trial_i: (colBlock ? 0 : C.N_ADAPT_COL) + n, target_serial: PLAN[phase][n], k, adapt_x: x };
+      let cb, sb, study, probePool;
+      if (colBlock) {                                                        // :1147-1154
+        s.colour_arc = [-Math.abs(x), Math.abs(x)];
+        s.colour_hex = [cond.colour.lo_hex[k], cond.colour.hi_hex[k]];
+        s.snr = [C.ADAPT_FIX_SNR, C.ADAPT_FIX_SNR];
+        cb = x > 0 ? 1 : 0; sb = RNG.int(2);
+        study = take("fix", S.fixed.samples, 4); probePool = ["fix", S.fixed.samples];
+      } else {                                                               // :1155-1162
+        s.snr = [Math.abs(x), -Math.abs(x)];
+        s.colour_arc = [C.ADAPT_FIX_ARC, C.ADAPT_FIX_ARC];
+        s.colour_hex = [cond.colour.fixed_hex, cond.colour.fixed_hex];
+        sb = x > 0 ? 0 : 1; cb = RNG.int(2);
+        const lv = levelOf(k);
+        study = take(`s${lv.j}hi`, lv.hi, 2).concat(take(`s${lv.j}lo`, lv.lo, 2));     // items 0,1 = high SNR, items 2,3 = low SNR (ITEM_SNR)
+        probePool = sb === 0 ? [`s${lv.j}hi`, lv.hi] : [`s${lv.j}lo`, lv.lo];
+      }
+      s.target_item = cb + 2 * sb;
+      s.item_snd = study;                                                    // index = item 0..3
+      s.item_hex = [s.colour_hex[0], s.colour_hex[1], s.colour_hex[0], s.colour_hex[1]];
+      s.quad_content = RNG.perm(4);                                          // :1184  quadrant (UR, UL, BL, BR) -> item
+      s.target_quad = s.quad_content.indexOf(s.target_item);
+      s.time_perm = RNG.perm(4);                                             // :1187-1189  quadrant -> serial position, target at target_serial
+      const i = s.time_perm.indexOf(s.target_serial);
+      [s.time_perm[i], s.time_perm[s.target_quad]] = [s.time_perm[s.target_quad], s.time_perm[i]];
+      s.mask_vis_seed = Math.floor(RNG.rnd() * 4294967296) >>> 0;            // :1224 (there: a fresh numpy seed)
+      s.mask_snd = take("mask", S.mask.samples, 1)[0];
+      s.cue_valid = 1; s.relation = 0;                                       // calibration trials are all valid (:467)
+      s.cued_item = s.target_item ^ s.relation;                              // :1786
+      s.cue_idx = s.quad_content.indexOf(s.cued_item);
+      s.cue_color = s.item_hex[s.target_item];                               // :1793  the cue shows the TARGET's content
+      s.probe_snd = take(probePool[0], probePool[1], 1)[0];                  // :1794  a sample of its own, never a studied one
+      s.labels = [0, 1, 2, 3].map(it => s.snr[C.ITEM_SNR[it]] > 0 ? C.SND_LABELS[0] : C.SND_LABELS[1]);   // :2015
+      s.opt_perm = RNG.perm(4);                                              // :2023  slot (UR, UL, BL, BR) -> item
+      return s;
+    }
+
+    // ---- one trial on screen: study (:1255-1583) -> mask (:1644-1746) -> cue (:1822-1964) -> task (:2072-2326) -> feedback (:2424-2445) ----
+    const SLOTS = GEO.names;                                                 // ['UR', 'UL', 'BL', 'BR'], the order of POS
+    function runTrial(el, s, done) {
+      const vw = window.innerWidth, vh = window.innerHeight;
+      // Degrees -> pixels. The lab's value where the window allows it; otherwise as large as lets the framed options fit.
+      const need = 2 * (GEO.ecc + GEO.fb_frame[1] / 2) + 0.6;
+      const ppd = Math.min(GEO.px_per_deg_lab, vh / need, vw / need);
+      el.innerHTML = "<div id='stage'></div>";
+      const stage = el.firstChild;
+      const add = (tag, x, y, w, h, css) => {          // centre (x, y) in degrees, y upwards as in PsychoPy
+        const e = document.createElement(tag);
+        e.style.cssText = `left:${vw / 2 + x * ppd - w * ppd / 2}px;top:${vh / 2 - y * ppd - h * ppd / 2}px;width:${w * ppd}px;height:${h * ppd}px;${css || ""}`;
+        stage.appendChild(e); return e;
+      };
+      const show = (...es) => es.forEach(e => { e.style.visibility = "visible"; });
+      const hide = (...es) => es.forEach(e => { e.style.visibility = "hidden"; });
+      const sq = GEO.square, P = GEO.pos;
+      // fixation cross (PsychoPy 'cross': two bars, 1/5 of the size thick)
+      const fix = [add("div", 0, 0, GEO.fixation, GEO.fixation / 5, "background:#fff"), add("div", 0, 0, GEO.fixation / 5, GEO.fixation, "background:#fff")];
+      const study = P.map((p, q) => add("div", p[0], p[1], sq, sq, `background:${s.item_hex[s.quad_content[q]]}`));
+      // visual mask: a 32 x 32 texture of uniform grey levels per corner, not interpolated (:925-931, :1226-1228)
+      const mrng = makeRng(s.mask_vis_seed);
+      const masks = C.MASK_VISUAL ? P.map(p => {
+        const c = add("canvas", p[0], p[1], GEO.mask_size, GEO.mask_size); c.width = c.height = GEO.mask_tex_n;
+        const ctx = c.getContext("2d"), img = ctx.createImageData(c.width, c.height);
+        for (let i = 0; i < c.width * c.height; i++) { const g = Math.round(255 * mrng.rnd()); img.data[4 * i] = img.data[4 * i + 1] = img.data[4 * i + 2] = g; img.data[4 * i + 3] = 255; }
+        ctx.putImageData(img, 0, 0); return c;
+      }) : [];
+      const cp = P[s.cue_idx];
+      const cueFrame = add("div", cp[0], cp[1], sq, sq, `border:${GEO.cue_frame_line}px solid #fff`);
+      const cueItem = add("div", cp[0], cp[1], sq, sq, `background:${s.cue_color}`);
+      const box = add("img", 0, 0, GEO.box[0], GEO.box[1]); box.src = URLS[cond.images.box];
+      const optLabel = P.map((p, q) => {
+        const e = add("div", p[0], p[1] + GEO.gap / 2, GEO.fb_frame[0], GEO.label_height, `font-size:${GEO.label_height * ppd}px;line-height:${GEO.label_height * ppd}px`);
+        e.className = "label"; e.textContent = s.labels[s.opt_perm[q]]; return e;
+      });
+      const optColour = P.map((p, q) => add("div", p[0], p[1] - GEO.gap / 2, sq, sq, `background:${s.item_hex[s.opt_perm[q]]}`));
+      const fbFrame = P.map(p => add("div", p[0], p[1], GEO.fb_frame[0], GEO.fb_frame[1], `border:${GEO.fb_frame_line}px solid #fff`));
+      const fbText = add("div", 0, 0, 0, 0, `width:auto;height:auto;transform:translate(-50%,-50%);font-size:${GEO.fb_text_height * ppd}px;line-height:1.2`);
+      fbText.className = "fbtext";
+
+      const ms = sec => sec * 1000 / SPEED;
+      const tStudyEnd = Math.max(...T.start) + T.dur;                        // the study routine ends when its last component does
+      const maskDur = (C.MASK_VISUAL || C.MASK_AUDIO) ? T.mask_dur : 0;      // :1760
+      const tCue = tStudyEnd + maskDur, tCueItem = tCue + T.cue_frame, tTask = tCueItem + T.cue_item;
+      const ev = [[0, "fix", () => show(...fix)], [ms(T.fix_dur), "fix_off", () => hide(...fix)]];
+      P.forEach((_, q) => {
+        const on = T.start[s.time_perm[q]];
+        ev.push([ms(on), "item" + s.time_perm[q], () => show(study[q])], [ms(on + T.dur), "", () => hide(study[q])]);
+      });
+      ev.push([ms(tStudyEnd), "mask", () => show(...masks)], [ms(tStudyEnd + maskDur), "", () => hide(...masks)]);
+      ev.push([ms(tCue), "cue", () => show(cueFrame)], [ms(tCueItem), "cue_item", () => { hide(cueFrame); show(cueItem); }]);
+      ev.push([ms(tTask), "task", () => { hide(cueItem); startTask(); }]);
+      ev.sort((a, b) => a[0] - b[0]);
+
+      const sounds = P.map((_, q) => [T.start[s.time_perm[q]], s.item_snd[s.quad_content[q]].file]);
+      if (C.MASK_AUDIO) sounds.push([tStudyEnd, s.mask_snd.file]);
+      sounds.push([tCueItem, s.probe_snd.file]);
+
+      let t0 = null, frame = 1000 / 60, last = null, next = 0, timed = true, finished = false;
+      const log = { late: 0, gap: 0, hidden: document.hidden ? 1 : 0, onsets: {} };
+      const onHide = () => { if (document.hidden && timed) log.hidden = 1; };
+      document.addEventListener("visibilitychange", onHide);
+      function loop(ts) {
+        if (finished) return;
+        if (last !== null) { const dt = ts - last; if (timed) log.gap = Math.max(log.gap, dt); if (dt > 3 && dt < 40) frame += 0.1 * (dt - frame); }
+        last = ts;
+        // An event is put on the frame whose picture time (this callback + one frame) first reaches its onset: the rule of
+        // the lab's frame loop (`tThisFlip >= onset - frameTolerance`).
+        while (next < ev.length && ts + frame >= t0 + ev[next][0] - 1) {
+          const [t, name, fn] = ev[next++];
+          if (name) { log.onsets[name] = Math.round((ts + frame - t0) * 10) / 10; log.late = Math.max(log.late, ts + frame - t0 - t); }
+          fn();
+        }
+        requestAnimationFrame(loop);
+      }
+
+      // Decode this trial's six sounds first, then start the clock: every onset is relative to the start, so the delay
+      // moves the whole trial (the lab mixes its five sounds at the same point, snr_runtime.py:14-17).
+      // (The audio clock stands still until the browser has let the page play sound; the first key press did that.)
+      Promise.all([AC.state === "running" ? null : AC.resume()].concat(sounds.map(([, f]) => buffer(f)))).then(([, ...bufs]) => {
+        const lead = 0.12;                                                   // time for the audio thread to take the schedule
+        const a0 = AC.currentTime + lead;
+        t0 = performance.now() + lead * 1000;
+        bufs.forEach((b, i) => { const src = AC.createBufferSource(); src.buffer = b; src.connect(AC.destination); src.start(a0 + sounds[i][0] / SPEED); });
+        requestAnimationFrame(loop);
+      }).catch(e => fatal(`A sound could not be decoded (${esc(e && e.message)}).`));
+
+      function startTask() {
+        timed = false;
+        show(box, ...optLabel, ...optColour);
+        window.__task = { phase: s.phase, trial_i: s.trial_i, block_trial: s.block_trial, adapt_x: s.adapt_x, target_item: s.target_item, opt_perm: s.opt_perm.slice() };   // test hook
+        jsPsych.pluginAPI.getKeyboardResponse({ callback_function: answered, valid_responses: Object.keys(C.KEY_TO_SLOT), rt_method: "performance", persist: false, allow_held_key: false });
+      }
+
+      function answered(info) {
+        window.__task = null;
+        hide(box);
+        // ---- scoring: GRTv3_ada_EN.py:2337-2362 ----
+        const SLOT_ITEM = {}; SLOTS.forEach((nm, q) => { SLOT_ITEM[nm] = s.opt_perm[q]; });
+        const pressed_key = info.key.toLowerCase();
+        const chosen_slot = C.KEY_TO_SLOT[pressed_key] || null;
+        const chosen_item = chosen_slot === null ? null : SLOT_ITEM[chosen_slot];
+        let outcome = chosen_item === null ? "noresp" : chosen_item === s.target_item ? "correct" : chosen_item === s.cued_item ? "intrusion" : "other";
+        let is_correct = outcome === "correct";
+        const err_rel = (chosen_item === null || outcome === "correct") ? null : (chosen_item ^ s.target_item);
+        // ---- the Psi update, and the calibration's own scoring of the calibrated dimension only: :2380-2391 ----
+        const colBlock = s.phase === "adapt_col", psi = colBlock ? psiCol : psiSnd;
+        let adapt_resp = null, adapt_corr = null;
+        if (chosen_item !== null) {
+          adapt_resp = colBlock ? (chosen_item & 1) : ((chosen_item >> 1) === 0 ? 1 : 0);      // 1 = pink / 1 = [bi]
+          psi.update(adapt_resp);
+          adapt_corr = adapt_resp === (s.adapt_x > 0 ? 1 : 0) ? 1 : 0;
+          outcome = adapt_corr ? "correct" : "other";
+          is_correct = !!adapt_corr;
+        }
+        const lam = psi.estimateLambda();
+        // ---- feedback: the options stay, every option that is right on the calibrated dimension is framed: :2424-2445 ----
+        const ok = colBlock ? (it => (it & 1) === (s.target_item & 1)) : (it => (it >> 1) === (s.target_item >> 1));
+        SLOTS.forEach((nm, q) => { if (ok(SLOT_ITEM[nm])) show(fbFrame[q]); });
+        fbText.textContent = (is_correct ? cond.text.fb_correct : chosen_item === null ? cond.text.fb_noresp : cond.text.fb_wrong) + "\n" + cond.text.fb_framed;
+        show(fbText);
+        const now = performance.now() - t0;
+        ev.push([now + ms(T.feedback), "", () => hide(...optLabel, ...optColour, ...fbFrame, fbText)],
+                [now + ms(T.feedback) + ms(T.feedback_blank), "", finish]);
+
+        const it = (i) => s.item_snd[i];
+        const d = s.data = {
+          task: "wm", phase: s.phase, is_practice: false, trial_i: s.trial_i, block_trial: s.block_trial,
+          adapt_x: s.adapt_x, adapt_index: s.k,
+          colour_arc_lo: s.colour_arc[0], colour_arc_hi: s.colour_arc[1], colour_hex_lo: s.colour_hex[0], colour_hex_hi: s.colour_hex[1],
+          snr_hi: s.snr[0], snr_lo: s.snr[1],
+          quad_content: JSON.stringify(s.quad_content), time_perm: JSON.stringify(s.time_perm), target_serial: s.target_serial,
+          mask_dur: maskDur, mask_visual: C.MASK_VISUAL, mask_audio: C.MASK_AUDIO, mask_vis_seed: String(s.mask_vis_seed),
+          mask_file: s.mask_snd.file, mask_noise_seed: String(s.mask_snd.seed), mask_noise_db: s.mask_snd.db, mask_noise_rms: s.mask_snd.rms, mask_ref_rms: S.mask.ref_rms,
+          cue_valid: s.cue_valid, relation: s.relation, relation_name: C.REL_NAME[s.relation], target_item: s.target_item, cued_item: s.cued_item,
+          target_quad: s.target_quad, cue_idx: s.cue_idx, cue_color: s.cue_color,
+          target_snr: C.SNR_NAMES[C.ITEM_SNR[s.target_item]], cued_snr: C.SNR_NAMES[C.ITEM_SNR[s.cued_item]],
+          probe_file: s.probe_snd.file, probe_db: s.probe_snd.db, probe_seed: String(s.probe_snd.seed),
+          opt_perm: JSON.stringify(s.opt_perm), pressed_key, chosen_slot, chosen_item, outcome, err_rel,
+          err_rel_name: err_rel ? C.REL_NAME[err_rel] : "", is_correct, rt: Math.round(info.rt * 10) / 10,
+          adapt_resp, adapt_corr,
+          psi_alpha: lam[0], psi_beta: lam[1], psi_next_index: psi.nextIntensityIndex, psi_next_x: psi.nextIntensity, psi_ties: psi.nTies,
+          px_per_deg: Math.round(ppd * 1000) / 1000, viewport_w: vw, viewport_h: vh, fullscreen: document.fullscreenElement ? 1 : 0, device_pixel_ratio: window.devicePixelRatio,
+          audio_sample_rate: AC.sampleRate, audio_base_latency: AC.baseLatency === undefined ? "" : AC.baseLatency, audio_output_latency: AC.outputLatency === undefined ? "" : AC.outputLatency,
+          onsets_ms: JSON.stringify(log.onsets), late_max_ms: Math.round(log.late * 10) / 10, frame_gap_max_ms: Math.round(log.gap * 10) / 10, hidden_during_trial: log.hidden,
+        };
+        [0, 1, 2, 3].forEach(i => { d[`item${i}_file`] = it(i).file; d[`item${i}_db`] = it(i).db; d[`item${i}_seed`] = String(it(i).seed); });
+        SLOTS.forEach((nm, q) => { d["study" + nm] = `${s.item_hex[s.quad_content[q]]}|${it(s.quad_content[q]).file}|t=${T.start[s.time_perm[q]]}`; });   // :1604-1607
+        // ---- after the last calibration trial: the estimates and the levels the main task would use (:2399-2419) ----
+        if (s.phase === "adapt_snd" && s.block_trial === N_SND) {
+          const lc = psiCol.estimateLambda(), ls = psiSnd.estimateLambda();
+          const clip = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+          const c = GrtPsi.grtIntensities(psiCol, cond.psi.overall_acc, lc).map(v => clip(v, cond.colour.arc_range[0], cond.colour.arc_range[1]));
+          const sn = GrtPsi.grtIntensities(psiSnd, cond.psi.overall_acc, ls).map(v => clip(v, -C.SNR_LIM, C.SNR_LIM));
+          Object.assign(d, { psi_col_alpha: lc[0], psi_col_beta: lc[1], psi_snd_alpha: ls[0], psi_snd_beta: ls[1],
+                             final_colour_arc_lo: c[0], final_colour_arc_hi: c[1], final_snr_hi: sn[1], final_snr_lo: sn[0],   // HI = hi_snr([bi]), LO = lo_snr([pi]) (:2408)
+                             snr_token: C.SND_TOKEN, snr_lim: C.SNR_LIM });
+        }
+      }
+
+      function finish() {
+        finished = true;
+        document.removeEventListener("visibilitychange", onHide);
+        el.innerHTML = "";
+        done(s.data);
+      }
+    }
+
+    class GrtWmTrial {
+      constructor(jsPsych_) { this.jsPsych = jsPsych_; }
+      trial(display_element, trial) { runTrial(display_element, prepareTrial(trial.phase, trial.n), data => this.jsPsych.finishTrial(data)); }
+    }
+    GrtWmTrial.info = { name: "grt-wm-trial", parameters: { phase: { type: jsPsychModule.ParameterType.STRING, default: undefined },
+                                                           n: { type: jsPsychModule.ParameterType.INT, default: undefined } } };
+
+    // ---- the session ----
+    const timeline = [];
+    if (onPavlovia) timeline.push({ type: jsPsychPavlovia, command: "init" });
+    if (!SKIP_CHECK) timeline.push({ type: jsPsychPreload, audio: cond.headphone_check.flatMap(t => t.files).map(f => URLS[f]), show_progress_bar: true, max_load_time: 600000,
+                                     message: "<p class='center'>Preparing the sounds…</p>" });
+    const page = (html, extra) => Object.assign({ type: jsPsychHtmlKeyboardResponse, stimulus: html, choices: [" "], post_trial_gap: 300 }, extra || {});
+    const lab = txt => `<div class='labtext'>${esc(txt)}</div>`;
+
+    // Intro (GRTv3_ada_EN.py:400-406). The lab window is full screen; the page asks for it on this first key press.
+    // The same key press lets the browser start the audio clock.
+    timeline.push(page(lab(cond.text.welcome), { on_finish: () => { const r = document.documentElement; if (r.requestFullscreen) r.requestFullscreen().catch(() => {}); AC.resume().catch(() => {}); } }));
+
+    // ---- headphone screening (Woods et al., 2017), as in online/calib_pilot ----
+    if (!SKIP_CHECK) {
+      timeline.push(page(`<p>First a short headphone check (${cond.headphone_check.length} trials).</p>
+        <p>You will hear three tones. One of them is <b>quieter</b> than the other two. Press <b>1</b>, <b>2</b> or <b>3</b> for the quietest tone.</p>
+        <p>Press the space bar to begin.</p>`));
+      cond.headphone_check.forEach(t => {
+        t.files.forEach((f, i) => {
+          timeline.push({ type: jsPsychAudioKeyboardResponse, stimulus: URLS[f], choices: "NO_KEYS", trial_ends_after_audio: true,
+                          prompt: `<div class='fix'>${i + 1}</div>`, post_trial_gap: 300 });
+        });
+        timeline.push({ type: jsPsychHtmlKeyboardResponse, stimulus: "<p class='center'>Which tone was the quietest?  1 / 2 / 3</p>", choices: ["1", "2", "3"],
+                        data: { task: "hpcheck", trial: t.trial, answer: t.answer, kinds: t.kinds.join("|") },
+                        on_finish: d => { d.correct = (parseInt(d.response) === d.answer) ? 1 : 0; }, post_trial_gap: 400 });
+      });
+      timeline.push({ type: jsPsychHtmlKeyboardResponse, choices: [" "],
+        stimulus: () => {
+          const n = jsPsych.data.get().filter({ task: "hpcheck" }).select("correct").sum();
+          jsPsych.data.addProperties({ hp_correct: n, hp_pass: n >= HP_PASS ? 1 : 0 });
+          return n >= HP_PASS ? "<p class='center'>Headphone check passed. Press the space bar to continue.</p>"
+            : `<p class='center'>The headphone check did not pass (${n}/${cond.headphone_check.length}).</p><p class='center'>Please put on headphones, check that both sides work, and reload the page to try again. Press the space bar to end.</p>`;
+        },
+        on_finish: () => { if (jsPsych.data.get().last(1).values()[0].hp_pass === 0) jsPsych.endExperiment("<p class='center'>Thank you.</p>"); } });
+    }
+
+    // instruction_normal (:410-423): the lab's text with the session's structure reworded, and the lab's key picture
+    // (:417-420). Text and picture shrink with the window height so that the picture is never below the fold.
+    const kh = Math.round(GEO.keys_image[1] * GEO.px_per_deg_lab);
+    timeline.push(page(`<div class='labtext instr'>${esc(cond.text.instructions)}</div><img class='keys' src='${URLS[cond.images.keys]}' style='height:min(${kh}px,19vh)' alt=''>`));
+
+    for (let n = 0; n < N_COL; n++) timeline.push({ type: GrtWmTrial, phase: "adapt_col", n });
+    timeline.push(page(lab(cond.text.rest_after_colour)));                    // rest (:2468-2474)
+    for (let n = 0; n < N_SND; n++) timeline.push({ type: GrtWmTrial, phase: "adapt_snd", n });
+
+    if (onPavlovia) timeline.push({ type: jsPsychPavlovia, command: "finish" });
+    timeline.push({ type: jsPsychHtmlKeyboardResponse, choices: "NO_KEYS", trial_duration: 1500,
+                    stimulus: "<p class='center'>That is the end of the session. Thank you very much!</p>" });
+    jsPsych.run(timeline);
+  }).catch(e => {
+    // anything not already reported by fatal(): show it, a blank page tells the participant and the researcher nothing
+    if (!String(e && e.message).startsWith("grt_calib:")) fatal(`An unexpected error stopped the page: ${esc(e && e.message)}.`);
+    throw e;
+  });
+});

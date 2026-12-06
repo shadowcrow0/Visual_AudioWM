@@ -1,0 +1,295 @@
+"""Convert a Pavlovia / jsPsych data file of the online GRT calibration (online/grt_calib/) into data/.
+
+    python online/pavlovia_to_grt_calib_csv.py <file from Pavlovia>.csv --id GC01 [--force] [--no-replay]
+
+--id is the participant code. The public link carries none (the page stores the session under P<date>_<time>), so the
+code is given here; without --id only a file whose id came from the link itself is accepted.
+
+Writes
+  data/<id>_grt_calib_online.csv            one row per calibration trial. First the lab program's own column names, in
+                                            the order GRTv3_ada_EN.py writes them (LAB_COLS; :1594-1607, :1760-1769,
+                                            :1975-1987, :2364-2375, :2395-2397, :2410-2419), then the columns only
+                                            the online page has (ONLINE_COLS).
+  data/<id>_grt_calib_online.json           the session in one place: final Psi estimates and levels (with their
+                                            colours), accuracy, headphone check, display and audio facts, test flags,
+                                            and the result of the replay.
+  data/<id>_grt_calib_online_posterior.npy  the two posteriors, as the lab's agrt.savePosterior writes them (:2409).
+  --plot FILE.png                           optional: the session as a figure (levels, answers, Psi's running estimate).
+
+The replay. The recorded stimuli and answers are fed, trial by trial, to the lab's own AGRT.py. That (1) checks that
+the browser's Psi proposed, on every trial, what AGRT.py proposes, and that its estimates are AGRT.py's; (2) yields the
+posterior file. It needs numpy and scipy; --no-replay skips it (and the .npy).
+
+Differences from a lab file that cannot be converted away (README.md of online/grt_calib/ has the full list):
+  - the lab's clock columns (`*.started`, `mask_onset`, ...) and Builder's bookkeeping columns do not exist online;
+    onsets relative to the trial start are in `onsets_ms`;
+  - `studyUR`..., `cue_audi` and the `snd_*` summaries name the pre-mixed file instead of a per-session wav path;
+  - a value the lab leaves as Python's None is an empty cell.
+"""
+import argparse
+import csv
+import io
+import json
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+from pavlovia_to_perception_csv import val, write_if_same_or_new  # noqa: E402   (same rules for null cells and for never overwriting a session)
+
+PLAN = os.path.join(HERE, "grt_calib", "conditions.json")
+LAB_COLS = ["participant", "expName", "phase", "is_practice", "trial_i", "colour_arc_lo", "colour_arc_hi", "snr_hi", "snr_lo",
+            "quad_content", "time_perm", "target_serial", "studyUR", "studyUL", "studyBL", "studyBR",
+            "mask_dur", "mask_visual", "mask_audio", "mask_vis_seed", "mask_noise_seed", "mask_noise_db", "mask_noise_rms", "mask_ref_rms", "snd_mask",
+            "cue_valid", "relation", "relation_name", "target_item", "cued_item", "target_quad", "cue_idx", "cue_color", "cue_audi",
+            "target_snr", "cued_snr", "POS_cue", "target_pos",
+            "opt_perm", "pressed_key", "chosen_slot", "chosen_item", "outcome", "err_rel", "err_rel_name", "is_correct", "rt",
+            "snd_item0", "snd_item1", "snd_item2", "snd_item3", "snd_probe", "adapt_x", "adapt_resp", "adapt_corr",
+            "psi_col_alpha", "psi_col_beta", "psi_snd_alpha", "psi_snd_beta",
+            "final_colour_arc_lo", "final_colour_arc_hi", "final_snr_hi", "final_snr_lo", "snr_token", "snr_lim"]
+ONLINE_COLS = ["block_trial", "adapt_index", "colour_hex_lo", "colour_hex_hi",
+               "item0_file", "item0_db", "item0_seed", "item1_file", "item1_db", "item1_seed", "item2_file", "item2_db", "item2_seed",
+               "item3_file", "item3_db", "item3_seed", "probe_file", "probe_db", "probe_seed", "mask_file",
+               "psi_alpha", "psi_beta", "psi_next_index", "psi_next_x",
+               "px_per_deg", "viewport_w", "viewport_h", "fullscreen", "device_pixel_ratio",
+               "audio_sample_rate", "audio_base_latency", "audio_output_latency",
+               "onsets_ms", "late_max_ms", "frame_gap_max_ms", "hidden_during_trial", "time_elapsed", "order_seed", "source"]
+EXP_NAME = "GRTv3_ada"            # expName of the lab program (GRTv3_ada_EN.py:53); `source` says the row is from the online page
+SUFFIX = "_grt_calib_online"
+
+
+def pylist(s):
+    """'[0,3,2,1]' as the lab writes a list: '[0, 3, 2, 1]'."""
+    return str(json.loads(s))
+
+
+def pybool(v):
+    return {"true": "True", "false": "False"}.get(str(v).lower(), v)
+
+
+def plan_index(plan):
+    """file name -> its plan entry (dB, seed, ...), for every pre-mixed sound."""
+    S = plan["sound"]
+    out = {s["file"]: s for lv in S["levels"] for key in ("hi", "lo") for s in lv[key]}
+    out.update({s["file"]: s for s in S["fixed"]["samples"]})
+    out.update({s["file"]: s for s in S["mask"]["samples"]})
+    return out
+
+
+def replay(rows, finals):
+    """Run the recorded session through the lab's AGRT.py. Returns (summary dict, the two posteriors)."""
+    import numpy as np
+    import make_grt_calib_stimuli as G
+    ns = G.lab_namespace(psi=True)
+    agrt = ns["agrt"]
+    out = dict(n_trials=0, proposals_same=0, ties_resolved=0, proposals_different=[], max_abs_alpha_diff=0.0, max_rel_beta_diff=0.0)
+    for phase, psi in (("adapt_col", agrt._psi1), ("adapt_snd", agrt._psi2)):
+        for r in [r for r in rows if r["phase"] == phase]:
+            k = int(r["adapt_index"]); own = int(psi.nextIntensityIndex)
+            out["n_trials"] += 1
+            if own == k:
+                out["proposals_same"] += 1
+            else:
+                E = psi._expectedEntropyX.ravel()
+                if E[k] - E.min() <= 1e-12:          # numpy and the page each took one member of a tie (psi.js, TIE_TOL)
+                    out["ties_resolved"] += 1
+                else:
+                    out["proposals_different"].append(dict(phase=phase, trial_i=int(r["trial_i"]), page=k, agrt=own))
+                psi.nextIntensityIndex, psi.nextIntensity = k, psi.x[k]      # what was actually shown is what is replayed
+            if float(psi.x[k]) != float(r["adapt_x"]):
+                raise SystemExit(f"trial_i {r['trial_i']}: adapt_x {r['adapt_x']} is not grid point {k} ({float(psi.x[k])!r}) of the lab's Psi: not this plan's data?")
+            if val(r["adapt_resp"]) is not None:
+                psi.update(int(float(r["adapt_resp"])))
+            a, b = (float(v) for v in psi.estimateLambda())
+            out["max_abs_alpha_diff"] = max(out["max_abs_alpha_diff"], abs(a - float(r["psi_alpha"])))
+            out["max_rel_beta_diff"] = max(out["max_rel_beta_diff"], abs(b - float(r["psi_beta"])) / b)
+    lams = agrt.estimateLambda()
+    (c_lo, c_hi), (s_lo, s_hi) = agrt.estimateGRTintensities(ns["OVERALL_ACC"], lams)          # GRTv3_ada_EN.py:2400-2408
+    arc = ns["_LUT_ARC"]
+    c_lo, c_hi = (float(np.clip(v, arc[0], arc[-1])) for v in (c_lo, c_hi))
+    s_lo, s_hi = (float(np.clip(v, -ns["SNR_LIM"], ns["SNR_LIM"])) for v in (s_lo, s_hi))
+    out["agrt_py"] = dict(psi_col_alpha=float(lams[0][0]), psi_col_beta=float(lams[0][1]), psi_snd_alpha=float(lams[1][0]), psi_snd_beta=float(lams[1][1]),
+                          final_colour_arc_lo=c_lo, final_colour_arc_hi=c_hi, final_snr_hi=s_hi, final_snr_lo=s_lo,
+                          final_colour_hex_lo=ns["colour_for"](c_lo), final_colour_hex_hi=ns["colour_for"](c_hi))
+    if finals:
+        out["max_abs_final_diff"] = max(abs(out["agrt_py"][k] - float(finals[k])) for k in finals)
+    out["agrees_with_agrt_py"] = (not out["proposals_different"] and out["max_abs_alpha_diff"] < 1e-9 and out["max_rel_beta_diff"] < 1e-9
+                                  and out.get("max_abs_final_diff", 0.0) < 1e-9)
+    post = np.array((agrt._psi1.savePosterior(), agrt._psi2.savePosterior()))                  # AGRT.py:422
+    return out, post
+
+
+def plot(out, summ, path, truth=None):
+    """One panel per block: the level Psi proposed on every trial (filled = answered "pink" / "[bi]"), Psi's running
+    estimate of alpha with +/- beta, and the two levels the main task would get. Figure text in English."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    plt.rcParams.update({"font.family": ["DejaVu Sans"], "figure.dpi": 150, "axes.unicode_minus": False})
+    blocks = [("adapt_col", "Colour block", "colour arc x (dE00)", 'answered "pink"', ("final_colour_arc_lo", "final_colour_arc_hi")),
+              ("adapt_snd", "Sound block", "SNR x (dB)", 'answered "[bi]"', ("final_snr_lo", "final_snr_hi"))]
+    fig, axes = plt.subplots(1, 2, figsize=(11, 4.9))
+    for ax, (ph, title, ylab, lab1, fin), tr in zip(axes, blocks, (truth or [None, None, None, None])[0::2]):
+        b = [r for r in out if r["phase"] == ph]
+        if not b:
+            ax.set_visible(False); continue
+        n = [int(r["block_trial"]) for r in b]; x = [float(r["adapt_x"]) for r in b]; resp = [r["adapt_resp"] for r in b]
+        a = [float(r["psi_alpha"]) for r in b]; be = [float(r["psi_beta"]) for r in b]
+        ax.fill_between(n, [u - v for u, v in zip(a, be)], [u + v for u, v in zip(a, be)], color="#c9d6e8", lw=0, label="Psi alpha +/- beta")
+        ax.plot(n, a, color="#1f4e79", lw=1.6, label="Psi alpha (posterior mean)")
+        for want, face, lab in (("1", "#444444", lab1), ("0", "white", "answered the other")):
+            k = [i for i, r_ in enumerate(resp) if str(r_) == want]
+            ax.scatter([n[i] for i in k], [x[i] for i in k], s=16, facecolor=face, edgecolor="#444444", lw=0.8, zorder=3, label=lab)
+        if tr is not None:
+            ax.axhline(tr, color="#b03a2e", lw=1.2, ls="--", label="simulated observer's alpha")
+        if summ["final"].get(fin[0]) is not None:
+            for v in (summ["final"][fin[0]], summ["final"][fin[1]]):
+                ax.axhline(v, color="#2e7d32", lw=1.0, ls=":")
+            ax.plot([], [], color="#2e7d32", lw=1.0, ls=":", label="levels for the main task")
+        ax.set_title(f"{title}: {len(b)} trials, alpha {a[-1]:+.2f}, beta {be[-1]:.2f}", loc="left", fontsize=10)
+        ax.set_xlabel("trial in block"); ax.set_ylabel(ylab)
+        for s_ in ("top", "right"): ax.spines[s_].set_visible(False)
+        ax.legend(frameon=False, fontsize=7.5, ncol=3, loc="upper center", bbox_to_anchor=(0.5, -0.16))      # under the axes: inside, it covers the low levels
+    fig.suptitle(f"{summ['participant']}: online GRT calibration" + ("  (TEST RUN)" if summ["test_run"] else ""), x=0.01, ha="left", fontsize=10.5)
+    fig.tight_layout(); fig.savefig(path); plt.close(fig)
+
+
+def convert(path, new_id=None, force=False, do_replay=True, outdir=None, plot_path=None, truth=None):
+    with open(path, encoding="utf-8-sig") as f:
+        rows = list(csv.DictReader(f))
+    wm = sorted([r for r in rows if r.get("task") == "wm"], key=lambda r: int(r["trial_i"]))
+    if not wm:
+        raise SystemExit(f"{path}: no calibration trials (task = wm) in this file")
+    first = wm[0]
+    if val(first.get("design")) != "grt_calib":
+        raise SystemExit(f"{path}: design is {first.get('design')!r}, not grt_calib")
+    plan = json.load(open(PLAN, encoding="utf-8"))
+    if (val(first.get("version")), val(first.get("built"))) != (str(plan["version"]), plan["built"]):
+        raise SystemExit(f"{path}: recorded with plan version {first.get('version')} built {first.get('built')}; online/grt_calib/conditions.json is "
+                         f"version {plan['version']} built {plan['built']}. Convert with the plan the session ran on.")
+    if new_id is None and val(first.get("id_source")) != "link":
+        raise SystemExit(f"{path}: the id {first['participant']!r} was made up by the page; give the participant code with --id")
+    pid = new_id or first["participant"]
+    files = plan_index(plan); C = plan["constants"]; P = plan["geometry"]["pos"]
+    stored = any(r.get("trial_type") == "pavlovia" for r in rows)
+    source = "pavlovia" if stored else "local download"
+
+    def summary(file):
+        s = files[file]
+        return f"{plan['sound']['token']}|{s['db']:+.2f}dB|seed={s['seed']}|{file}"            # the form of snr_runtime.py:149
+
+    out, bad = [], []
+    for r in wm:
+        for tag in ("item0", "item1", "item2", "item3", "probe"):                             # what the page logged must be what the plan says the file is
+            s = files.get(r[f"{tag}_file"])
+            if s is None or str(s["seed"]) != r[f"{tag}_seed"] or float(s["db"]) != float(r[f"{tag}_db"]):
+                bad.append(f"trial_i {r['trial_i']} {tag}: {r[f'{tag}_file']} seed {r[f'{tag}_seed']} dB {r[f'{tag}_db']}")
+        m = files.get(r["mask_file"])
+        if m is None or str(m["seed"]) != r["mask_noise_seed"]:
+            bad.append(f"trial_i {r['trial_i']} mask: {r['mask_file']} seed {r['mask_noise_seed']}")
+        pos = lambda q: str((P[q][0], P[q][1]))
+        row = {k: val(r.get(k)) for k in LAB_COLS + ONLINE_COLS}
+        row.update(participant=pid, expName=EXP_NAME, source=source,
+                   is_practice=pybool(r["is_practice"]), mask_visual=pybool(r["mask_visual"]), mask_audio=pybool(r["mask_audio"]), is_correct=pybool(r["is_correct"]),
+                   quad_content=pylist(r["quad_content"]), time_perm=pylist(r["time_perm"]), opt_perm=pylist(r["opt_perm"]),
+                   rt=None if val(r["rt"]) is None else float(r["rt"]) / 1000.0,              # the lab writes seconds
+                   cue_audi=r["probe_file"], POS_cue=pos(int(r["cue_idx"])), target_pos=pos(int(r["target_quad"])),
+                   snd_probe=summary(r["probe_file"]),
+                   snd_mask=None if m is None else f"ssn|{m['db']:+.2f}dB|seed={m['seed']}|{r['mask_file']}|scale={m['scale']:.3f}")   # GRTv3_ada_EN.py:919
+        for i in range(4):
+            row[f"snd_item{i}"] = summary(r[f"item{i}_file"]) if r[f"item{i}_file"] in files else None
+        out.append(row)
+    if bad:
+        raise SystemExit(f"{path}: {len(bad)} sound(s) in the data are not the plan's (first: {bad[0]}). The page ran on other bundles than this repository's.")
+
+    last = wm[-1]
+    finals = {k: last[k] for k in ("psi_col_alpha", "psi_col_beta", "psi_snd_alpha", "psi_snd_beta", "final_colour_arc_lo", "final_colour_arc_hi", "final_snr_hi", "final_snr_lo")
+              if val(last.get(k)) is not None}
+    rep, post = None, None
+    if do_replay:
+        try:
+            rep, post = replay(wm, finals)
+        except ImportError as e:
+            print(f"replay skipped: {e} (numpy and scipy are needed to run AGRT.py); no posterior file is written")
+
+    hp = [r for r in rows if r.get("task") == "hpcheck"]
+    block = lambda ph: [r for r in out if r["phase"] == ph]
+    med = lambda v: sorted(v)[len(v) // 2] if v else None
+
+    def block_summary(ph):
+        b = block(ph)
+        if not b:
+            return None
+        ans = [r for r in b if r["adapt_resp"] is not None]
+        return dict(n_trials=len(b), n_answered=len(ans), correct=sum(r["is_correct"] == "True" for r in b), median_rt=med([r["rt"] for r in ans]),
+                    distinct_levels=len({abs(float(r["adapt_x"])) for r in b}), psi_alpha=float(b[-1]["psi_alpha"]), psi_beta=float(b[-1]["psi_beta"]))
+
+    is_test = any(val(first.get(k)) is not None for k in ("test_maxtrials", "test_speed"))
+    complete = len(block("adapt_col")) == C["N_ADAPT_COL"] and len(block("adapt_snd")) == C["N_ADAPT_SND"]
+    fnum = lambda k: None if k not in finals else float(finals[k])
+    summ = dict(participant=pid, design="grt_calib", version=plan["version"], built=plan["built"], source=source, source_file=os.path.basename(path),
+                id_in_file=first["participant"], id_source=val(first.get("id_source")), order_seed=val(first.get("order_seed")),
+                complete=complete, test_run=is_test, test_maxtrials=val(first.get("test_maxtrials")), test_speed=val(first.get("test_speed")),
+                colour=block_summary("adapt_col"), sound=block_summary("adapt_snd"),
+                final={k: fnum(k) for k in ("psi_col_alpha", "psi_col_beta", "psi_snd_alpha", "psi_snd_beta", "final_colour_arc_lo", "final_colour_arc_hi", "final_snr_hi", "final_snr_lo")},
+                final_colour_hex=None if rep is None else [rep["agrt_py"]["final_colour_hex_lo"], rep["agrt_py"]["final_colour_hex_hi"]],
+                headphone_check=dict(correct=sum(int(float(val(r["correct"]) or 0)) for r in hp), n=len(hp)),
+                display=dict(px_per_deg=sorted({float(r["px_per_deg"]) for r in wm}), px_per_deg_lab=plan["geometry"]["px_per_deg_lab"],
+                             viewport=sorted({f"{r['viewport_w']}x{r['viewport_h']}" for r in wm}), trials_fullscreen=sum(int(float(r["fullscreen"])) for r in wm)),
+                audio=dict(sample_rate=sorted({float(r["audio_sample_rate"]) for r in wm}), base_latency_s=val(first.get("audio_base_latency")), output_latency_s=val(first.get("audio_output_latency"))),
+                timing=dict(trials_tab_hidden=sum(int(float(r["hidden_during_trial"])) for r in wm), trials_onset_late_over_50ms=sum(float(r["late_max_ms"]) > 50 for r in wm),
+                            max_late_ms=max(float(r["late_max_ms"]) for r in wm), session_minutes=round(float(rows[-1]["time_elapsed"]) / 60000.0, 1)),
+                replay=rep, user_agent=val(first.get("user_agent")))
+
+    outdir = outdir or os.path.join(ROOT, "data")
+    os.makedirs(outdir, exist_ok=True)
+    base = os.path.join(outdir, pid + SUFFIX)
+    buf = io.StringIO()
+    w = csv.DictWriter(buf, fieldnames=LAB_COLS + ONLINE_COLS, lineterminator="\r\n"); w.writeheader(); w.writerows(out)
+    write_if_same_or_new(base + ".csv", buf.getvalue(), force)
+    write_if_same_or_new(base + ".json", json.dumps(summ, indent=2), force)
+    if post is not None:
+        import numpy as np
+        npy = base + "_posterior.npy"
+        if os.path.exists(npy) and not force and not np.array_equal(np.load(npy), post):
+            raise SystemExit(f"{os.path.relpath(npy, ROOT)} already exists with different content (use --id NEWID for another session, or --force)")
+        np.save(npy, post)
+
+    if plot_path:
+        plot(out, summ, plot_path, truth)
+    rel = os.path.relpath(base, ROOT) if base.startswith(ROOT) else base
+    print(f"{pid}: {len(block('adapt_col'))} colour + {len(block('adapt_snd'))} sound trials ({source})"
+          + ("" if complete else "  ** NOT a complete session **") + ("  ** TEST RUN (maxtrials / speed) **" if is_test else ""))
+    for name, key in (("colour", "colour"), ("sound", "sound")):
+        b = summ[key]
+        if b:
+            print(f"  {name}: Psi alpha {b['psi_alpha']:+.2f}  beta {b['psi_beta']:.2f}   correct {b['correct']}/{b['n_trials']}   {b['distinct_levels']} distinct levels   median RT {b['median_rt']:.2f} s")
+    if finals:
+        print(f"  levels for the main task: colour arc {fnum('final_colour_arc_lo'):+.2f} / {fnum('final_colour_arc_hi'):+.2f} dE00"
+              + (f" ({summ['final_colour_hex'][0]}, {summ['final_colour_hex'][1]})" if rep else "") + f";  SNR hi {fnum('final_snr_hi'):+.2f} / lo {fnum('final_snr_lo'):+.2f} dB")
+    if rep:
+        print(f"  replay through AGRT.py: {rep['proposals_same']} of {rep['n_trials']} proposals identical, {rep['ties_resolved']} tie(s), {len(rep['proposals_different'])} different; "
+              f"largest difference alpha {rep['max_abs_alpha_diff']:.1e}, beta {rep['max_rel_beta_diff']:.1e} (relative)"
+              + ("" if rep["agrees_with_agrt_py"] else "   ** THE PAGE'S PSI DID NOT AGREE WITH AGRT.py: look at the .json **"))
+    t = summ["timing"]
+    if t["trials_tab_hidden"] or t["trials_onset_late_over_50ms"]:
+        print(f"  timing: {t['trials_tab_hidden']} trial(s) with the tab hidden, {t['trials_onset_late_over_50ms']} with an onset more than 50 ms late (largest {t['max_late_ms']:.0f} ms)")
+    print(f"  headphone check {summ['headphone_check']['correct']}/{summ['headphone_check']['n']};  {t['session_minutes']} min  -> {rel}.csv / .json" + (" / _posterior.npy" if post is not None else ""))
+    return summ
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description="Pavlovia / jsPsych data file of the online GRT calibration -> data/<id>_grt_calib_online.csv, .json, _posterior.npy")
+    ap.add_argument("files", nargs="+")
+    ap.add_argument("--id", default=None, help="the participant code to store the session under (the public link carries none)")
+    ap.add_argument("--force", action="store_true", help="replace existing output files whose content differs")
+    ap.add_argument("--no-replay", action="store_true", help="do not run the session through AGRT.py (no check, no posterior file)")
+    ap.add_argument("--outdir", default=None, help="write here instead of data/ (for tests)")
+    ap.add_argument("--plot", default=None, metavar="PNG", help="also draw the session (levels, answers, Psi's running estimate) into this file")
+    ap.add_argument("--truth", default=None, metavar="CA,CB,SA,SB", help="with --plot, for a simulated observer: its colour alpha, beta and sound alpha, beta")
+    a = ap.parse_args()
+    if a.id and len(a.files) > 1:
+        ap.error("--id names one participant: convert one file at a time")
+    for p in a.files:
+        convert(p, a.id, a.force, not a.no_replay, a.outdir, a.plot, [float(v) for v in a.truth.split(",")] if a.truth else None)

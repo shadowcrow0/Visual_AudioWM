@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Colour and sound memory task</title>
+  <!-- Library loading as in online/calib_pilot/index.html: each file is taken from js/; if it did not define its
+       global (missing or cut short on the server), the same version comes from the npm CDN and the browser accepts
+       it only if its hash matches the copy in this repository. A complete upload never touches the CDN. -->
+  <script src="js/jspsych.js"></script>
+  <script>window.jsPsychModule || document.write('<script src="https://unpkg.com/jspsych@7.3.4/dist/index.browser.min.js" integrity="sha384-XAUySaEe2MZZhTzbstOfwmVuzWlsblgOwTje2VO+r73k+MzUbgzn/AwQlxq7OdCi" crossorigin="anonymous"><\/script>');</script>
+  <script src="js/plugin-html-keyboard-response.js"></script>
+  <script>window.jsPsychHtmlKeyboardResponse || document.write('<script src="https://unpkg.com/@jspsych/plugin-html-keyboard-response@1.1.3/dist/index.browser.min.js" integrity="sha384-dY7LWgOfoIq6dkJslZMW+KMzvwcrQwzIbqPqWm/vQdrc+2o69tyPWHsIZQUQ1NYi" crossorigin="anonymous"><\/script>');</script>
+  <script src="js/plugin-audio-keyboard-response.js"></script>
+  <script>window.jsPsychAudioKeyboardResponse || document.write('<script src="https://unpkg.com/@jspsych/plugin-audio-keyboard-response@1.1.3/dist/index.browser.min.js" integrity="sha384-QLdI063i8JZwIUu0IwFBHJJLC7tcHK+N94qPSQBUsJG2YmK9QdbBMFmL1xTJkMG4" crossorigin="anonymous"><\/script>');</script>
+  <script src="js/plugin-preload.js"></script>
+  <script>window.jsPsychPreload || document.write('<script src="https://unpkg.com/@jspsych/plugin-preload@1.1.3/dist/index.browser.min.js" integrity="sha384-U3qaTBLlCQWx0YW/+ICOsG3Gw1hPo/fVjVJ1JGrLR9uaL9N5ntqUCPMejue9keLX" crossorigin="anonymous"><\/script>');</script>
+  <!-- The two Psi procedures (a port of AGRT.py). Not on any CDN: if it is missing the page says so. -->
+  <script src="psi.js"></script>
+  <!-- Pavlovia's jsPsych bridge. Absent (local testing) the experiment runs and offers the CSV for download. -->
+  <script src="https://lib.pavlovia.org/jspsych-7-pavlovia-2022.1.1.js" onerror="console.warn('pavlovia bridge not loaded: local mode')"></script>
+  <link rel="stylesheet" href="js/jspsych.css">
+  <style>
+    /* The lab window is mid grey (PsychoPy color [0,0,0]) with white text; the page keeps that from the first screen on. */
+    html, body { background: #808080; color: #fff; }
+    .jspsych-display-element { font-size: 22px; }
+    .jspsych-content { max-width: 900px; text-align: left; }
+    .fix { font-size: 44px; text-align: center; }
+    .center { text-align: center; }
+    .labtext { white-space: pre-wrap; font-family: Arial, Helvetica, sans-serif; line-height: 1.25; margin: 0; }
+    .labtext.instr { font-size: min(22px, 2.35vh); }
+    .keys { display: block; margin: 8px auto 0; width: auto; }
+    pre#jspsych-data { display: none; }
+    .fatal { max-width: 760px; margin: 60px auto; font: 20px/1.5 sans-serif; }
+    .fatal code { color: #ffd9a8; }
+    /* one working-memory trial: everything is placed by experiment.js in pixels computed from degrees */
+    #stage { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; background: #808080; overflow: hidden; cursor: none; }
+    #stage > * { position: absolute; visibility: hidden; box-sizing: border-box; }
+    #stage .label { color: #fff; font-family: Arial, Helvetica, sans-serif; text-align: center; white-space: nowrap; }
+    #stage .fbtext { color: #fff; font-family: Arial, Helvetica, sans-serif; text-align: left; white-space: pre; }
+    #stage canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
+  </style>
+</head>
+<body>
+  <script src="experiment.js"></script>
+</body>
+</html>

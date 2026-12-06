@@ -1,0 +1,123 @@
+"""online/grt_calib/ end to end: the real page in headless Chromium -> its data file -> the converter -> the lab's AGRT.py.
+
+A shortened session (3 trials per block, durations divided by 20, no headphone check) is driven by the simulated
+observer of online/grt_calib_browser_test.js. Then
+  - every recorded trial is checked against the lab program's rules, re-derived here from the recorded numbers
+    (which bit follows the sign of Psi's value, serial position, scoring of the calibrated dimension only, which sounds
+    may share nothing within a trial);
+  - the converter replays the session through AGRT.py: the page's Psi must have proposed AGRT.py's stimulus on every
+    trial and hold AGRT.py's estimates.
+Skipped where node or Playwright is missing. A full-length session is run by hand (see README.md of online/grt_calib/).
+"""
+import csv
+import json
+import os
+import shutil
+import subprocess
+import sys
+
+import pytest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "online"))
+import pavlovia_to_grt_calib_csv as CV  # noqa: E402
+
+COND = json.load(open(os.path.join(ROOT, "online", "grt_calib", "conditions.json"), encoding="utf-8"))
+N = 3
+
+
+@pytest.fixture(scope="module")
+def session(tmp_path_factory):
+    if shutil.which("node") is None or subprocess.run(["node", "-e", "require('playwright')"], cwd=ROOT, capture_output=True).returncode != 0:
+        pytest.skip("node with Playwright is not installed: the page cannot be run here")
+    tmp = tmp_path_factory.mktemp("grt_calib")
+    raw = tmp / "BROWSERTEST_grt_calib.csv"
+    run = subprocess.run(["node", os.path.join(ROOT, "online", "grt_calib_browser_test.js"), str(raw), f"maxtrials={N}&speed=20&skipcheck=1&order_seed=5", '{"seed": 9, "rt": 200}'],
+                         cwd=ROOT, capture_output=True, text=True, timeout=600)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert "placeholder id replaced: true" in run.stdout and "form on the page: false" in run.stdout
+    summary = CV.convert(str(raw), outdir=str(tmp))
+    with open(tmp / "BROWSERTEST_grt_calib_online.csv", encoding="utf-8", newline="") as f:
+        rows = list(csv.DictReader(f))
+    return dict(raw=raw, tmp=tmp, summary=summary, rows=rows, log=run.stdout)
+
+
+def test_both_blocks_ran_and_the_last_row_carries_the_final_levels(session):
+    rows = session["rows"]
+    assert [r["phase"] for r in rows] == ["adapt_col"] * N + ["adapt_snd"] * N
+    assert [int(r["trial_i"]) for r in rows] == [0, 1, 2, 72, 73, 74]                     # the sound block starts at N_ADAPT_COL, as in the lab (trial_i is global)
+    assert list(rows[0])[:len(CV.LAB_COLS)] == CV.LAB_COLS
+    last = rows[-1]
+    assert all(last[k] != "" for k in ("psi_col_alpha", "psi_col_beta", "psi_snd_alpha", "psi_snd_beta", "final_colour_arc_lo", "final_colour_arc_hi", "final_snr_hi", "final_snr_lo"))
+    assert all(r["psi_col_alpha"] == "" for r in rows[:-1])                                # only on the last calibration trial (GRTv3_ada_EN.py:2399)
+    assert float(last["final_snr_hi"]) > float(last["final_snr_lo"]) and float(last["final_colour_arc_hi"]) > float(last["final_colour_arc_lo"])
+    s = session["summary"]
+    assert s["test_run"] and not s["complete"] and s["colour"]["n_trials"] == N and s["sound"]["n_trials"] == N
+
+
+def test_every_trial_follows_the_lab_programs_rules(session):
+    C = COND["constants"]; slots = COND["geometry"]["names"]
+    for r in session["rows"]:
+        col = r["phase"] == "adapt_col"
+        x = float(r["adapt_x"]); target = int(r["target_item"])
+        quad, tperm, opt = (json.loads(r[k]) for k in ("quad_content", "time_perm", "opt_perm"))
+        assert sorted(quad) == sorted(tperm) == sorted(opt) == [0, 1, 2, 3]
+        # which bit of the target follows the sign of Psi's value (:1152, :1160); the other bit is free
+        assert (target & 1) == int(x > 0) if col else (target >> 1) == int(not x > 0)
+        assert quad.index(target) == int(r["target_quad"]) == int(r["cue_idx"]) and int(r["cued_item"]) == target      # all calibration trials are valid
+        assert tperm[int(r["target_quad"])] == int(r["target_serial"])
+        # the two levels of each dimension (:1149-1151, :1157-1159)
+        if col:
+            assert (float(r["colour_arc_lo"]), float(r["colour_arc_hi"])) == (-abs(x), abs(x)) and float(r["snr_hi"]) == float(r["snr_lo"]) == C["ADAPT_FIX_SNR"]
+            assert r["colour_hex_lo"] == COND["colour"]["lo_hex"][int(r["adapt_index"])] and r["colour_hex_hi"] == COND["colour"]["hi_hex"][int(r["adapt_index"])]
+            assert all(float(r[f"{t}_db"]) == C["ADAPT_FIX_SNR"] for t in ("item0", "item1", "item2", "item3", "probe"))
+        else:
+            assert (float(r["snr_hi"]), float(r["snr_lo"])) == (abs(x), -abs(x)) and float(r["colour_arc_lo"]) == float(r["colour_arc_hi"]) == C["ADAPT_FIX_ARC"]
+            assert all(abs(float(r[f"item{i}_db"]) - (abs(x) if C["ITEM_SNR"][i] == 0 else -abs(x))) < 1e-12 for i in range(4))
+            assert float(r["probe_db"]) == float(r[f"item{target}_db"])                      # the cue item is the target's level ...
+        files = [r[f"{t}_file"] for t in ("item0", "item1", "item2", "item3", "probe")]
+        assert len(set(files)) == 5                                                           # ... but never a waveform that was studied
+        for q, nm in enumerate(slots):                                                        # studyUR etc.: colour | sound | onset of that quadrant
+            hexc, f, t = r["study" + nm].split("|")
+            assert f == r[f"item{quad[q]}_file"] and t == f"t={COND['timing']['start'][tperm[q]]}"
+            assert hexc == (r["colour_hex_hi"] if quad[q] & 1 else r["colour_hex_lo"])
+        # the answer: key -> slot -> item, then the calibration's scoring of its own dimension only (:2337-2391)
+        assert r["chosen_slot"] == C["KEY_TO_SLOT"][r["pressed_key"]]
+        chosen = opt[slots.index(r["chosen_slot"])]
+        assert int(r["chosen_item"]) == chosen
+        resp = (chosen & 1) if col else int((chosen >> 1) == 0)
+        corr = int(resp == int(x > 0))
+        assert (int(r["adapt_resp"]), int(r["adapt_corr"])) == (resp, corr)
+        assert r["outcome"] == ("correct" if corr else "other") and r["is_correct"] == str(bool(corr))
+        assert r["err_rel"] == ("" if chosen == target else str(chosen ^ target))             # left as first scored, as the lab leaves it
+        assert 0 < float(r["rt"]) < 5 and r["expName"] == "GRTv3_ada" and r["source"] == "local download"
+        assert r["snd_probe"].startswith(f"bi|{float(r['probe_db']):+.2f}dB|seed={r['probe_seed']}|")
+
+
+def test_the_pages_psi_is_agrt_py(session):
+    rep = session["summary"]["replay"]
+    assert rep["n_trials"] == 2 * N and rep["proposals_different"] == [] and rep["agrees_with_agrt_py"]
+    assert rep["max_abs_alpha_diff"] < 1e-11 and rep["max_rel_beta_diff"] < 1e-11 and rep["max_abs_final_diff"] < 1e-11
+    import numpy as np
+    post = np.load(session["tmp"] / "BROWSERTEST_grt_calib_online_posterior.npy")
+    assert post.shape == (2, 1, 100, 100, 1) and np.allclose(post.sum(axis=(1, 2, 3, 4)), 1.0)       # two posteriors over (alpha, beta), as AGRT.py:422 saves them
+
+
+def test_a_generated_id_needs_a_code_and_a_session_is_never_overwritten(session, tmp_path):
+    text = session["raw"].read_text(encoding="utf-8").replace(',"link",', ',"generated",')
+    src = tmp_path / "P20990101_000000_grt_calib.csv"
+    src.write_text(text, encoding="utf-8")
+    with pytest.raises(SystemExit, match="--id"):
+        CV.convert(str(src), outdir=str(tmp_path), do_replay=False)
+    CV.convert(str(src), new_id="GCTEST", outdir=str(tmp_path), do_replay=False)
+    assert (tmp_path / "GCTEST_grt_calib_online.csv").exists() and not (tmp_path / "GCTEST_grt_calib_online_posterior.npy").exists()
+    other = tmp_path / "other.csv"
+    assert ',"generated",' in text and (',"other",' in text or ',"correct",' in text)
+    other.write_text(text.replace(',"other",', ',"correct",', 1) if ',"other",' in text else text.replace(',"correct",', ',"other",', 1), encoding="utf-8")
+    with pytest.raises(SystemExit, match="already exists"):
+        CV.convert(str(other), new_id="GCTEST", outdir=str(tmp_path), do_replay=False)
+
+
+def test_a_damaged_upload_stops_the_page_with_a_message_naming_the_file(session):
+    run = subprocess.run(["node", os.path.join(ROOT, "online", "grt_calib_browser_test.js"), "--failures"], cwd=ROOT, capture_output=True, text=True, timeout=600)
+    assert run.returncode == 0 and run.stdout.count("\nok ") + run.stdout.startswith("ok ") == 5, run.stdout + run.stderr
