@@ -4,8 +4,8 @@ e8c75420bbf05d061fbdafafcc85a604d026d03c0ff388c619592b7ab9114df0  index.html
 # size 3208  index.html
 b9612c85ad0b6ef4ee00c31609ca32a87d8589a621236e74f1a198c9ad87be07  experiment.js
 # size 15803  experiment.js
-84975c966d9b03197abff9feedc13718cc0addfb6b07141b788d0c154027d02e  conditions.json
-# size 104704  conditions.json
+7d445f53a21cfb6e43925e8d312b47793fee033163aae150a9eb6730d57b5769  conditions.json
+# size 121122  conditions.json
 2b5a14d24b4d34eae6fcdfa13fe5f16df4ec05751c1f69b6e88e063270fff664  js/jspsych.js
 # size 98520  js/jspsych.js
 fa82c872674d17a559d9a8930b4ad23dfaa51bbc8f51c3261c119b2eb164ec09  js/jspsych.css
@@ -18,15 +18,15 @@ e255add7ab35a033678c030bc9eccf16e0a80b8f9daf51c0564f1ed444e9e7af  js/plugin-audi
 # size 5909  js/plugin-preload.js
 2ee70a699eb21a6a9dcdad72c0b169b6665242fbb50abda4d253517111a59156  bundles/stim_hp.json
 # size 4234951  bundles/stim_hp.json
-3af95e9f8206201a1b357f3bbb11bcf2bb979fc507ff84e814ef692082a7ac79  bundles/stim_p1.json
-# size 3419963  bundles/stim_p1.json
-9b596e3b35a191899cbc376530175fcdb2c6dc59bcbaa4e5ee6a616447c27041  bundles/stim_p2.json
-# size 3419871  bundles/stim_p2.json
-e790709a61ca1f84db153dcf20bcdea6f9f63acd6cf81f561857e9f3eade9eca  bundles/stim_p3.json
-# size 3418325  bundles/stim_p3.json
-50f59c60737de900c306a1f6d9756fcab6695c972c566aa93a085441940657bb  bundles/stim_p4.json
-# size 3335929  bundles/stim_p4.json
-6a70de9e5394cea9baf5125ecfc309f1da9d50970318a680c9cb45a68c1379d2  bundles/stim_p5.json
-# size 3396885  bundles/stim_p5.json
-5a603692856f277a3a98e4db3bdbb1f73d930f1c3f5f1b056cfccad364495d41  bundles/stim_p6.json
-# size 2918045  bundles/stim_p6.json
+d3d1652735bc6115da51ce1662e26496ca319d17ec2b3c30d1438c4149604907  bundles/stim_p1.json
+# size 3663511  bundles/stim_p1.json
+faf54bf2548ce0bab4f378ac87bd9d56512c64e95d432c3d9dc1f8824c16b349  bundles/stim_p2.json
+# size 3666911  bundles/stim_p2.json
+8a9bb6a956aa9ff5822c6c252223d73622423baea5c7247af45d1976144ec073  bundles/stim_p3.json
+# size 3667711  bundles/stim_p3.json
+ba0d776be7e488cc7b119e54660384e15bc25e6b7cfa2b1f7e1222d173bf8d5a  bundles/stim_p4.json
+# size 3803397  bundles/stim_p4.json
+ba2d0a3023d9a3e6625431f58b4580348161adada2c1b169a9240cbbd1271b25  bundles/stim_p5.json
+# size 3824989  bundles/stim_p5.json
+12ed46579cc71662b356454f24dc528b1397876375a74adb5a3fe38c2f44b60b  bundles/stim_p6.json
+# size 3805925  bundles/stim_p6.json

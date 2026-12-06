@@ -27,7 +27,7 @@ def test_plan_has_the_labs_structure():
         cal = [t for t in T if t["dim"] == dim and t["phase"] == "calib"]
         diff = [t for t in cal if t["other"] == "T" and not t["is_match"]]
         assert sorted({t["x_planned"] for t in diff}) == sorted(float(v) for v in levels)
-        assert all(sum(t["x_planned"] == lv for t in diff) == lab("N_PER_LEVEL") for lv in levels)
+        assert all(sum(t["x_planned"] == lv for t in diff) == COND["n_per_level"] for lv in levels)      # online: 8 per level, lab: 5 (generator docstring)
         n_match = sum(t["other"] == "T" and t["is_match"] for t in cal)
         assert abs(n_match / (n_match + len(diff)) - lab("P_MATCH")) < 0.01
         assert sum(t["other"] != "T" for t in cal) == lab("N_FILLER")
@@ -65,5 +65,5 @@ def test_converter_writes_the_labs_columns(tmp_path, monkeypatch):
     monkeypatch.setattr(C, "ROOT", str(tmp_path))
     dst = C.convert(str(src), "TEST01")
     rows = list(csv.DictReader(open(dst, encoding="utf-8")))
-    assert list(rows[0]) == C.COLS and len(rows) == 96 and {r["dim"] for r in rows} == {"colour", "audio"}
+    assert list(rows[0]) == C.COLS and len(rows) == sum(t["phase"] == "calib" for t in T) and {r["dim"] for r in rows} == {"colour", "audio"}
     assert all(r["rt"] in ("", "0.9") for r in rows) and sum(r["key"] == "" for r in rows) == 2      # the two row-5 trials had no response

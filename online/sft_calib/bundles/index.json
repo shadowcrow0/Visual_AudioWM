@@ -6,32 +6,32 @@
  },
  "p1": {
   "file": "bundles/stim_p1.json",
-  "n": 90,
-  "mb": 3.42
+  "n": 102,
+  "mb": 3.66
  },
  "p2": {
   "file": "bundles/stim_p2.json",
-  "n": 90,
-  "mb": 3.42
+  "n": 102,
+  "mb": 3.67
  },
  "p3": {
   "file": "bundles/stim_p3.json",
-  "n": 90,
-  "mb": 3.42
+  "n": 102,
+  "mb": 3.67
  },
  "p4": {
   "file": "bundles/stim_p4.json",
-  "n": 90,
-  "mb": 3.34
+  "n": 102,
+  "mb": 3.8
  },
  "p5": {
   "file": "bundles/stim_p5.json",
-  "n": 90,
-  "mb": 3.4
+  "n": 102,
+  "mb": 3.82
  },
  "p6": {
   "file": "bundles/stim_p6.json",
-  "n": 78,
-  "mb": 2.92
+  "n": 102,
+  "mb": 3.81
  }
 }

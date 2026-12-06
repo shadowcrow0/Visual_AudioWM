@@ -19,10 +19,14 @@ The lab script cannot be imported (it opens a window when it loads), so its head
 (lab_constants) instead of being copied: change them there and rebuild.
 
 What differs from the lab, on purpose:
-- N_WARMUP is 40 per dimension here, 10 in the lab. The researcher asked for a session of about 25 minutes (two
-  participation credits); the extra time is practice with feedback, which the lab keeps short only because the lab
-  session is already 80 minutes. More practice may make the calibrated levels lower (easier discriminations learned);
-  compare with the lab's three sessions before treating online and lab values as the same thing.
+- Trial counts (the researcher's choice, 2026-12-06: a session of about 25 minutes, 30 practice trials are enough,
+  the calibration is what needs the trials):
+    warm-up with feedback   30 per dimension   (lab: N_WARMUP = 10)
+    trials per level         8                 (lab: N_PER_LEVEL = 5)  -> 48 "different" trials per dimension, lab 30
+  Matches follow from P_MATCH (16 instead of 10) and the 8 fillers are unchanged: 72 calibration trials per dimension.
+  With 8 per level the online data can also be cut down to the lab's 5 per level, to ask what the lab's amount of data
+  would have given for the same person. More practice than in the lab may lower the calibrated levels; compare with
+  the lab sessions before treating online and lab values as the same thing.
 - ONE plan for everybody (PLAN_SEED). In the lab every participant gets their own random target colours and
   consonants. Here the sounds must exist as files before the session, so all participants see the same targets; the
   order of the calibration trials is still shuffled per participant by the browser. Ten participants on one set of
@@ -50,7 +54,8 @@ import make_snr_pilot_stimuli as snr_pilot  # noqa: E402   (headphone-check tone
 from adaptive_vawm_EN import (LEVELS_AUDIO, LEVELS_COLOUR, TALKERS, audio_x, delta_e, find_colour_at, foil_for,  # noqa: E402
                               lab_to_hex, load_dprime, random_target, sound_file)
 
-N_WARMUP_ONLINE = 40            # per dimension; the lab's N_WARMUP is 10 (see the docstring)
+N_WARMUP_ONLINE = 30            # per dimension; the lab's N_WARMUP is 10 (see the docstring)
+N_PER_LEVEL_ONLINE = 8          # the lab's N_PER_LEVEL is 5
 PLAN_SEED = 20261206
 OUT = os.path.join(HERE, "sft_calib")
 STIM = os.path.join(OUT, "stim")
@@ -148,7 +153,7 @@ def dim_plan(rng, dim):
     levels = LEVELS_COLOUR if dim == "colour" else LEVELS_AUDIO
     easiest = levels[-1]
     warmup_plan = [(None, "T"), (easiest, "T")] * (N_WARMUP_ONLINE // 2)
-    plan = [(x, "T") for x in levels for _ in range(K["N_PER_LEVEL"])]
+    plan = [(x, "T") for x in levels for _ in range(N_PER_LEVEL_ONLINE)]
     plan += [(None, "T")] * int(round(len(plan) * K["P_MATCH"] / (1 - K["P_MATCH"])))
     plan += [(rng.choice(levels + [None]), lev) for lev in ["H", "L"] * (K["N_FILLER"] // 2)]
     plan = [(None if x is None else float(x), o) for x, o in plan]
@@ -193,7 +198,7 @@ def main():
     snr_pilot.STIM = STIM
     hp = snr_pilot.headphone_check(np.random.default_rng(PLAN_SEED + 1))
     cond = dict(design="sft_calib", version=1, built="2026-12-06", plan_seed=PLAN_SEED, snr_db=snr,
-                n_warmup=N_WARMUP_ONLINE, n_warmup_lab=K["N_WARMUP"], levels=dict(colour=list(LEVELS_COLOUR), audio=list(LEVELS_AUDIO)),
+                n_warmup=N_WARMUP_ONLINE, n_warmup_lab=K["N_WARMUP"], n_per_level=N_PER_LEVEL_ONLINE, n_per_level_lab=K["N_PER_LEVEL"], levels=dict(colour=list(LEVELS_COLOUR), audio=list(LEVELS_AUDIO)),
                 timing_ms=dict(fix=300, colour=1000, sound=1000, probe=1000, window=int(K["RESP_WINDOW"] * 1000), feedback=800),
                 rt_min_s=K["RT_MIN"], rt_max_s=K["RT_MAX"], trials=rows, headphone_check=hp)
     with open(os.path.join(OUT, "conditions.json"), "w", encoding="utf-8") as f:
