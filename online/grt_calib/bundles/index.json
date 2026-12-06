@@ -1,0 +1,72 @@
+{
+ "hp": {
+  "file": "bundles/stim_hp.json",
+  "n": 18,
+  "mb": 4.23
+ },
+ "img": {
+  "file": "bundles/stim_img.json",
+  "n": 2,
+  "mb": 0.06
+ },
+ "fix": {
+  "file": "bundles/stim_fix.json",
+  "n": 30,
+  "mb": 2.15
+ },
+ "mask": {
+  "file": "bundles/stim_mask.json",
+  "n": 48,
+  "mb": 1.7
+ },
+ "s0": {
+  "file": "bundles/stim_s0.json",
+  "n": 60,
+  "mb": 4.3
+ },
+ "s1": {
+  "file": "bundles/stim_s1.json",
+  "n": 60,
+  "mb": 4.3
+ },
+ "s2": {
+  "file": "bundles/stim_s2.json",
+  "n": 60,
+  "mb": 4.3
+ },
+ "s3": {
+  "file": "bundles/stim_s3.json",
+  "n": 60,
+  "mb": 4.3
+ },
+ "s4": {
+  "file": "bundles/stim_s4.json",
+  "n": 60,
+  "mb": 4.3
+ },
+ "s5": {
+  "file": "bundles/stim_s5.json",
+  "n": 60,
+  "mb": 4.3
+ },
+ "s6": {
+  "file": "bundles/stim_s6.json",
+  "n": 60,
+  "mb": 4.3
+ },
+ "s7": {
+  "file": "bundles/stim_s7.json",
+  "n": 60,
+  "mb": 4.3
+ },
+ "s8": {
+  "file": "bundles/stim_s8.json",
+  "n": 60,
+  "mb": 4.3
+ },
+ "s9": {
+  "file": "bundles/stim_s9.json",
+  "n": 60,
+  "mb": 4.3
+ }
+}
