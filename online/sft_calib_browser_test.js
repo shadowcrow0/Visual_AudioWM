@@ -51,6 +51,7 @@ const PORT = 8771, dir = path.join(__dirname, "sft_calib");
     } else if (st && st.choices && st.i !== last) {
       last = st.i;
       if (st.choices.includes(" ")) await page.keyboard.press("Space");
+      else if (st.data && st.data.task === "screen") await page.keyboard.press("y");     // the two requirement questions
       else if (st.choices.includes("1")) await page.keyboard.press(String(st.data.answer));
     }
     await page.waitForTimeout(25);

@@ -9,7 +9,8 @@
  * with its own alpha (the point of 50 %) and beta per dimension. It then presses the key of one of the two options that
  * show that answer (they are content-identical in a calibration block). After a full-length run Psi's estimate should
  * land near the observer's alpha and beta; the script prints both. Default observer: colour (2.0, 4.0) dE00,
- * sound (-1.5, 3.0) dB, lapse 0.04.
+ * sound (-1.5, 3.0) dB, lapse 0.04. "rt" is the delay before the key in ms; "miss" is the proportion of trials on
+ * which the observer presses nothing, so that the page's answer limit runs out (default 0).
  * It serves the folder itself on a free localhost port (a fixed port once turned out to be another study's test server:
  * the driver then ran that study's page), answers the headphone check from the plan, presses space on every text page, and
  * checks that a placeholder id in the link is replaced. With a screenshot dir it also saves pictures of the first
@@ -28,7 +29,7 @@ const fs = require("fs"), path = require("path");
 const Psi = require("./grt_calib/psi.js");
 const out = process.argv[2] || "grt_calib_browser_test.csv";
 const extra = process.argv[3] ? "&" + process.argv[3] : "";
-const OBS = Object.assign({ col: [2.0, 4.0], snd: [-1.5, 3.0], lapse: 0.04, seed: 1, rt: 350 }, process.argv[4] ? JSON.parse(process.argv[4]) : {});
+const OBS = Object.assign({ col: [2.0, 4.0], snd: [-1.5, 3.0], lapse: 0.04, seed: 1, rt: 350, miss: 0 }, process.argv[4] ? JSON.parse(process.argv[4]) : {});
 const SHOTS = process.argv[5] || null;
 const dir = path.join(__dirname, "grt_calib");
 const speed = (/speed=([0-9.]+)/.exec(extra) || [0, 1])[1];
@@ -66,7 +67,7 @@ async function failures() {
     ["psi.js missing", (rel) => rel === "psi.js" ? null : undefined, /psi\.js/],
     ["a bundle missing", (rel) => rel === "bundles/stim_s3.json" ? null : undefined, /stim_s3\.json/],
     ["conditions.json cut short", (rel, b) => rel === "conditions.json" ? b.subarray(0, 20000) : undefined, /conditions\.json/],
-    ["a bundle swapped for another", (rel) => rel === "bundles/stim_s3.json" ? other : undefined, /60 of the 680 sounds/],
+    ["a bundle swapped for another", (rel) => rel === "bundles/stim_s3.json" ? other : undefined, /30 of the 380 sounds/],
     ["js/jspsych.js cut short, CDN unreachable", (rel, b) => rel === "js/jspsych.js" ? b.subarray(0, 20000) : undefined, /js\/jspsych\.js/],
   ];
   const browser = await chromium.launch();
@@ -107,7 +108,7 @@ else (async () => {
   await probe.close();
   await page.goto(`http://127.0.0.1:${PORT}/index.html?participant=BROWSERTEST${extra}`);
 
-  let last = -1, lastTrial = -1, wm = 0, shotBlock = null;
+  let last = -1, lastTrial = -1, wm = 0, shotBlock = null, missed = 0;
   const shot = async (name) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, name + ".png") }); } };
   for (;;) {
     if (await page.$("#jspsych-data")) break;
@@ -128,14 +129,16 @@ else (async () => {
     if (st && st.task && st.task.trial_i !== lastTrial) {
       lastTrial = st.task.trial_i; wm++;
       if (SHOTS && st.task.block_trial === 1) await shot(`${st.task.phase}_6_options`);
-      await page.waitForTimeout(OBS.rt / speed);
-      await page.keyboard.press(answer(st.task));
+      const key = answer(st.task);                                           // always drawn, so a miss does not shift the observer's random numbers
+      if (rnd() < OBS.miss) { missed++; }                                    // no key: the page's answer limit has to end the trial
+      else { await page.waitForTimeout(OBS.rt / speed); await page.keyboard.press(key); }
       if (SHOTS && st.task.block_trial === 1) { await page.waitForTimeout(500 / speed); await shot(`${st.task.phase}_7_feedback`); }
       if (wm % 24 === 0) console.log(`  ${wm} trials, ${((Date.now() - t0) / 60000).toFixed(1)} min`);
     } else if (st && st.choices && st.i !== last) {
       last = st.i;
       if (SHOTS) await shot(`page_${String(st.i).padStart(3, "0")}`);
       if (st.choices.includes(" ")) await page.keyboard.press("Space");
+      else if (st.choices.includes("y")) await page.keyboard.press("y");     // the two requirement questions
       else if (st.choices.includes("1")) await page.keyboard.press(String(st.data.answer));
     }
     await page.waitForTimeout(40);
@@ -148,14 +151,15 @@ else (async () => {
     const f = d[d.length - 1] || {};
     return { n: d.length, col: [lastOf("adapt_col").psi_alpha, lastOf("adapt_col").psi_beta], snd: [lastOf("adapt_snd").psi_alpha, lastOf("adapt_snd").psi_beta],
              final: [f.final_colour_arc_lo, f.final_colour_arc_hi, f.final_snr_lo, f.final_snr_hi], late: Math.max(...d.map(r => r.late_max_ms)), gap: Math.max(...d.map(r => r.frame_gap_max_ms)),
-             ppd: f.px_per_deg, acc: [d.filter(r => r.phase === "adapt_col" && r.is_correct).length, d.filter(r => r.phase === "adapt_snd" && r.is_correct).length] };
+             noresp: d.filter(r => r.outcome === "noresp").length, screen: [f.native_english, f.wired_headphones], ppd: f.px_per_deg, acc: [d.filter(r => r.phase === "adapt_col" && r.is_correct).length, d.filter(r => r.phase === "adapt_snd" && r.is_correct).length] };
   }).catch(() => null);
   const f2 = v => (typeof v === "number" ? v.toFixed(2) : String(v));
-  console.log(`done: ${wm} working-memory trials, ${((Date.now() - t0) / 60000).toFixed(1)} min, ${csv.length} bytes -> ${out}; page errors: ${errors.length}`);
+  console.log(`done: ${wm} working-memory trials (${missed} left unanswered on purpose), ${((Date.now() - t0) / 60000).toFixed(1)} min, ${csv.length} bytes -> ${out}; page errors: ${errors.length}`);
   if (fin) {
     console.log(`observer  colour alpha ${f2(OBS.col[0])} beta ${f2(OBS.col[1])} | sound alpha ${f2(OBS.snd[0])} beta ${f2(OBS.snd[1])} | lapse ${OBS.lapse}`);
     console.log(`Psi (page) colour alpha ${f2(fin.col[0])} beta ${f2(fin.col[1])} | sound alpha ${f2(fin.snd[0])} beta ${f2(fin.snd[1])}`);
     console.log(`final levels: colour arc ${f2(fin.final[0])} / ${f2(fin.final[1])} dE00, SNR ${f2(fin.final[2])} / ${f2(fin.final[3])} dB; correct ${fin.acc[0]} + ${fin.acc[1]} of ${fin.n}`);
+    console.log(`no response: ${fin.noresp} trials | native_english ${fin.screen[0]}, wired_headphones ${fin.screen[1]}`);
     console.log(`timing: latest visual onset ${f2(fin.late)} ms after plan, longest frame gap ${f2(fin.gap)} ms, ${f2(fin.ppd)} px/deg`);
   }
   await browser.close(); server.close();

@@ -123,6 +123,7 @@ Promise.all([loadJson("conditions.json")].concat((SKIP_CHECK ? [] : ["hp"]).conc
   if (lost.length) fatal(`${lost.length} of the ${want.length} sounds are not in the uploaded <code>bundles/</code> files (first one: <code>${lost[0]}</code>).`);
   document.body.innerHTML = "";
   window.__hp = cond.headphone_check;    // test hook
+  jsPsych.data.addProperties({ native_english: "", wired_headphones: "" });
   jsPsych.data.addProperties({ participant: PID, id_source: "generated", design: cond.design, plan_seed: cond.plan_seed, order_seed: String(ORDER_SEED),
                                snr_db: cond.snr_db, test_maxtrials: MAX_TRIALS === null ? "" : MAX_TRIALS, user_agent: navigator.userAgent });
 
@@ -137,10 +138,20 @@ Promise.all([loadJson("conditions.json")].concat((SKIP_CHECK ? [] : ["hp"]).conc
   const FIX = stage("<div class='fixmark'>+</div>");
   const nTotal = used.length;
 
-  timeline.push(page(`<p>Welcome. This test takes about 25 minutes.</p>
-    <p><b>Please use headphones</b>, sit somewhere quiet, and use a computer with a keyboard (not a phone or tablet).</p>
+  timeline.push(page(`<p>Welcome. This test takes about 25 minutes. It is for people whose <b>first language is English</b>.</p>
+    <p><b>Please use wired headphones</b> (not Bluetooth or other wireless ones, which delay the sound), sit somewhere quiet, and use a computer with a keyboard (not a phone or tablet).</p>
     <p>Set the volume to a comfortable level now (it will not change during the test). Please do not change the screen brightness or switch on a night-light mode during the test.</p>
     <p>Press the space bar to continue.</p>`));
+
+  // Two requirements (researcher 2026-12-07), asked and recorded; "no" to either ends the session before any trial.
+  // English as a first language: the sounds to be told apart are English consonants. Wired headphones: wireless ones
+  // delay the sound by an amount the page cannot measure, and this stage's model uses response times.
+  const ask = (name, html, sorry) => ({ type: jsPsychHtmlKeyboardResponse, stimulus: `<p class='center'>${html}</p><p class='center'>Press <b>Y</b> for yes or <b>N</b> for no.</p>`,
+    choices: ["y", "n"], data: { task: "screen", question: name }, post_trial_gap: 300,
+    on_finish: d => { const yes = String(d.response).toLowerCase() === "y"; jsPsych.data.addProperties({ [name]: yes ? 1 : 0 });
+                      if (!yes) jsPsych.endExperiment(`<p class='center'>${sorry}</p><p class='center'>Nothing has been recorded. Thank you for your interest.</p>`); } });
+  timeline.push(ask("native_english", "Is English your first language?", "This study is only for people whose first language is English, so the session ends here."));
+  timeline.push(ask("wired_headphones", "Are you wearing wired headphones (connected by a cable, not Bluetooth or wireless)?", "This study needs wired headphones. Please come back to this page when you have a pair."));
 
   if (!SKIP_CHECK) {                     // headphone screening (Woods et al., 2017), as in the other online studies
     timeline.push(page(`<p>First a short headphone check (${cond.headphone_check.length} trials).</p>

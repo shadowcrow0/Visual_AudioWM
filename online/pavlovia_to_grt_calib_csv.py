@@ -54,7 +54,8 @@ ONLINE_COLS = ["block_trial", "adapt_index", "colour_hex_lo", "colour_hex_hi",
                "psi_alpha", "psi_beta", "psi_next_index", "psi_next_x",
                "px_per_deg", "viewport_w", "viewport_h", "fullscreen", "device_pixel_ratio",
                "audio_sample_rate", "audio_base_latency", "audio_output_latency",
-               "onsets_ms", "late_max_ms", "frame_gap_max_ms", "hidden_during_trial", "time_elapsed", "order_seed", "source"]
+               "onsets_ms", "late_max_ms", "frame_gap_max_ms", "hidden_during_trial", "time_elapsed", "order_seed", "source",
+               "resp_limit_s", "native_english", "wired_headphones"]      # version 2: the answer limit and the two yes/no questions
 EXP_NAME = "GRTv3_ada"            # expName of the lab program (GRTv3_ada_EN.py:53); `source` says the row is from the online page
 SUFFIX = "_grt_calib_online"
 
@@ -222,7 +223,7 @@ def convert(path, new_id=None, force=False, do_replay=True, outdir=None, plot_pa
         if not b:
             return None
         ans = [r for r in b if r["adapt_resp"] is not None]
-        return dict(n_trials=len(b), n_answered=len(ans), correct=sum(r["is_correct"] == "True" for r in b), median_rt=med([r["rt"] for r in ans]),
+        return dict(n_trials=len(b), n_answered=len(ans), n_no_response=len(b) - len(ans), correct=sum(r["is_correct"] == "True" for r in b), median_rt=med([r["rt"] for r in ans]),
                     distinct_levels=len({abs(float(r["adapt_x"])) for r in b}), psi_alpha=float(b[-1]["psi_alpha"]), psi_beta=float(b[-1]["psi_beta"]))
 
     is_test = any(val(first.get(k)) is not None for k in ("test_maxtrials", "test_speed"))
@@ -234,6 +235,8 @@ def convert(path, new_id=None, force=False, do_replay=True, outdir=None, plot_pa
                 colour=block_summary("adapt_col"), sound=block_summary("adapt_snd"),
                 final={k: fnum(k) for k in ("psi_col_alpha", "psi_col_beta", "psi_snd_alpha", "psi_snd_beta", "final_colour_arc_lo", "final_colour_arc_hi", "final_snr_hi", "final_snr_lo")},
                 final_colour_hex=None if rep is None else [rep["agrt_py"]["final_colour_hex_lo"], rep["agrt_py"]["final_colour_hex_hi"]],
+                screening=dict(native_english=val(first.get("native_english")), wired_headphones=val(first.get("wired_headphones")),
+                               resp_limit_s=val(first.get("resp_limit_s"))),
                 headphone_check=dict(correct=sum(int(float(val(r["correct"]) or 0)) for r in hp), n=len(hp)),
                 display=dict(px_per_deg=sorted({float(r["px_per_deg"]) for r in wm}), px_per_deg_lab=plan["geometry"]["px_per_deg_lab"],
                              viewport=sorted({f"{r['viewport_w']}x{r['viewport_h']}" for r in wm}), trials_fullscreen=sum(int(float(r["fullscreen"])) for r in wm)),

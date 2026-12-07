@@ -1,7 +1,7 @@
 /* Online GRT calibration (jsPsych 7.3.4): the two adaptive calibration blocks of GRTv3_ada_EN.py and nothing after them.
  * Block 1 calibrates colour (72 trials), block 2 sound (72 trials). Every trial is the full working-memory trial of the
- * lab program: four colour+sound items, one per corner -> mask -> cue -> four options (keys i / o / k / l) -> the correct
- * option(s) framed. Two Psi procedures (psi.js, a port of AGRT.py) choose each trial's level from the answers so far.
+ * lab program: four colour+sound items, one per corner -> mask -> cue -> four options (keys i / o / k / l, to be answered
+ * within timing.resp_limit seconds of their appearing; the lab has no limit) -> the correct option(s) framed. Two Psi procedures (psi.js, a port of AGRT.py) choose each trial's level from the answers so far.
  *
  * Where each rule comes from is cited as GRTv3_ada_EN.py:line. The numbers themselves (durations, sizes, grids, lapse,
  * texts) are NOT written here: online/make_grt_calib_stimuli.py reads them out of the lab program into conditions.json.
@@ -9,9 +9,9 @@
  *
  * URL parameters:  ?participant=ID   optional; the public link carries none and the page then makes P<date>_<time>
  *                  ?order_seed=N     fixes every random draw of the session (default: drawn at random and logged)
- *                  ?skipcheck=1      no headphone check                              (testing only)
+ *                  ?skipcheck=1      no headphone check (the two yes/no questions stay)  (testing only)
  *                  ?maxtrials=N      only N trials per block                         (testing only; logged as test_maxtrials)
- *                  ?speed=K          all durations divided by K                      (testing only; logged as test_speed)
+ *                  ?speed=K          all durations divided by K, except the answer limit  (testing only; logged as test_speed)
  * One data row per working-memory trial (task = "wm"); the columns are listed in README.md.
  * Seeds are STRINGS everywhere: a 63-bit integer stored as a JavaScript number is rounded and cannot rebuild a sound. */
 
@@ -139,19 +139,23 @@ Promise.resolve(participantId()).then(who => {
     const serialPlan = n => RNG.perm(n).map(i => i % 4);
     const PLAN = { adapt_col: serialPlan(C.N_ADAPT_COL), adapt_snd: serialPlan(C.N_ADAPT_SND) };
 
+    jsPsych.data.addProperties({ native_english: "", wired_headphones: "" });
     jsPsych.data.addProperties({ participant: PID, id_source: who.id_source, design: cond.design, version: cond.version, built: cond.built,
                                  order_seed: String(ORDER_SEED), test_maxtrials: MAX_TRIALS === null ? "" : MAX_TRIALS, test_speed: SPEED === 1 ? "" : SPEED,
                                  user_agent: navigator.userAgent });
 
     // ---- sounds: which pre-mixed sample plays ----
-    // The lab mixes a new noise sample for every presentation. Here each level has a fixed set, taken in rotation (a
-    // shuffled order, then round and round): within a trial no two presentations share a sample, and a sample returns
-    // only after all the others of its level have been used.
-    const queues = {};
+    // The lab mixes a new noise sample for every presentation. Here each signed level has a fixed set (3 samples) and
+    // every trial draws from it AT RANDOM, without replacement within the trial: a trial plays at most three sounds of
+    // one signed level (two studied items + the cue item), so no two presentations of a trial share a waveform. From
+    // one trial to the next the draw is independent, so the same sample can come back at once (researcher's choice,
+    // 2026-12-07: 3 samples, random, instead of 6 in rotation).
+    let drawn = {};                          // this trial's shuffled order per pool; emptied by prepareTrial
     function take(key, samples, n) {
-      const q = queues[key] || (queues[key] = { order: RNG.perm(samples.length), at: 0 });
+      const q = drawn[key] || (drawn[key] = { order: RNG.perm(samples.length), at: 0 });
+      if (q.at + n > samples.length) throw new Error(`pool ${key} has ${samples.length} samples, the trial needs more`);
       const out = [];
-      for (let i = 0; i < n; i++) out.push(samples[q.order[q.at++ % q.order.length]]);
+      for (let i = 0; i < n; i++) out.push(samples[q.order[q.at++]]);
       return out;
     }
     const half = cond.psi.sound.steps / 2;
@@ -165,6 +169,7 @@ Promise.resolve(participantId()).then(who => {
       const psi = colBlock ? psiCol : psiSnd;
       const k = psi.nextIntensityIndex, x = psi.nextIntensity;
       const s = { phase, block_trial: n + 1, trial_i: (colBlock ? 0 : C.N_ADAPT_COL) + n, target_serial: PLAN[phase][n], k, adapt_x: x };
+      drawn = {};
       let cb, sb, study, probePool;
       if (colBlock) {                                                        // :1147-1154
         s.colour_arc = [-Math.abs(x), Math.abs(x)];
@@ -289,20 +294,30 @@ Promise.resolve(participantId()).then(who => {
         requestAnimationFrame(loop);
       }).catch(e => fatal(`A sound could not be decoded (${esc(e && e.message)}).`));
 
+      // Keys count from the moment the four options are put on the screen, and for T.resp_limit seconds (online only,
+      // researcher 2026-12-07; the lab waits without a limit, GRTv3_ada_EN.py:2285). A trial without an answer is
+      // scored "noresp", gives Psi nothing, and Psi proposes the same level again on the next trial.
+      let kb = null, deadline = null;
       function startTask() {
         timed = false;
         show(box, ...optLabel, ...optColour);
         window.__task = { phase: s.phase, trial_i: s.trial_i, block_trial: s.block_trial, adapt_x: s.adapt_x, target_item: s.target_item, opt_perm: s.opt_perm.slice() };   // test hook
-        jsPsych.pluginAPI.getKeyboardResponse({ callback_function: answered, valid_responses: Object.keys(C.KEY_TO_SLOT), rt_method: "performance", persist: false, allow_held_key: false });
+        kb = jsPsych.pluginAPI.getKeyboardResponse({ callback_function: answered, valid_responses: Object.keys(C.KEY_TO_SLOT), rt_method: "performance", persist: false, allow_held_key: false });
+        // real seconds even under ?speed=K: a sped-up test run must not turn the automated driver's key presses into misses
+        deadline = setTimeout(() => { jsPsych.pluginAPI.cancelKeyboardResponse(kb); answered({ key: null, rt: null }); }, T.resp_limit * 1000);
       }
 
+      let scored = false;
       function answered(info) {
+        if (scored) return;                  // a key and the deadline in the same instant: the first one counts
+        scored = true;
+        clearTimeout(deadline);
         window.__task = null;
         hide(box);
         // ---- scoring: GRTv3_ada_EN.py:2337-2362 ----
         const SLOT_ITEM = {}; SLOTS.forEach((nm, q) => { SLOT_ITEM[nm] = s.opt_perm[q]; });
-        const pressed_key = info.key.toLowerCase();
-        const chosen_slot = C.KEY_TO_SLOT[pressed_key] || null;
+        const pressed_key = info.key === null ? null : info.key.toLowerCase();
+        const chosen_slot = pressed_key === null ? null : (C.KEY_TO_SLOT[pressed_key] || null);
         const chosen_item = chosen_slot === null ? null : SLOT_ITEM[chosen_slot];
         let outcome = chosen_item === null ? "noresp" : chosen_item === s.target_item ? "correct" : chosen_item === s.cued_item ? "intrusion" : "other";
         let is_correct = outcome === "correct";
@@ -341,7 +356,8 @@ Promise.resolve(participantId()).then(who => {
           target_snr: C.SNR_NAMES[C.ITEM_SNR[s.target_item]], cued_snr: C.SNR_NAMES[C.ITEM_SNR[s.cued_item]],
           probe_file: s.probe_snd.file, probe_db: s.probe_snd.db, probe_seed: String(s.probe_snd.seed),
           opt_perm: JSON.stringify(s.opt_perm), pressed_key, chosen_slot, chosen_item, outcome, err_rel,
-          err_rel_name: err_rel ? C.REL_NAME[err_rel] : "", is_correct, rt: Math.round(info.rt * 10) / 10,
+          err_rel_name: err_rel ? C.REL_NAME[err_rel] : "", is_correct, rt: info.rt === null ? null : Math.round(info.rt * 10) / 10,
+          resp_limit_s: T.resp_limit,
           adapt_resp, adapt_corr,
           psi_alpha: lam[0], psi_beta: lam[1], psi_next_index: psi.nextIntensityIndex, psi_next_x: psi.nextIntensity, psi_ties: psi.nTies,
           px_per_deg: Math.round(ppd * 1000) / 1000, viewport_w: vw, viewport_h: vh, fullscreen: document.fullscreenElement ? 1 : 0, device_pixel_ratio: window.devicePixelRatio,
@@ -388,6 +404,16 @@ Promise.resolve(participantId()).then(who => {
     // Intro (GRTv3_ada_EN.py:400-406). The lab window is full screen; the page asks for it on this first key press.
     // The same key press lets the browser start the audio clock.
     timeline.push(page(lab(cond.text.welcome), { on_finish: () => { const r = document.documentElement; if (r.requestFullscreen) r.requestFullscreen().catch(() => {}); AC.resume().catch(() => {}); } }));
+
+    // ---- two requirements (researcher 2026-12-07), asked and recorded; "no" to either ends the session before any trial ----
+    // English as a first language: the sound to be told apart is an English consonant contrast. Wired headphones:
+    // wireless ones delay the sound by an amount the page cannot measure or correct.
+    const ask = (name, html, sorry) => ({ type: jsPsychHtmlKeyboardResponse, stimulus: `<p class='center'>${html}</p><p class='center'>Press <b>Y</b> for yes or <b>N</b> for no.</p>`,
+      choices: ["y", "n"], data: { task: "screen", question: name }, post_trial_gap: 300,
+      on_finish: d => { const yes = String(d.response).toLowerCase() === "y"; jsPsych.data.addProperties({ [name]: yes ? 1 : 0 });
+                        if (!yes) jsPsych.endExperiment(`<p class='center'>${sorry}</p><p class='center'>Nothing has been recorded. Thank you for your interest.</p>`); } });
+    timeline.push(ask("native_english", cond.text.ask_native, cond.text.sorry_native));
+    timeline.push(ask("wired_headphones", cond.text.ask_wired, cond.text.sorry_wired));
 
     // ---- headphone screening (Woods et al., 2017), as in online/calib_pilot ----
     if (!SKIP_CHECK) {
