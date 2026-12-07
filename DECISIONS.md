@@ -292,8 +292,8 @@
 - **(3)(4) 兩個條件**：GRT 與 SFT 兩頁都加。歡迎頁寫明，並各問一個是非題（Y / N），答「否」就結束、一題都不做、不送資料；答案記在每一列的 `native_english`、`wired_headphones`。是自我報告，頁面查不出來。
 - **SFT 沒有改的**：作答時間。SFT 本來就是探測刺激一出現就收按鍵，時限 3 秒（實驗室擬合的篩選範圍 `RT_MAX`）；噪音本來就是每次呈現各一段。
 - **實驗室程式沒有改**：`GRTv3_ada_EN.py` 仍然不限時、每次新混噪音。線上與實驗室的校準值在比對之前不是同一個東西。
-- **驗證**（開發容器）：線上校準的 65 項測試通過，其中新增兩項——模擬受試者故意一半的題不按鍵（那些題記 `noresp`、Psi 不動、下一題同一格點、用 `AGRT.py` 重跑仍相同）、兩個是非題的答案有記進資料。手動確認兩頁任一題答「否」都在 0 題時結束。SFT 短場次走完、沒有頁面錯誤。GRT 第 2 版完整一場的模擬在這次提交時還在跑。
-- **Pavlovia**：專案用 git 推檔建立（GitLab API 用這組帳密進不去，回 401；推到不存在的路徑會自動建專案）。`LoraC/sft_calib` 已建立（15 個檔）；執行網址 `run.pavlovia.org/LoraC/sft_calib/` 回 404，要在 Pavlovia 後台把狀態改成 PILOTING 或 RUNNING 才會上線，這一步只能在網頁上做。`LoraC/grt_calib` 等完整模擬跑完再推。
+- **驗證**（開發容器）：線上校準的 65 項測試通過，其中新增兩項——模擬受試者故意一半的題不按鍵（那些題記 `noresp`、Psi 不動、下一題同一格點、用 `AGRT.py` 重跑仍相同）、兩個是非題的答案有記進資料。手動確認兩頁任一題答「否」都在 0 題時結束。SFT 短場次走完、沒有頁面錯誤。GRT 第 2 版完整一場的模擬（144 題、23.4 分鐘、5% 的題故意不按）：頁面的 Psi 估出顏色 α 2.01（真值 2.0）、聲音 α -1.37（真值 -1.5）；沒作答的 8 題正好是沒按的 8 題；用 `AGRT.py` 重跑 144 / 144 題相同；最常出現的水準每個波形播 9 次。
+- **Pavlovia**：專案用 git 推檔建立（GitLab API 用這組帳密進不去，回 401；推到不存在的路徑會自動建專案）。`LoraC/sft_calib`（15 個檔）與 `LoraC/grt_calib`（23 個檔）已建立，重新 clone 後逐檔與 repo 相同。兩個執行網址（`run.pavlovia.org/LoraC/<名稱>/`）都還回 404，要在 Pavlovia 後台把狀態改成 PILOTING 或 RUNNING 才會上線，這一步只能在網頁上做；改完用 `online/check_pavlovia_deploy.py` 逐檔比對。
 - **在哪**：`online/grt_calib/experiment.js`、`online/make_grt_calib_stimuli.py`、`online/pavlovia_to_grt_calib_csv.py`、`online/grt_calib_browser_test.js`、`online/sft_calib/experiment.js`、`tests/test_grt_calib_browser.py`、`tests/test_grt_calib_plan.py`；兩個資料夾的 `README.md`。
 
 ## 還沒決定的

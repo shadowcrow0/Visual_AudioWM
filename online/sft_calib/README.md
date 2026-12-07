@@ -94,7 +94,7 @@ python online/check_pavlovia_deploy.py --pilot sft_calib --write-manifest
 
 ## 放上 Pavlovia（還沒做）
 
-12-07：GitLab 專案 `LoraC/sft_calib` 已經用 git 推檔的方式建立（15 個檔，分支 `master`）。**還不能執行**：`https://run.pavlovia.org/LoraC/sft_calib/` 回 404，
+12-07：GitLab 專案 `LoraC/sft_calib` 已經用 git 推檔的方式建立（15 個檔，分支 `master`，重新 clone 後逐檔與本資料夾相同）。**還不能執行**：`https://run.pavlovia.org/LoraC/sft_calib/` 回 404，
 要在 pavlovia.org 的 Dashboard → Experiments 找到它，把狀態改成 PILOTING（免費試跑）或 RUNNING（正式，用 credit）。這一步只能在 Pavlovia 網頁上做。
 之後 `python online/check_pavlovia_deploy.py <帳號> <專案名> --pilot sft_calib`，要看到 `15 of 15 files identical.`。
 給受試者的連結不帶任何參數。測試用參數：`?skipcheck=1`、`?maxtrials=4`、`?order_seed=數字`。
