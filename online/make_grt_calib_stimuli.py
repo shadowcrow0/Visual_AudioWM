@@ -17,21 +17,23 @@ Psi proposes a signed value x from a 100-point grid (AGRT.py:86, dim2steps=100 a
 levels of the trial are +|x| and -|x| dB (GRTv3_ada_EN.py:1157). The grid is symmetric, so there are 50 magnitudes
 and 100 signed levels (-18 ... +18 dB in steps of 0.364 dB). All of them are generated; the grid is NOT coarsened.
 
-N_PER_LEVEL = 6 noise samples per signed level. A trial plays, at one signed level, at most three sounds: the two
-studied items that carry that level and, if the target is one of them, the cue item (GRTv3_ada_EN.py:1165, :1794).
-The lab mixes a fresh noise sample for every one of them, so that no two presentations share a waveform
-(snr_runtime.py:19-21: a shared sample would be a cue one can match by ear). Three samples would be enough for
-"never twice within a trial". Six also give "never on two consecutive visits to a level": the page takes the samples
-of a level in rotation, so a waveform comes back only after the other five have been used. That matters because Psi
-keeps returning to a few levels (in simulation 10-25 distinct magnitudes per block; the most visited signed level is
-presented 23-66 times), and a frozen noise sample that is heard again and again can be learned (snr_audio.py:14).
-With 6 samples the most visited level repeats each waveform 4-11 times; with 3 it would be 8-22. This is still not
-the lab's running noise, and README.md lists it as a deviation.
+N_PER_LEVEL = 3 noise samples per signed level (researcher, 2026-12-07; version 1 had 6, taken in rotation). A trial
+plays, at one signed level, at most three sounds: the two studied items that carry that level and, if the target is
+one of them, the cue item (GRTv3_ada_EN.py:1165, :1794). The lab mixes a fresh noise sample for every one of them, so
+that no two presentations share a waveform (snr_runtime.py:19-21: a shared sample would be a cue one can match by
+ear). Three is the smallest number that keeps "never twice within a trial": the page draws the samples of a level at
+random, without replacement within a trial. What three does not give: Psi keeps returning to a few levels (in
+simulation 10-25 distinct magnitudes per block; the most visited signed level is presented 23-66 times), so each of
+its three waveforms is heard about 8-22 times in a block, and a frozen noise sample that is heard again and again
+can be learned (snr_audio.py:14). This is not the lab's running noise, and README.md lists it as a deviation.
 
 N_FIXED = 30 samples of the clear level (ADAPT_FIX_SNR, +12 dB) for the colour block, where all five sounds of a
-trial are that level: 30 in rotation = six trials before a waveform returns.
-N_MASK = 48 audio masks (0.3 s of speech-shaped noise, the lab makes a new one per trial): in rotation each is heard
-three times in 144 trials, 48 trials apart.
+trial are that level: five of the 30 are drawn at random per trial.
+N_MASK = 48 audio masks (0.3 s of speech-shaped noise, the lab makes a new one per trial): one drawn at random per trial.
+
+RESP_LIMIT_S = 2.0: the four options accept a key for two seconds from the moment they appear (researcher,
+2026-12-07). Online only: the lab program waits without a limit (GRTv3_ada_EN.py:2285). It bounds a trial at
+8.4 + 2.0 s and so the two blocks at about 25 minutes.
 
 Seeds are deterministic (sft_noise.seed_for, 63 bits) and are written as STRINGS: a browser stores large integers as
 doubles and rounds them. Every file can be rebuilt bit for bit from the token, its dB and its seed:
@@ -56,12 +58,13 @@ LAB_SCRIPT = os.path.join(ROOT, "GRTv3_ada_EN.py")
 LUT_JSON = os.path.join(ROOT, "agrt_colour_lut.json")
 
 DESIGN = "grt_calib"
-VERSION = 1
-BUILT = "2026-12-06"            # a fixed date keeps conditions.json reproducible
+VERSION = 2                     # 1: 6 samples per level in rotation, no answer limit, no questions. 2: 3 at random, 2 s limit, two yes/no questions
+BUILT = "2026-12-07"            # a fixed date keeps conditions.json reproducible
 PLAN_SEED = 20261206            # headphone-check order only; the trial order is drawn in the browser and logged
-N_PER_LEVEL = 6
+N_PER_LEVEL = 3
 N_FIXED = 30
 N_MASK = 48
+RESP_LIMIT_S = 2.0              # online only; see the docstring
 # Pixels per degree in the lab window. The program uses units='deg' with monitor 'testMonitor' (GRTv3_ada_EN.py:218-221).
 # PsychoPy converts with the monitor's stored width, distance and pixel count; for an untouched testMonitor those are
 # 30 cm, 57 cm and 1024 px, and 1 deg = distance * 0.017455 cm (PsychoPy's flat-screen constant). ASSUMED: the lab
@@ -259,15 +262,21 @@ def adapt_text(strings, C):
     practice and no main experiment. Everything else is the lab's wording, character for character."""
     old_w = "This session has two parts: a short calibration, then the main experiment. Please make sure you are wearing the headphones before continuing."
     new_w = ("This session is the calibration of a memory task. It has two parts, colour and then sound, and takes about 30 minutes. "
-             "Please use headphones and sit somewhere quiet. Set the volume to a comfortable level during the headphone check that follows, and do not change it afterwards.")
+             "It is for people whose first language is English. "
+             "Please use wired headphones (not Bluetooth or other wireless ones, which delay the sound) and sit somewhere quiet. "
+             "Set the volume to a comfortable level during the headphone check that follows, and do not change it afterwards.")
     old_i = ("The session has four parts: colour calibration, sound calibration, a short practice, then the main experiment in four blocks with a rest after each one. "
              "During calibration and practice the correct option is framed after each answer.")
     new_i = (f"The session has two parts: colour calibration ({C['N_ADAPT_COL']} trials), then sound calibration ({C['N_ADAPT_SND']} trials), with a rest in between. "
              "After each answer the correct option is framed.")
-    for old, s in ((old_w, strings["text"]), (old_i, strings["instruction_normal_text"])):
+    # the lab has no answer limit and says so; online the options take a key for RESP_LIMIT_S seconds
+    old_s = "Answer as accurately as you can - speed is not important."
+    new_s = (f"You have {RESP_LIMIT_S:g} seconds to answer, counted from the moment the four options appear; after that the trial is counted as no response. "
+             "Answer as accurately as you can within that time.")
+    for old, s in ((old_w, strings["text"]), (old_i, strings["instruction_normal_text"]), (old_s, strings["instruction_normal_text"])):
         if old not in s:
             raise SystemExit("the lab program's instruction text has changed; adapt_text() must be looked at again")
-    return strings["text"].replace(old_w, new_w), strings["instruction_normal_text"].replace(old_i, new_i)
+    return strings["text"].replace(old_w, new_w), strings["instruction_normal_text"].replace(old_i, new_i).replace(old_s, new_s)
 
 
 def plan_static(ns):
@@ -300,6 +309,7 @@ def plan_static(ns):
     welcome, instructions = adapt_text(strings, C)
     timing = dict(fix_dur=C["Fix_Dur"], start=C["START"], dur=C["DUR"], mask_dur=C["MASK_DUR"],
                   cue_frame=1.0, cue_item=1.0,      # GRTv3_ada_EN.py:1859, :1873/:1893, :1907 (Builder-generated comparisons, checked by the plan test)
+                  resp_limit=RESP_LIMIT_S,          # online only (the lab has none)
                   feedback=C["FEEDBACK_SEC"], feedback_blank=0.3)   # :2443, :2445
     return dict(
         constants={k: C[k] for k in CONSTANTS if k not in ("d", "POS", "NAMES", "REL_NAME")} | {"REL_NAME": {str(k): v for k, v in C["REL_NAME"].items()}},
@@ -308,7 +318,12 @@ def plan_static(ns):
                  colour=dim(col, [-ns["_ARC_LIM"], ns["_ARC_LIM"]]), sound=dim(snd, [-C["SNR_LIM"], C["SNR_LIM"]])),
         colour=colour,
         text=dict(welcome=welcome, instructions=instructions, rest_after_colour=strings["rest_after_colour"],
-                  fb_correct=strings["fb_correct"], fb_noresp=strings["fb_noresp"], fb_wrong=strings["fb_wrong"], fb_framed=strings["fb_framed"]))
+                  fb_correct=strings["fb_correct"], fb_noresp=strings["fb_noresp"], fb_wrong=strings["fb_wrong"], fb_framed=strings["fb_framed"],
+                  # the two requirements, asked before anything else (online only)
+                  ask_native="Is English your first language?",
+                  sorry_native="This study is only for people whose first language is English, so the session ends here.",
+                  ask_wired="Are you wearing wired headphones (connected by a cable, not Bluetooth or wireless)?",
+                  sorry_wired="This study needs wired headphones. Please come back to this page when you have a pair."))
 
 
 def main():
@@ -409,11 +424,11 @@ def timeline_figure(cond, path):
     plt.rcParams.update({"font.family": ["DejaVu Sans"], "figure.dpi": 160, "axes.unicode_minus": False})
     T = cond["timing"]
     t_mask = max(T["start"]) + T["dur"]; t_cue = t_mask + T["mask_dur"]; t_item = t_cue + T["cue_frame"]; t_task = t_item + T["cue_item"]
-    rt = 2.0                                                    # drawn for a 2 s answer; the answer has no deadline
+    rt = T["resp_limit"]                                        # drawn at the answer limit: the longest a trial can be
     t_fb = t_task + rt; t_blank = t_fb + T["feedback"]; t_end = t_blank + T["feedback_blank"]
     rows = [("picture", [(0, T["fix_dur"], "+", "#b0b0b0")] + [(s0, T["dur"], f"item {i + 1}", "#8e7cc3") for i, s0 in enumerate(T["start"])]
              + [(t_mask, T["mask_dur"], "mask", "#555555"), (t_cue, T["cue_frame"], "empty frame", "#dddddd"), (t_item, T["cue_item"], "cue item", "#8e7cc3"),
-                (t_task, rt, "four options (i / o / k / l)", "#f1c232"), (t_fb, T["feedback"], "correct framed", "#93c47d"), (t_blank, T["feedback_blank"], "", "#b0b0b0")]),
+                (t_task, rt, f"four options: answer within {rt:g} s", "#f1c232"), (t_fb, T["feedback"], "correct framed", "#93c47d"), (t_blank, T["feedback_blank"], "", "#b0b0b0")]),
             ("sound", [(s0, 0.609, "[bi] + noise", "#6fa8dc") for s0 in T["start"]] + [(t_mask, T["mask_dur"], "noise", "#555555"), (t_item, 0.609, "[bi] + noise", "#6fa8dc")])]
     fig, ax = plt.subplots(figsize=(11, 2.6))
     for y, (name, bars) in enumerate(rows):
@@ -426,7 +441,7 @@ def timeline_figure(cond, path):
         ax.text(x0 + (0.04 if ha == "left" else -0.04), 1.52, lab, fontsize=7.8, color="#333333", ha=ha)       # "mask" sits left of its line: the two lines are 0.3 s apart
     ax.set_yticks([1, 0]); ax.set_yticklabels(["picture", "sound"]); ax.set_ylim(-0.5, 1.75); ax.set_xlim(0, t_end + 0.1)
     ax.set_xticks([0, T["fix_dur"]] + [s0 + T["dur"] for s0 in T["start"]] + [t_cue, t_item, t_task, t_fb, t_blank, t_end]); ax.tick_params(axis="x", labelsize=7.5)
-    ax.set_xlabel(f"seconds from the start of the trial (drawn with a {rt:g} s answer: {t_task + T['feedback'] + T['feedback_blank']:.1f} s + answer time per trial)")
+    ax.set_xlabel(f"seconds from the start of the trial (longest case: {t_task + T['feedback'] + T['feedback_blank']:.1f} s + up to {rt:g} s to answer; feedback follows the key press at once)")
     for s_ in ("top", "right", "left"): ax.spines[s_].set_visible(False)
     fig.tight_layout(); fig.savefig(path); plt.close(fig)
 

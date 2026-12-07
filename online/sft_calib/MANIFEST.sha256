@@ -2,8 +2,8 @@
 # Rewrite with: python online/check_pavlovia_deploy.py --write-manifest
 e8c75420bbf05d061fbdafafcc85a604d026d03c0ff388c619592b7ab9114df0  index.html
 # size 3208  index.html
-b9612c85ad0b6ef4ee00c31609ca32a87d8589a621236e74f1a198c9ad87be07  experiment.js
-# size 15803  experiment.js
+5e1c1b55bf93d877cc2b97074d644451fc3b5179e4a86629429e24c3d7e090fc  experiment.js
+# size 17300  experiment.js
 7d445f53a21cfb6e43925e8d312b47793fee033163aae150a9eb6730d57b5769  conditions.json
 # size 121122  conditions.json
 2b5a14d24b4d34eae6fcdfa13fe5f16df4ec05751c1f69b6e88e063270fff664  js/jspsych.js

@@ -55,6 +55,40 @@ def test_both_blocks_ran_and_the_last_row_carries_the_final_levels(session):
     assert s["test_run"] and not s["complete"] and s["colour"]["n_trials"] == N and s["sound"]["n_trials"] == N
 
 
+def test_an_unanswered_trial_gives_psi_nothing_and_the_level_is_proposed_again(tmp_path):
+    """The answer limit (online only): the observer presses nothing on about half the trials. Those trials must be scored
+    noresp with no key and no rt, must leave Psi's estimate where it was, and the next trial of the block must be at the
+    same grid point; the replay through AGRT.py, which skips them the same way, must still agree."""
+    if shutil.which("node") is None or subprocess.run(["node", "-e", "require('playwright')"], cwd=ROOT, capture_output=True).returncode != 0:
+        pytest.skip("node with Playwright is not installed: the page cannot be run here")
+    raw = tmp_path / "BROWSERTEST_grt_calib.csv"
+    run = subprocess.run(["node", os.path.join(ROOT, "online", "grt_calib_browser_test.js"), str(raw), "maxtrials=5&speed=20&skipcheck=1&order_seed=6", '{"seed": 4, "rt": 200, "miss": 0.5}'],
+                         cwd=ROOT, capture_output=True, text=True, timeout=600)
+    assert run.returncode == 0, run.stdout + run.stderr
+    summary = CV.convert(str(raw), outdir=str(tmp_path))
+    with open(tmp_path / "BROWSERTEST_grt_calib_online.csv", encoding="utf-8", newline="") as f:
+        rows = list(csv.DictReader(f))
+    missed = [i for i, r in enumerate(rows) if r["outcome"] == "noresp"]
+    assert 0 < len(missed) < len(rows) == 10, run.stdout
+    assert f"({len(missed)} left unanswered on purpose)" in run.stdout                      # exactly the trials the driver left alone, no accidental ones
+    for i in missed:
+        r = rows[i]
+        assert (r["pressed_key"], r["chosen_slot"], r["chosen_item"], r["rt"], r["adapt_resp"], r["adapt_corr"]) == ("",) * 6 and r["is_correct"] == "False"
+        assert int(r["psi_next_index"]) == int(r["adapt_index"])
+        if i + 1 < len(rows) and rows[i + 1]["phase"] == r["phase"]:
+            assert rows[i + 1]["adapt_index"] == r["adapt_index"]
+        if i > 0 and rows[i - 1]["phase"] == r["phase"]:
+            assert (r["psi_alpha"], r["psi_beta"]) == (rows[i - 1]["psi_alpha"], rows[i - 1]["psi_beta"])
+    assert all(float(r["rt"]) < float(r["resp_limit_s"]) == 2.0 for r in rows if r["outcome"] != "noresp")
+    assert summary["replay"]["agrees_with_agrt_py"] and summary["replay"]["n_trials"] == 10
+    assert summary["colour"]["n_no_response"] + summary["sound"]["n_no_response"] == len(missed)
+
+
+def test_the_two_requirements_are_asked_and_recorded(session):
+    assert all((r["native_english"], r["wired_headphones"]) == ("1", "1") for r in session["rows"])
+    assert session["summary"]["screening"] == dict(native_english="1", wired_headphones="1", resp_limit_s="2")
+
+
 def test_every_trial_follows_the_lab_programs_rules(session):
     C = COND["constants"]; slots = COND["geometry"]["names"]
     for r in session["rows"]:

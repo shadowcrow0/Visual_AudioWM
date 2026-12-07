@@ -15,7 +15,7 @@
 
 共 204 題，前面加 6 題耳機檢查。【碼】`online/make_sft_calib_stimuli.py:151`（`dim_plan`）。
 
-一題的流程和實驗室相同【碼】（`experiment.js:167`；實驗室是 `SFT_WM_nochange_EN.py:124` `study`、`:139` `probe_trial`）：
+一題的流程和實驗室相同【碼】（`experiment.js:178`；實驗室是 `SFT_WM_nochange_EN.py:124` `study`、`:139` `probe_trial`）：
 
 ```
 + 0.3 秒 → 左邊色塊 1 秒 → 右邊色塊 1 秒 → 第一個音 1 秒 → 第二個音 1 秒
@@ -56,6 +56,13 @@
 5. **版面用像素**：色塊 100 px，位置 −200 / 0 / +200 px（`index.html` 的 `.stage`、`.patch`；實驗室 `SFT_WM_nochange_EN.py:96-98` 也是像素，不是視角）。
 6. **場中不擬合、不顯示「超出範圍」的提示。**
 7. **不帶受試者編號**：頁面自己產生 `P年月日_時分秒`，轉檔時用 `--id` 給編號。
+8. **兩個是非題**（研究者 12-07 指定）：歡迎頁之後、耳機檢查之前問「Is English your first language?」與
+   「Are you wearing wired headphones (connected by a cable, not Bluetooth or wireless)?」，按 Y / N（`experiment.js:149`）。任何一題答 N，頁面說明原因後結束，一題都不做、不送資料。
+   答案記在每一列的 `native_english`、`wired_headphones`（1 = 是）；自我報告，頁面無法查證。歡迎頁也寫明這兩個條件。
+   要有線耳機的理由：無線耳機的聲音會晚一段頁面量不到的時間，而這一段的模型用到反應時間。
+
+**作答時間沒有改**：和實驗室一樣，探測刺激一出現就開始收按鍵，3 秒內有效（`RT_MAX`，`SFT_WM_nochange_EN.py` 檔頭）。GRT 線上版 12-07 改成 2 秒，SFT 沒有跟著改，
+因為 3 秒是實驗室擬合時用的篩選範圍；要改要連實驗室一起改。
 
 ## 檔案
 
@@ -87,8 +94,9 @@ python online/check_pavlovia_deploy.py --pilot sft_calib --write-manifest
 
 ## 放上 Pavlovia（還沒做）
 
-這個資料夾還沒有對應的 Pavlovia 專案。做法和 `online/calib_pilot/README.md`「放上 Pavlovia」相同：新建一個專案，把 15 個檔**用上傳檔案或 git 推上去**（不要用貼上文字的方式建檔，會被截斷），
-然後 `python online/check_pavlovia_deploy.py <帳號> <專案名> --pilot sft_calib`，要看到 `15 of 15 files identical.`。
+12-07：GitLab 專案 `LoraC/sft_calib` 已經用 git 推檔的方式建立（15 個檔，分支 `master`）。**還不能執行**：`https://run.pavlovia.org/LoraC/sft_calib/` 回 404，
+要在 pavlovia.org 的 Dashboard → Experiments 找到它，把狀態改成 PILOTING（免費試跑）或 RUNNING（正式，用 credit）。這一步只能在 Pavlovia 網頁上做。
+之後 `python online/check_pavlovia_deploy.py <帳號> <專案名> --pilot sft_calib`，要看到 `15 of 15 files identical.`。
 給受試者的連結不帶任何參數。測試用參數：`?skipcheck=1`、`?maxtrials=4`、`?order_seed=數字`。
 
 ## 資料回來之後
@@ -114,6 +122,8 @@ python push_data.py
 - `fit_sft_calib.py` 用一場實驗室資料驗證（EN01，11-24）：選到的題數（29 / 30）和誤報率與當場的檔相同；顏色算出 L 18.6、H 41.5，
   和 `review/pilot_2026-11-24_EN01_s002.md` 用同一個模型重算的 L 18.7、H 41.7 相符。
 - 612 個音節檔長度 0.81–0.93 秒（都短於 1 秒的呈現時間）。
+- 加了兩個是非題之後（12-07）：短場次（每段 3 題）從頭走到尾，沒有頁面錯誤，每列都記到 `native_english = 1`、`wired_headphones = 1`；任何一題答 N，頁面顯示原因並結束，做了 0 題。
+  下面那場完整的模擬是加這兩題之前跑的，試次的程式沒有動。
 
 - **完整一場，從頁面到擬合**：實驗室的模擬受試者（`online/sft_calib_robot.py`，和 `SFT_WM_nochange_EN.py --robot` 同一個觀察者）在無頭瀏覽器裡做完 204 題，
   22.1 分鐘，沒有頁面錯誤。190 個在時限內的按鍵全部被記到，記錄的反應時間比按下的時間晚 4–36 毫秒（中位數 16）；14 個超過 3 秒的答案如預期沒有被記。

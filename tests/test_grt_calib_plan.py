@@ -50,7 +50,9 @@ def test_plan_is_what_the_lab_program_says_now(ns):
         assert COND[key] == value, f"conditions.json['{key}'] is not what GRTv3_ada_EN.py gives now: re-run online/make_grt_calib_stimuli.py"
     C = COND["constants"]
     assert (C["N_ADAPT_COL"], C["N_ADAPT_SND"], C["LAPSE"], C["OVERALL_ACC"], C["ADAPT_FIX_SNR"]) == (72, 72, 0.08, 0.64, 12.0)
-    assert COND["timing"] == dict(fix_dur=0.3, start=[0.3, 1.3, 2.3, 3.3], dur=1.0, mask_dur=0.3, cue_frame=1.0, cue_item=1.0, feedback=1.5, feedback_blank=0.3)
+    assert COND["timing"] == dict(fix_dur=0.3, start=[0.3, 1.3, 2.3, 3.3], dur=1.0, mask_dur=0.3, cue_frame=1.0, cue_item=1.0, resp_limit=2.0, feedback=1.5, feedback_blank=0.3)
+    assert G.RESP_LIMIT_S == 2.0 and "2 seconds to answer" in COND["text"]["instructions"] and "speed is not important" not in COND["text"]["instructions"]
+    assert "wired headphones" in COND["text"]["welcome"] and "first language is English" in COND["text"]["welcome"]
 
 
 @pytest.mark.parametrize("line", [
@@ -87,13 +89,13 @@ def test_the_lab_program_still_has_the_lines_the_page_ports_by_hand(line):
 
 def test_every_grid_point_has_its_two_levels_and_six_samples():
     x = COND["psi"]["sound"]["x"]; levels = COND["sound"]["levels"]; half = len(x) // 2
-    assert len(x) == 100 and len(levels) == 50 and COND["sound"]["n_per_level"] == 6
+    assert len(x) == 100 and len(levels) == 50 and COND["sound"]["n_per_level"] == 3
     for k, xv in enumerate(x):
         lv = levels[k - half if k >= half else half - 1 - k]              # the page's levelOf()
         assert abs(lv["db"] - abs(xv)) < 1e-12
         assert all(s["db"] == lv["db"] for s in lv["hi"]) and all(s["db"] == -lv["db"] for s in lv["lo"])
         # two studied items and the cue item can sit at one signed level; six = two consecutive visits without a repeat
-        assert len(lv["hi"]) == len(lv["lo"]) == 6
+        assert len(lv["hi"]) == len(lv["lo"]) == 3          # the page draws up to three of a level per trial, without replacement
     assert len(COND["sound"]["fixed"]["samples"]) >= 5 and all(s["db"] == COND["constants"]["ADAPT_FIX_SNR"] for s in COND["sound"]["fixed"]["samples"])
     seeds = [s["seed"] for s in all_samples()] + [m["seed"] for m in COND["sound"]["mask"]["samples"]]
     assert all(isinstance(s, str) for s in seeds) and len(set(seeds)) == len(seeds)      # strings (63 bits do not survive a JS number), and no noise sample twice
@@ -118,7 +120,7 @@ def test_sounds_rebuild_bit_for_bit_from_db_and_seed(tmp_path):
     import snr_audio
     from snr_runtime import SNRStimulus
     S = COND["sound"]
-    picks = [S["levels"][0]["hi"][0], S["levels"][0]["lo"][5], S["levels"][23]["lo"][2], S["levels"][49]["hi"][3], S["levels"][49]["lo"][0],
+    picks = [S["levels"][0]["hi"][0], S["levels"][0]["lo"][2], S["levels"][23]["lo"][1], S["levels"][49]["hi"][2], S["levels"][49]["lo"][0],
              S["fixed"]["samples"][0], S["fixed"]["samples"][-1]]
     for s in picks:
         sr, y = SNRStimulus.rebuild(int(s["seed"]), s["db"], token=S["token"])
