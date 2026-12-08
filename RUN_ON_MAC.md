@@ -145,7 +145,7 @@ needs `source ~/venv-vawm/bin/activate` again.
 | Accessibility for Terminal / iTerm | same pane → Accessibility | fullscreen window focus; otherwise the window may open behind the terminal |
 | Do Not Disturb / Focus on | Control Centre | notifications steal the fullscreen window |
 | Display sleep off, "Automatically adjust brightness" off, True Tone and Night Shift off | System Settings → Displays | long sessions; colour calibration assumes a constant display |
-| Sound: output = headphones, volume fixed | Control Centre → Sound | pick it once, write the number down, do not touch it afterwards (the noise mixing assumes a fixed playback level) |
+| Sound: output = headphones, volume fixed at 65 dB | Control Centre → Sound | set it once with a sound level meter while `python audio_pick.py --level` plays (step below), write the number down, do not touch it afterwards |
 
 Grant the permissions **before** the first run; macOS asks only the first time and a denied prompt is hard to find
 again.
@@ -156,6 +156,8 @@ again.
 cd Visual_AudioWM
 python audio_pick.py                               # table of CoreAudio outputs, and the one that would be chosen
 python audio_pick.py --probe --beep                # also open each device, then play a 1 s tone on the chosen one
+python audio_pick.py --level                       # 60 s of steady noise at the stimuli's level: hold a sound level meter (A-weighting, slow)
+                                                   # against the headphone cushion and move the system volume until it reads 65 dB (decided 2026-12-08)
 python audio_pick.py --set "External Headphones"   # pin by (part of) the name -> audio_device.txt
 ```
 

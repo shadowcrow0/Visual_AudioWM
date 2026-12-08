@@ -50,6 +50,8 @@ python snr_runtime.py                    # mixes a few stimuli, checks the reali
 python -c "from grtv3.colour import ColourLUT; l=ColourLUT(); print(l.arc_min, l.arc_max, l.hex_for(0.0))"   # modular branch
 python audio_pick.py                     # output devices, and the one that would be chosen
 python audio_pick.py --probe --beep      # also open each device, then play a 1 s tone on the chosen one
+python audio_pick.py --level             # 60 s of steady noise at the stimuli's level: hold a sound level meter (A-weighting, slow)
+                                         # against the headphone cushion and move the system volume until it reads 65 dB (decided 2026-12-08)
 python audio_pick.py --set "USB Audio"   # pin the headphones by (part of) the name → audio_device.txt
 ```
 
