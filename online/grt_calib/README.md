@@ -3,7 +3,9 @@
 `GRTv3_ada_EN.py` 的**校準階段**搬到瀏覽器：顏色校準 72 題 → 聲音校準 72 題，每題都是完整的工作記憶試次，每題答完框出正確選項。
 **第 2 版（2026-12-07，研究者指定）**：每個水準 3 段噪音、每題隨機抽；四個選項出現後 2 秒內作答；開始前問兩個是非題（英語是不是母語、是不是有線耳機），答「否」就結束。第 1 版（12-06）是 6 段輪用、不限時、不問。
 練習 15 題與主實驗 576 題**不在這裡**。目的：找約十個人線上做，看校準程序能不能找到可用的水準。
-12-07：GitLab 專案 `LoraC/grt_calib` 已經用 git 推檔建立（23 個檔，分支 `master`，重新 clone 後逐檔與本資料夾相同）。**還不能執行**：`https://run.pavlovia.org/LoraC/grt_calib/` 回 404，要在 pavlovia.org 的 Dashboard → Experiments 把狀態改成 PILOTING（免費試跑）或 RUNNING（正式，用 credit），這一步只能在 Pavlovia 網頁上做。`sft_calib` 在這一步出現過「unable to pull … untracked working tree files would be overwritten」的錯誤，修法記在 `online/sft_calib/README.md`「放上 Pavlovia」；這個專案若出現同樣的錯誤，照那三步做。改完後跑 `python online/check_pavlovia_deploy.py LoraC grt_calib --pilot grt_calib`，要看到 `23 of 23 files identical.`。
+12-07：GitLab 專案 `LoraC/grt_calib` 用 git 推檔建立（23 個檔，分支 `master`）。12-08：研究者在 Pavlovia 後台設了狀態之後，`https://run.pavlovia.org/LoraC/grt_calib/` 有東西了，
+`python online/check_pavlovia_deploy.py LoraC grt_calib --pilot grt_calib` 得到 `23 of 23 files identical.`；推一個暫時檔上去 20 秒內出現在執行網址、拿掉後 20 秒內消失，所以伺服器會跟著推送更新（沒有遇到 `sft_calib` 那個 pull 的錯誤）。
+**還沒確認的**：狀態是 PILOTING 還是 RUNNING（從這裡看不到後台）、能不能存檔；沒有人在 Pavlovia 上開過這一頁。
 
 標記：〔字面〕＝程式碼直接寫的；〔推論〕＝從程式碼或 PsychoPy 的行為推出來的，這裡無法執行驗證。
 
@@ -254,7 +256,7 @@ Psi 從 100 點的格子選 x（−18 到 +18 dB，間距 0.364 dB），該題�
 只讀過、沒有執行的：
 
 - `GRTv3_ada_EN.py`（開發環境沒有 PsychoPy）。它的值與小函式是用 `ast` 取出來執行的，整支程式沒有跑過；PsychoPy 怎麼畫字、畫十字、處理聲音是推論。
-- Pavlovia：檔案在 GitLab 上，但執行網址還沒開（見最上面），沒有在 Pavlovia 上開過頁面。`jsPsychPavlovia` 那兩行與 `calib_pilot` 相同，這個資料夾沒有實際存過檔。
+- Pavlovia：檔案已上線（見最上面），但沒有在 Pavlovia 上開過頁面。`jsPsychPavlovia` 那兩行與 `calib_pilot` 相同，這個資料夾沒有實際存過檔。
 - 真的聲音輸出、延遲、其他瀏覽器（Firefox、Safari）、手機或平板（頁面需要實體鍵盤）。
 
 ## 需要研究者決定的事

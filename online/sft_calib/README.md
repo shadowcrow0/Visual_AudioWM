@@ -97,7 +97,7 @@ python online/check_pavlovia_deploy.py --pilot sft_calib --write-manifest
 
 12-07：GitLab 專案 `LoraC/sft_calib` 用 git 推檔的方式建立（15 個檔，分支 `master`）。
 12-08：`https://run.pavlovia.org/LoraC/sft_calib/` 有東西了，`check_pavlovia_deploy.py` 逐檔比對 `15 of 15 files identical.`。
-**還沒確認的**：專案的狀態（PILOTING / RUNNING）有沒有設成功、能不能存檔——研究者 12-08 在後台操作時看到下面那個錯誤，之後沒有再試；沒有人在 Pavlovia 上開過這一頁。
+**還沒確認的**：狀態是 PILOTING 還是 RUNNING（研究者 12-08 修好後回報已更新；從開發容器看不到後台）、能不能存檔；沒有人在 Pavlovia 上開過這一頁。
 
 **12-08 的錯誤與修法**（之後用推檔建專案都可能遇到）：研究者在 Pavlovia 後台操作時出現
 
