@@ -94,8 +94,26 @@ python online/check_pavlovia_deploy.py --pilot sft_calib --write-manifest
 
 ## 放上 Pavlovia（還沒做）
 
-12-07：GitLab 專案 `LoraC/sft_calib` 已經用 git 推檔的方式建立（15 個檔，分支 `master`，重新 clone 後逐檔與本資料夾相同）。**還不能執行**：`https://run.pavlovia.org/LoraC/sft_calib/` 回 404，
-要在 pavlovia.org 的 Dashboard → Experiments 找到它，把狀態改成 PILOTING（免費試跑）或 RUNNING（正式，用 credit）。這一步只能在 Pavlovia 網頁上做。
+12-07：GitLab 專案 `LoraC/sft_calib` 用 git 推檔的方式建立（15 個檔，分支 `master`）。
+12-08：`https://run.pavlovia.org/LoraC/sft_calib/` 有東西了，`check_pavlovia_deploy.py` 逐檔比對 `15 of 15 files identical.`。
+**還沒確認的**：專案的狀態（PILOTING / RUNNING）有沒有設成功、能不能存檔——研究者 12-08 在後台操作時看到下面那個錯誤，之後沒有再試；沒有人在 Pavlovia 上開過這一頁。
+
+**12-08 的錯誤與修法**（之後用推檔建專案都可能遇到）：研究者在 Pavlovia 後台操作時出現
+
+```
+[500] unable to pull the project from the GitLab repository ... error: The following untracked working tree files
+would be overwritten by merge: bundles/stim_hp.json ... index.html ... Please move or remove them before you merge.
+```
+
+意思是 Pavlovia 的伺服器上已經有這 15 個檔，但不是它的 git 追蹤的，所以它 `git pull` 不下來；這時頁面看得到，但之後推上去的更新它都收不到。
+為什麼伺服器上會先有一份沒追蹤的檔，不知道〔推論：和專案不是從 Pavlovia 後台建立的有關〕。修法是連推三次（先在本機用假的 repo 重現並試過）：
+
+1. 把 15 個檔從 repo 拿掉，只留一個列出這些路徑的 `.gitignore` 和一個記號檔 → 伺服器 pull 成功（20 秒內記號檔出現在執行網址上；這一步之後頁面暫時是 404）。
+2. 把 15 個檔原樣加回來（`git add -f`）→ 伺服器 pull 成功，`15 of 15 files identical.`。
+3. 拿掉 `.gitignore` 和記號檔 → 伺服器跟著拿掉，15 個檔仍然相同。
+
+三步都在 20 秒內生效，所以現在伺服器會跟著每一次推送更新。
+
 之後 `python online/check_pavlovia_deploy.py <帳號> <專案名> --pilot sft_calib`，要看到 `15 of 15 files identical.`。
 給受試者的連結不帶任何參數。測試用參數：`?skipcheck=1`、`?maxtrials=4`、`?order_seed=數字`。
 
