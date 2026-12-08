@@ -59,8 +59,8 @@ plus PsychoPy's `<id>_SFT_WM_<date>.csv / .psydat / .log`.
    It prints `pushed to ...`, `nothing new` or `NOT pushed` with the reason; if it could not push, nothing is lost and
    the next run sends the files along.
 
-Since 2026-11-26 every speech sound in the SFT experiment is mixed into speech-shaped noise at +3 dB
-(`SND_SNR_DB = 3.0`); the mixed wavs go to `data/<id>_snr/` and can be deleted after the csv files are copied.
+Since 2026-11-26 every speech sound in the SFT experiment is mixed into speech-shaped noise at 0 dB (since 2026-12-09; +3 dB before that)
+(`SND_SNR_DB = 0.0`); the mixed wavs go to `data/<id>_snr/` and can be deleted after the csv files are copied.
 
 Settings are the constants at the top of `SFT_WM_nochange_EN.py` and `adaptive_vawm_EN.py` (colour levels dE 8–70,
 sound levels d' 0.4–4.5, L = the 50 % point and H = 90 % of the plateau, calibration per dimension = 10 warm-up

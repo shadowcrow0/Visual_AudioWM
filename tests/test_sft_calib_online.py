@@ -88,7 +88,7 @@ def test_a_different_probe_is_never_something_that_was_studied():
         assert int(both) == t["answer_same"], (t["phase"], t["dim"], t["row"])
         if t["probe_snd"] not in (t["snd_s1"], t["snd_s2"]):
             assert cons(t["probe_snd"]) not in (cons(t["snd_s1"]), cons(t["snd_s2"])), (t["phase"], t["dim"], t["row"])
-    assert COND["version"] == 3
+    assert COND["version"] == 4 and COND["snr_db"] == 0.0
 
 
 # ---- part 3: the double-factorial sets (the nine colour x sound pairings) ----

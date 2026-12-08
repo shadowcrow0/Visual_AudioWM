@@ -61,7 +61,7 @@
 
 【碼】層級（`adaptive_vawm_EN.LEVELS_COLOUR` / `LEVELS_AUDIO`）、相符題的比例、填充題、另一個維度用的暫定 H / L、
 一題怎麼由層級產生（`make_sft_calib_stimuli.py:114` `calib_trial` 逐行對照 `SFT_WM_nochange_EN.py:248` `run_calib_trial`，用同一批函式）、
-整場的 SNR（讀 `SND_SNR_DB`，目前 +3 dB）、噪音種子（`sft_noise.seed_for(phase, dim, 題號, 位置)`，探測和學過的音用不同的噪音）。
+整場的 SNR（讀 `SND_SNR_DB`，2026-12-09 起 0 dB，之前 +3 dB；題目表第 4 版）、噪音種子（`sft_noise.seed_for(phase, dim, 題號, 位置)`，探測和學過的音用不同的噪音）。
 實驗室程式一載入就會開視窗，不能 import，所以它檔頭的常數是**從檔案讀出來的**（`make_sft_calib_stimuli.py:79` `lab_constants`），不是抄一份。
 
 ## 和實驗室版不一樣的

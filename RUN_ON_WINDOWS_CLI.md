@@ -110,7 +110,7 @@ git -C Visual_AudioWM log -1 --format=%ad --date=short                          
 Select-String -Path Visual_AudioWM\SFT_WM_nochange_EN.py -Pattern '^SND_SNR_DB'    # every route (1b has no date to show)
 ```
 
-Expect the last line to show line 51 of the file as `SND_SNR_DB = 3.0` (and the comment that follows it). If it
+Expect the last line to show line 51 of the file as `SND_SNR_DB = 0.0` (and the comment that follows it). If it
 shows `SND_SNR_DB = None`, the bundle predates 2026-11-26, the day the session SNR was set: the experiment would play
 every sound without noise, and the guides inside the bundle are the older ones. Ask for the bundle to be refreshed
 (`make_run_bundle.py:4`, run in the source repository) and get it again, or use 1c. On 2026-11-26 a fresh clone
@@ -247,7 +247,7 @@ $LASTEXITCODE                              # 0 = everything passed
 Nine numbered groups `[0]`–`[8]`: environment and packages, `adaptiveSFT` found, imports, which calibration methods
 are available, a simulated calibration without a window, a short real PyMC fit, a window test, the audio device and
 calibration settings, and the noise mixer. Every line should start with `✔`; a `✘` line prints the fix. Group `[8]`
-must show `SND_SNR_DB = 3.0 (every sound mixed at that SNR)`. That line gets a `✔` whatever the value is
+must show `SND_SNR_DB = 0.0 (every sound mixed at that SNR)`. That line gets a `✔` whatever the value is
 (`debug_adaptivesft_EN.py:364`), so read it: `SND_SNR_DB = None (clean tokens)` means an old bundle (step 1d).
 
 ## 6. Run
@@ -258,7 +258,7 @@ must show `SND_SNR_DB = 3.0 (every sound mixed at that SNR)`. That line gets a `
 
 # pure perception, no memory load
 & $py sound_perception_EN.py --require-headphones; & $py push_data.py                          # ~7 min, fixed 80 pairs + 40 same, clean speech
-& $py sound_perception_EN.py --axis dprime --snr 3 --require-headphones; & $py push_data.py    # the experiment's axis, in +3 dB noise
+& $py sound_perception_EN.py --axis dprime --snr 0 --require-headphones; & $py push_data.py    # the experiment's axis, in 0 dB noise
 
 # SFT experiment: colour calibration -> sound calibration -> practice -> 6 blocks
 & $py SFT_WM_nochange_EN.py --require-headphones; & $py push_data.py
@@ -276,15 +276,15 @@ the push.
 `--robot --quick` overwrites `data\robot_simple_*`, which are tracked in the source repository; in a route-2 (1c)
 checkout run `git checkout -- data/` afterwards (the bundle ignores `data\`; nothing to restore there).
 
-**Noise.** Since 2026-11-26 the SFT experiment mixes every speech sound into speech-shaped noise at +3 dB
-(`SND_SNR_DB = 3.0`, `SFT_WM_nochange_EN.py:51`; reasons and what has not been measured: `DECISIONS.md` 27 in the
+**Noise.** Since 2026-11-26 the SFT experiment mixes every speech sound into speech-shaped noise at 0 dB (since 2026-12-09; +3 dB before that)
+(`SND_SNR_DB = 0.0`, `SFT_WM_nochange_EN.py:51`; reasons and what has not been measured: `DECISIONS.md` 27 and 38 in the
 source repository). `sound_perception_EN.py` is clean unless `--snr` is given.
 
 Output lands in `Visual_AudioWM\data\`:
 
 ```
  <id>_sound_perception.csv / .json                     default run (clean speech, fixed pairs)
- <id>_sound_perception_dprime_snr3.csv / .json         with --axis dprime --snr 3
+ <id>_sound_perception_dprime_snr0.csv / .json         with --axis dprime --snr 0
  <id>_simple_calib_trials.csv                          every calibration trial (snd_snr_db, snd_seed_* columns)
  <id>_simple_calib.json                                fitted L / H per dimension, 50 % point and plateau with intervals, warnings
  <id>_simple_main.csv                                  main-task probes
@@ -388,7 +388,7 @@ That is for the public bundle (route 1). In a route-2 checkout, point the existi
 |---|---|---|
 | colour levels, calibration model (ogival + b0), plateau fraction | `adaptive_vawm_EN.py` | `LEVELS_COLOUR`, `CALIB_LINK`, `CALIB_BIAS`, `CALIB_PLATEAU` (lines 109–115) |
 | sound levels | `adaptive_vawm_EN.py` | `LEVELS_AUDIO` (line 110) |
-| session SNR for the SFT sounds (3.0 dB; None = clean) | `SFT_WM_nochange_EN.py` | `SND_SNR_DB` (line 51) |
+| session SNR for the SFT sounds (0.0 dB; None = clean) | `SFT_WM_nochange_EN.py` | `SND_SNR_DB` (line 51) |
 | trial counts, response window, fit settings | `SFT_WM_nochange_EN.py` | header, lines 36–55 |
 
 The reasons behind every value are in `DECISIONS.md` of the source repository; the single-source table is

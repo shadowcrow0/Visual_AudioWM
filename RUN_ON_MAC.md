@@ -92,7 +92,7 @@ git -C Visual_AudioWM log -1 --format=%ad --date=short         # route 2: date o
 grep -n "^SND_SNR_DB" Visual_AudioWM/SFT_WM_nochange_EN.py     # every route
 ```
 
-Expect the last line to print `51:SND_SNR_DB = 3.0` (and the comment that follows it in the file). If it prints
+Expect the last line to print `51:SND_SNR_DB = 0.0` (and the comment that follows it in the file). If it prints
 `SND_SNR_DB = None`, the bundle predates 2026-11-26, the day the session SNR was set: the experiment would play
 every sound without noise, and the guides inside the bundle are the older ones. Ask for the bundle to be refreshed
 (`make_run_bundle.py:4`, run in the source repository) and get it again, or use route 2. On 2026-11-26 a fresh
@@ -182,7 +182,7 @@ python -m pytest -q tests           # 45 tests, under a minute; route 2 only, th
 ```
 
 Every line of the first one should start with `✔`; a `✘` line prints the fix. It ends with
-`DEBUG finished: 0 problem(s).` Group `[8]` must show `SND_SNR_DB = 3.0 (every sound mixed at that SNR)`. That line
+`DEBUG finished: 0 problem(s).` Group `[8]` must show `SND_SNR_DB = 0.0 (every sound mixed at that SNR)`. That line
 gets a `✔` whatever the value is (`debug_adaptivesft_EN.py:364`), so read it: `SND_SNR_DB = None (clean tokens)`
 means an old bundle (§0).
 
@@ -194,8 +194,8 @@ python SFT_WM_nochange_EN.py --robot --quick           # self-test with a simula
 
 # ~7 min: fixed 80-pair table + 40 same, no memory load, clean speech
 python sound_perception_EN.py --require-headphones; python push_data.py
-# the same test on the experiment's axis, in +3 dB noise
-python sound_perception_EN.py --axis dprime --snr 3 --require-headphones; python push_data.py
+# the same test on the experiment's axis, in 0 dB noise
+python sound_perception_EN.py --axis dprime --snr 0 --require-headphones; python push_data.py
 # colour calibration -> sound calibration -> practice -> 6 blocks
 python SFT_WM_nochange_EN.py --require-headphones; python push_data.py
 ```
@@ -206,15 +206,15 @@ python SFT_WM_nochange_EN.py --require-headphones; python push_data.py
 `--robot --quick` overwrites `data/robot_simple_*`; those files are tracked in the source repository, so in a
 route-2 checkout run `git checkout -- data/` afterwards (the bundle ignores `data/`; nothing to restore there).
 
-**Noise.** Since 2026-11-26 the SFT experiment mixes every speech sound into speech-shaped noise at +3 dB
-(`SND_SNR_DB = 3.0`, `SFT_WM_nochange_EN.py:51`; reasons and what has not been measured: `DECISIONS.md` 27 in the
+**Noise.** Since 2026-11-26 the SFT experiment mixes every speech sound into speech-shaped noise at 0 dB (since 2026-12-09; +3 dB before that)
+(`SND_SNR_DB = 0.0`, `SFT_WM_nochange_EN.py:51`; reasons and what has not been measured: `DECISIONS.md` 27 and 38 in the
 source repository).
 
 Output in `data/`:
 
 ```
  <id>_sound_perception.csv / .json                     default run (clean speech, fixed pairs)
- <id>_sound_perception_dprime_snr3.csv / .json         with --axis dprime --snr 3
+ <id>_sound_perception_dprime_snr0.csv / .json         with --axis dprime --snr 0
  <id>_simple_calib_trials.csv                          every calibration trial (snd_snr_db, snd_seed_* columns)
  <id>_simple_calib.json                                fitted L / H for colour (dE) and sound (d'), intervals, warnings
  <id>_simple_main.csv                                  main-task probes
