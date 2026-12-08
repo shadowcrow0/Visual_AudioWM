@@ -92,7 +92,7 @@ python online/check_pavlovia_deploy.py --pilot sft_calib --write-manifest
 
 改了 `SFT_WM_nochange_EN.py` 的 `SND_SNR_DB` 或 `adaptive_vawm_EN.py` 的層級之後要重跑這三行，再重新上傳 `conditions.json` 和七個 bundle。
 
-## 放上 Pavlovia（還沒做）
+## 放上 Pavlovia（檔案已上線，狀態與存檔未確認）
 
 12-07：GitLab 專案 `LoraC/sft_calib` 用 git 推檔的方式建立（15 個檔，分支 `master`）。
 12-08：`https://run.pavlovia.org/LoraC/sft_calib/` 有東西了，`check_pavlovia_deploy.py` 逐檔比對 `15 of 15 files identical.`。
@@ -114,7 +114,7 @@ would be overwritten by merge: bundles/stim_hp.json ... index.html ... Please mo
 
 三步都在 20 秒內生效，所以現在伺服器會跟著每一次推送更新。
 
-之後 `python online/check_pavlovia_deploy.py <帳號> <專案名> --pilot sft_calib`，要看到 `15 of 15 files identical.`。
+每次推送更新之後跑 `python online/check_pavlovia_deploy.py LoraC sft_calib --pilot sft_calib`，要看到 `15 of 15 files identical.`。
 給受試者的連結不帶任何參數。測試用參數：`?skipcheck=1`、`?maxtrials=4`、`?order_seed=數字`。
 
 ## 資料回來之後
