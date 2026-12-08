@@ -41,6 +41,7 @@ import ast
 import json
 import os
 import sys
+import wave
 
 import numpy as np
 
@@ -57,11 +58,22 @@ from adaptive_vawm_EN import (LEVELS_AUDIO, LEVELS_COLOUR, TALKERS, audio_x, del
 N_WARMUP_ONLINE = 30            # per dimension; the lab's N_WARMUP is 10 (see the docstring)
 N_PER_LEVEL_ONLINE = 8          # the lab's N_PER_LEVEL is 5
 PLAN_SEED = 20261206
+# The double-factorial part (DFP, researcher 2026-12-08: "the online test must also have the nine pairings"): the lab's
+# main task (SFT_WM_nochange_EN.py:409 set_probes, :420 run_sets) with a handful of sets. One set = one study (two
+# colours, two sounds) followed by 16 probes that cover the nine colour x sound pairings (A = the studied one, H = a
+# clearly different foil, L = a slightly different foil): AA x4, HA / LA / AH / AL x2 each, HH / LH / HL / LL x1 each.
+# The lab takes H and L from the participant's own calibration fit; that fit runs offline (PyMC), so the page cannot
+# have it. Online the levels are the lab's PROVISIONAL ones (PROV_DE_H / _L, PROV_DPRIME_H / _L), the same for everyone.
+N_DFP_PRACTICE_SETS = 1         # with feedback; the lab's N_PRACTICE_SETS is 2
+N_DFP_SETS = 4                  # without feedback; the lab runs 6 blocks x 14 sets. 4 sets = 4 trials per double-distractor cell:
+                                # enough to see the task and check the data, far too few for SIC / MIC
+DFP_SEED = PLAN_SEED + 2        # its own generator: adding or changing this part never changes the calibration plan
+DFP_PLAN_LINE = "plan = [(0, 1)] * 4 + [(2, 3), (4, 5), (6, 7), (12, 13)] * 2 + [(8, 9), (10, 11), (14, 15), (16, 17)]"   # set_probes, checked by the test
 OUT = os.path.join(HERE, "sft_calib")
 STIM = os.path.join(OUT, "stim")
 LAB_SCRIPT = os.path.join(ROOT, "SFT_WM_nochange_EN.py")
 WANTED = ("N_PER_LEVEL", "P_MATCH", "N_WARMUP", "N_FILLER", "RT_MIN", "RT_MAX", "RESP_WINDOW", "OTHER_TARGETS_CHANGE",
-          "PROV_DE_H", "PROV_DE_L", "PROV_DPRIME_H", "PROV_DPRIME_L", "SND_SNR_DB")
+          "PROV_DE_H", "PROV_DE_L", "PROV_DPRIME_H", "PROV_DPRIME_L", "SND_SNR_DB", "COND", "PROBES_PER_SET", "N_PRACTICE_SETS")
 
 
 def lab_constants():
@@ -148,6 +160,55 @@ def calib_trial(rng, dim, x, other, fixed, fixed_cols, tag):
                 seed_s1=str(seeds["s1"]), seed_s2=str(seeds["s2"]), seed_probe=str(seeds["probe"]))        # strings: a browser rounds 64-bit integers
 
 
+def study_set(rng, de_h, de_l, dp_h, dp_l):
+    """SFT_WM_nochange_EN.py:373 make_study_set: two targets per dimension and, for each, the H and the L foil."""
+    for _ in range(200):
+        t1, t2, s1, s2, k1, k2 = two_targets(rng)
+        cols = [find_colour_at(t, de, rng) for t in (t1, t2) for de in (de_h, de_l)]
+        if all(c is not None for c in cols):
+            break
+    else:
+        raise RuntimeError("no in-gamut colours found at dE_H / dE_L")
+    h1, l1, h2, l2 = cols
+    foil = lambda c, d: foil_for(DPRIME, c, d, (s1, s2))[0]                    # noqa: E731
+    return dict(
+        color1_target=lab_to_hex(t1), color1_H=lab_to_hex(h1), color1_L=lab_to_hex(l1),
+        color2_target=lab_to_hex(t2), color2_H=lab_to_hex(h2), color2_L=lab_to_hex(l2),
+        audio1_target_file=sound_file(k1, s1), audio1_H_file=sound_file(k1, foil(s1, dp_h)), audio1_L_file=sound_file(k1, foil(s1, dp_l)),
+        audio2_target_file=sound_file(k2, s2), audio2_H_file=sound_file(k2, foil(s2, dp_h)), audio2_L_file=sound_file(k2, foil(s2, dp_l)))
+
+
+def set_probes(rng):
+    """SFT_WM_nochange_EN.py:409 set_probes: the 16 probes of one set as condition numbers (keys of COND), shuffled."""
+    plan = [(0, 1)] * 4 + [(2, 3), (4, 5), (6, 7), (12, 13)] * 2 + [(8, 9), (10, 11), (14, 15), (16, 17)]
+    c = [int(rng.choice(p)) for p in plan]
+    rng.shuffle(c)
+    return c
+
+
+def dfp_plan(rng):
+    """SFT_WM_nochange_EN.py:420 run_sets for block 0 (practice, with feedback) and block 1: every set with its 16 probes.
+    Noise seeds as the lab's: seed_for("study", block, set, "s1" | "s2") and seed_for("probe", block, set, probe)."""
+    lv = dict(de_h=K["PROV_DE_H"], de_l=K["PROV_DE_L"], dp_h=K["PROV_DPRIME_H"], dp_l=K["PROV_DPRIME_L"])
+    sets = []
+    for block, n in ((0, N_DFP_PRACTICE_SETS), (1, N_DFP_SETS)):
+        for sidx in range(1, n + 1):
+            st = study_set(rng, **lv)
+            st.update(block=block, set=sidx, snd_seed_s1=str(sft_noise.seed_for("study", block, sidx, "s1")), snd_seed_s2=str(sft_noise.seed_for("study", block, sidx, "s2")))
+            st["probes"] = []
+            for pidx, cond in enumerate(set_probes(rng), 1):
+                name, col_key, snd_key = K["COND"][cond]
+                # col_level / snd_level say what the probe IS (A = the studied item, H / L = that foil), read off the stimulus
+                # columns. cond_name is the lab's label and is NOT one rule: in HA LA AH AL the first letter is the sound,
+                # in LH and HL the first letter is the colour (so inherited from archive/legacy_vawm_nobox/VAWM_nobox.py:1779, :1791).
+                level = lambda key: "A" if key.endswith("target") or key.endswith("target_file") else key.replace("_file", "")[-1]   # noqa: E731
+                st["probes"].append(dict(probe=pidx, condition=cond, cond_name=name, col_level=level(col_key), snd_level=level(snd_key),
+                                         targetCol=st[col_key], targetAud=st[snd_key],
+                                         answer_same=int(name == "AA"), snd_seed_probe=str(sft_noise.seed_for("probe", block, sidx, pidx))))
+            sets.append(st)
+    return lv, sets
+
+
 def dim_plan(rng, dim):
     """SFT_WM_nochange_EN.py:299 calibrate, up to the fit: the warm-up and the plan of one dimension."""
     levels = LEVELS_COLOUR if dim == "colour" else LEVELS_AUDIO
@@ -192,15 +253,28 @@ def main():
             src = r["probe_snd"] if slot == "probe" else r[f"snd_{slot}"]
             sft_noise.rebuild(src, snr, int(r[f"seed_{slot}"]), os.path.join(STIM, fn))
             r[f"file_{slot}"] = "stim/" + fn
-            import wave
+            with wave.open(os.path.join(STIM, fn)) as w:
+                durs.append(w.getnframes() / w.getframerate())
+    # ---- the double-factorial part: 2 studied sounds + 16 probes per set, each with its own noise ----
+    dfp_levels, dfp_sets = dfp_plan(np.random.default_rng(DFP_SEED))
+    for st in dfp_sets:
+        todo = [("s1", st["audio1_target_file"], st["snd_seed_s1"], st), ("s2", st["audio2_target_file"], st["snd_seed_s2"], st)]
+        todo += [(f"p{q['probe']:02d}", q["targetAud"], q["snd_seed_probe"], q) for q in st["probes"]]
+        for slot, src, seed, where in todo:
+            fn = f"d_b{st['block']}_s{st['set']:02d}_{slot}.wav"
+            sft_noise.rebuild(src, snr, int(seed), os.path.join(STIM, fn))
+            where["file" if slot.startswith("p") else f"file_{slot}"] = "stim/" + fn
             with wave.open(os.path.join(STIM, fn)) as w:
                 durs.append(w.getnframes() / w.getframerate())
     snr_pilot.STIM = STIM
     hp = snr_pilot.headphone_check(np.random.default_rng(PLAN_SEED + 1))
-    cond = dict(design="sft_calib", version=2, built="2026-12-08", plan_seed=PLAN_SEED, snr_db=snr,
+    cond = dict(design="sft_calib", version=3, built="2026-12-09", plan_seed=PLAN_SEED, snr_db=snr,
                 n_warmup=N_WARMUP_ONLINE, n_warmup_lab=K["N_WARMUP"], n_per_level=N_PER_LEVEL_ONLINE, n_per_level_lab=K["N_PER_LEVEL"], levels=dict(colour=list(LEVELS_COLOUR), audio=list(LEVELS_AUDIO)),
                 timing_ms=dict(fix=300, colour=1000, sound=1000, probe=1000, window=int(K["RESP_WINDOW"] * 1000), feedback=800),
-                rt_min_s=K["RT_MIN"], rt_max_s=K["RT_MAX"], trials=rows, headphone_check=hp)
+                rt_min_s=K["RT_MIN"], rt_max_s=K["RT_MAX"], trials=rows,
+                dfp=dict(levels=dfp_levels, n_practice_sets=N_DFP_PRACTICE_SETS, n_sets=N_DFP_SETS, probes_per_set=K["PROBES_PER_SET"],
+                         conditions={str(k): v[0] for k, v in K["COND"].items()}, sets=dfp_sets),
+                headphone_check=hp)
     with open(os.path.join(OUT, "conditions.json"), "w", encoding="utf-8") as f:
         json.dump(cond, f, indent=1)
     for dim in ("colour", "audio"):
@@ -210,6 +284,12 @@ def main():
               f"({sum(r['other'] == 'T' and not r['is_match'] for r in c)} at levels {lv}, {sum(r['is_match'] and r['other'] == 'T' for r in c)} matches, "
               f"{sum(r['other'] != 'T' for r in c)} fillers)")
     mb = sum(os.path.getsize(os.path.join(STIM, x)) for x in os.listdir(STIM)) / 1e6
+    cells = {}
+    for st in dfp_sets:
+        for q in st["probes"]:
+            cells[q["cond_name"]] = cells.get(q["cond_name"], 0) + (st["block"] == 1)
+    print(f"double-factorial part: {N_DFP_PRACTICE_SETS} practice set(s) + {N_DFP_SETS} sets x {K['PROBES_PER_SET']} probes at dE H/L {dfp_levels['de_h']:g}/{dfp_levels['de_l']:g}, "
+          f"d' H/L {dfp_levels['dp_h']:g}/{dfp_levels['dp_l']:g}; probes per pairing in the {N_DFP_SETS} sets: {cells}; {18 * len(dfp_sets)} files")
     print(f"{len(rows)} trials, {3 * len(rows)} syllable files + {sum(len(t['files']) for t in hp)} headphone tones at {snr:+g} dB, "
           f"{mb:.1f} MB in {STIM}; syllable files {min(durs):.2f}-{max(durs):.2f} s")
 

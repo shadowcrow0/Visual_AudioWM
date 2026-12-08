@@ -2,10 +2,10 @@
 # Rewrite with: python online/check_pavlovia_deploy.py --write-manifest
 e8c75420bbf05d061fbdafafcc85a604d026d03c0ff388c619592b7ab9114df0  index.html
 # size 3208  index.html
-f5e55c6f0933339647f983d36d24dffd5ddd94efdd593a42e58f785e781c84eb  experiment.js
-# size 17323  experiment.js
-2bacadb9ea7b155cac1a6eeeb1691f13257ad63ba8769f582fa08c9e4ca807cd  conditions.json
-# size 121122  conditions.json
+834bd24ce4b063a2ff9df1f2636a4cf020a4ae2f752b0c3451e16c7ad749bd8a  experiment.js
+# size 23370  experiment.js
+659ba17d909bdb211fb1725fab7c4fe14fbcb0dfad4f19bb52b0f482c65467a5  conditions.json
+# size 149635  conditions.json
 2b5a14d24b4d34eae6fcdfa13fe5f16df4ec05751c1f69b6e88e063270fff664  js/jspsych.js
 # size 98520  js/jspsych.js
 fa82c872674d17a559d9a8930b4ad23dfaa51bbc8f51c3261c119b2eb164ec09  js/jspsych.css
@@ -16,6 +16,8 @@ e255add7ab35a033678c030bc9eccf16e0a80b8f9daf51c0564f1ed444e9e7af  js/plugin-audi
 # size 4150  js/plugin-audio-keyboard-response.js
 22010ec41d4d9cf2f14598f8a37022e8ca101ab5fa398d1e0edae8abd7b8671d  js/plugin-preload.js
 # size 5909  js/plugin-preload.js
+aa046494711e4a881775b85b556f17afa07d5c4ee08fa435aec1053473b84dee  bundles/stim_d1.json
+# size 3295267  bundles/stim_d1.json
 2ee70a699eb21a6a9dcdad72c0b169b6665242fbb50abda4d253517111a59156  bundles/stim_hp.json
 # size 4234951  bundles/stim_hp.json
 d3d1652735bc6115da51ce1662e26496ca319d17ec2b3c30d1438c4149604907  bundles/stim_p1.json

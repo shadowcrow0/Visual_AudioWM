@@ -39,7 +39,7 @@ const PORT = 8771, dir = path.join(__dirname, "sft_calib");
       if (id !== lastProbe) {
         lastProbe = id; probes++;
         const seen = Date.now();
-        if (answers) {
+        if (answers && answers[id]) {                 // part 3 (the double-factorial sets) has no entry: it gets the default answers below
           const a = answers[id];
           if (a.rt_ms < 2950) { await page.waitForTimeout(Math.max(0, a.rt_ms - (Date.now() - seen))); await page.keyboard.press(a.key); }
         } else if (probes % 25 !== 0) {

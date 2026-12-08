@@ -33,5 +33,10 @@
   "file": "bundles/stim_p6.json",
   "n": 102,
   "mb": 3.81
+ },
+ "d1": {
+  "file": "bundles/stim_d1.json",
+  "n": 90,
+  "mb": 3.3
  }
 }
