@@ -434,7 +434,7 @@ def run_sets(n_sets, block, calib, rows, with_feedback):
             if with_feedback:
                 feedback("No response" if key is None else ("Correct" if correct else "Wrong"))
             row = dict(participant=SUBJ, block=block, set=s, probe=p, condition=cond, cond_name=name,
-                       targetCol=probe_col, targetAud=probe_snd, correct=correct)
+                       targetCol=probe_col, targetAud=probe_snd, correct=correct, col_level=(col_key[7] if col_key[7] in "HL" else "A"), snd_level=(snd_key[7] if snd_key[7] in "HL" else "A"))   # A / H / L of the probe's colour and sound, read off the stimulus column: cond_name's letter order is not one rule (DECISIONS 37)
             row["ResponseBox.keys"] = key
             row["ResponseBox.rt"] = rt
             row["snd_seed_probe"] = seedp

@@ -32,6 +32,7 @@ python analyze/<name>.py --help                           # 每支都有
 | `calibration_refit.py` **PyMC** | `data/*_simple_calib_trials.csv` | 用現行管線 `adaptive_vawm_EN.fit_points` 重算 L / H、兩個點的區間、模型對資料 | DECISIONS 25「結果」；s002 筆記 §2「新版重算」 |
 | `calibration_link_comparison.py` **PyMC** | 同上 | 二次式 / 直線 / ogival × 有無 b0，加飽和指數：50% 點、90% 點、斜率跨零的比例 | DECISIONS 25「為什麼」1-3 |
 | `calibration_seed_stability.py` **PyMC** | 同上（預設 EN01 s001 顏色） | 舊規則（二次式、反解目標、取平均）換 8 個取樣種子：平均與中位數 | DECISIONS 25「為什麼」4；「-994 怎麼來的」；`review/paper` fig10 |
+| `paper_fig16_survivor.py` | `data/EN01_s001_*_simple_main.csv` | 論文附錄的存活函數圖（聲音 H 對 L，英文），印出該段引用的數字 | `review/paper/figures/fig16`；DECISIONS 37 |
 | `main_task_summary.py` | `data/*_simple_main.csv` | 九個條件的正確率與 RT、AA 誤報逐 block、存活函數序（兩個方向的單尾 KS）、Houpt dominance、KS-SIC | s002 筆記 §3；DECISIONS 24「為什麼 (1)」；fig16、fig22、fig23 |
 | `acoustic_scale_compute.py` | `stimuli/T??_<子音>3.wav`；噪音用 `sft_noise` | 每一對 × 每個 SNR（乾淨、+12、+6、0、-6 dB）：頻譜圖差、噪音底、扣掉噪音底後的「差別」、留一位說話者的樣板觀察者 d′ | `review/proposal_2026-11-24_language_independent_sound_scale.md` §2、§5；約 25 秒 |
 | `acoustic_scale_validate.py` | 上一支的輸出、`stimuli/consonant_dprime.csv`、`data/<id>_sound_perception_dprime_snr<dB>.csv`、EN01 的校準 trials | 聲學尺對 M&N（r、ρ）；對非母語聽者逐題比三把尺（AUC + 拔靴區間、AIC、四等分命中）；對 EN01 乾淨條件 | 企劃書 §2 的 E2、E3、E5-E7、E10 |
@@ -108,6 +109,23 @@ python analyze/<name>.py --help                           # 每支都有
 3. **s002 筆記 §3 標題的「block 1-6，1374 / 1376 有反應」** 含 32 個練習試；正式 block 是 1344 / 1344。
 4. **DECISIONS 25「為什麼」第 2 點的 ogival 50% 點（EN01 27、yyc1110 16）** 是探索時用另一組先驗算的；用定案管線的先驗是 24.7 / 15.5（`calibration_refit.py` 給 25.2 / 15.2，差在 seed）。
 5. 定義不同、不是錯：筆記裡各條件的 RT 中位數是「所有有反應的試次」（表裡的 `rt_median_all`），SNR pilot 表的 RT 中位數是「不同」試的；s002 筆記的發散數 10 / 24 是 `target_accept` 還是 0.9 時的，現在 0.95 是 2 / 10。
+
+**2026-12-09 新增（第 4 點，`DECISIONS.md` 第 37 條）：雙變格按維度分組時，聲音和顏色對調了。**
+實驗程式的 `cond_name` 在單變格是「聲音在前」（`HA` = 聲音 H），在 `LH`、`HL` 是「顏色在前」（`LH` = 顏色 L + 聲音 H）。
+`main_task_summary.py` 原本假設「第一個字母 = 聲音」，所以「雙變格合併」那兩列的維度標籤是反的。現在改成看條件編號對應的刺激欄位（`_common.py` 的 `probe_levels`）。
+各條件的表、單變的兩列、Houpt 八個檢定、SIC 都沒有變（數字逐位相同）。更正後：
+
+| | 中位數 H / L | H 較快（預期） | L 較快（違反） | 雙變格正確率 H / L |
+|---|---|---|---|---|
+| s001 聲音，雙變格（HH+LH vs HL+LL） | .730 / .760 | p = .19 | p = .85 | .970 / .850 |
+| s001 顏色，雙變格（HH+HL vs LH+LL） | .726 / .745 | p = .39 | p = .55 | .923 / .898 |
+| s002 聲音，雙變格 | .609 / .584 | p = .95 | p = .42 | 1.000 / .982 |
+| s002 顏色，雙變格 | .578 / .605 | p = .074 | p = .44 | .994 / .988 |
+
+（上面第 1 點那張表裡「s001 聲音 p = .39 / .55」「s001 顏色 p = .19 / .85」「s002 聲音，雙變格 .074 / .44」「s002 顏色，雙變格 .95 / .42」四列，聲音與顏色要對調著讀。）
+s001 那一場顏色的 H 與 L 是同一個值，更正後顏色分組確實沒有差別（正確率 .92 / .90），差別出現在聲音（.97 / .85）——和設計相符。
+已更正：`review/pilot_2026-11-24_EN01_s002.md` §3（表與更正說明）、`review/figures/fig22`、`fig23`（重畫）、論文附錄 Selective-influence 段的數字與結論句、
+`review/paper/figures/fig16`（用新增的 `paper_fig16_survivor.py` 重畫）。**論文的 PDF 沒有重編**（開發容器沒有 LaTeX）。`DECISIONS.md` 第 24 條「為什麼 (1)」引用的 s001 數字見第 37 條。
 
 ## 沒有收進來的
 
