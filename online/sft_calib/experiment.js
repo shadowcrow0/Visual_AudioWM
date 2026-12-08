@@ -1,5 +1,6 @@
 /* Online SFT calibration stage (jsPsych 7.3.4): the colour calibration and the sound calibration of
- * SFT_WM_nochange_EN.py, and nothing after them. The plan and every sound are made beforehand by
+ * SFT_WM_nochange_EN.py, followed (since plan version 3) by a few sets of its main task, the double-factorial task with
+ * the nine colour x sound pairings, at the lab's provisional levels. The plan and every sound are made beforehand by
  * online/make_sft_calib_stimuli.py; the browser shows colours, plays files and records keys. No model is fitted here:
  * online/fit_sft_calib.py does that afterwards with the lab's fit.
  *
@@ -10,6 +11,7 @@
  * Warm-up trials are followed by 0.8 s of "Correct" / "Wrong" / "No response"; calibration trials are not.
  *
  * URL parameters (testing):  ?skipcheck=1   no headphone test        ?maxtrials=N   only N warm-up and N calibration trials per dimension
+ *                            ?maxsets=N     only N sets of part 3 (0 = none); part 3 is the double-factorial task, see below
  *                            ?order_seed=N  fixes the order of the calibration trials (default: random, logged)
  * The link carries no participant code: the page makes an id from the date and time, and the researcher gives the
  * code when the file is converted (online/pavlovia_to_sft_calib_csv.py --id CODE).
@@ -17,11 +19,17 @@
  * Data, one row per probe (task = "sft_calib"): participant, design, plan_seed, order_seed, snr_db, phase (warmup | calib),
  * dim (colour | audio), trial (position in its phase), row (row of the plan: fixes the files and noise seeds), is_match,
  * x_planned, x, other, answer_same, which, c1, c2, probe_col, snd_s1, snd_s2, probe_snd, seed_s1, seed_s2, seed_probe
- * (STRINGS: a 64-bit integer stored as a JS number is rounded), key, rt (ms from probe onset), correct. */
+ * (STRINGS: a 64-bit integer stored as a JS number is rounded), key, rt (ms from probe onset), correct.
+ * Part 3, one row per probe (task = "sft_dfp"), the lab's main-task columns: block (0 = practice), set, probe (position in
+ * the set), plan_probe, condition, cond_name (the lab's label: AA, HA, LA, AH, AL, HH, LH, HL, LL), col_level and snd_level
+ * (A / H / L: what the probe's colour and sound actually are; the lab's label does not use one letter order throughout),
+ * targetCol, targetAud, answer_same, the set's twelve stimuli (color1_target ... audio2_L_file), snd_seed_s1 / _s2 / _probe,
+ * key, rt, correct. Rounds follow each other without a page in between, as in the lab. */
 
 const params = new URLSearchParams(window.location.search);
 const SKIP_CHECK = params.get("skipcheck") === "1";
 const MAX_TRIALS = params.get("maxtrials") ? parseInt(params.get("maxtrials")) : null;
+const MAX_SETS = params.get("maxsets") !== null && params.get("maxsets") !== "" ? parseInt(params.get("maxsets")) : null;   // testing: sets of part 3 (0 = no part 3)
 const ORDER_SEED = params.get("order_seed") ? (parseInt(params.get("order_seed")) >>> 0) : (Math.floor(Math.random() * 4294967296) >>> 0);
 const HP_PASS = 5;
 const onPavlovia = typeof jsPsychPavlovia !== "undefined";
@@ -104,7 +112,7 @@ const b64url = (b64) => { const bin = atob(b64); const u = new Uint8Array(bin.le
 const snd = (name) => SRC[name.replace(/^stim\//, "")] || name;
 document.body.innerHTML = "<p style='font-size:22px;margin:40px'>Loading the sounds (about 25 MB)…</p>";
 
-const PARTS = ["p1", "p2", "p3", "p4", "p5", "p6"];             // online/pack_stimuli.py sft_calib always writes six parts
+const PARTS = ["p1", "p2", "p3", "p4", "p5", "p6", "d1"];       // online/pack_stimuli.py sft_calib: six parts for the calibration, d1 for part 3
 Promise.all([loadJson("conditions.json")].concat((SKIP_CHECK ? [] : ["hp"]).concat(PARTS).map(g => loadJson(`bundles/stim_${g}.json`))))
 .catch(e => fatal(`This file could not be loaded: ${e.message}.`))
 .then(([cond, ...bundles]) => {
@@ -118,14 +126,19 @@ Promise.all([loadJson("conditions.json")].concat((SKIP_CHECK ? [] : ["hp"]).conc
     return { dim, warm, cal: shuffled(cal.length, (ORDER_SEED + k) >>> 0).map(i => cal[i]) };
   });
   const used = blocks.flatMap(b => b.warm.concat(b.cal));
-  const want = used.flatMap(t => [t.file_s1, t.file_s2, t.file_probe]).concat(SKIP_CHECK ? [] : cond.headphone_check.flatMap(t => t.files));
+  // part 3, the double-factorial task: the practice set(s), then the sets without feedback (all of them unless ?maxsets=N)
+  const D = cond.dfp;
+  const dfpSets = D.sets.filter(st => st.block === 0).slice(0, MAX_SETS === null ? D.n_practice_sets : Math.min(MAX_SETS, D.n_practice_sets))
+    .concat(D.sets.filter(st => st.block === 1).slice(0, MAX_SETS === null ? D.n_sets : MAX_SETS));
+  const want = used.flatMap(t => [t.file_s1, t.file_s2, t.file_probe]).concat(dfpSets.flatMap(st => [st.file_s1, st.file_s2].concat(st.probes.map(q => q.file))))
+    .concat(SKIP_CHECK ? [] : cond.headphone_check.flatMap(t => t.files));
   const lost = want.filter(f => !SRC[f.replace(/^stim\//, "")]);
   if (lost.length) fatal(`${lost.length} of the ${want.length} sounds are not in the uploaded <code>bundles/</code> files (first one: <code>${lost[0]}</code>).`);
   document.body.innerHTML = "";
   window.__hp = cond.headphone_check;    // test hook
   jsPsych.data.addProperties({ native_english: "", wired_headphones: "" });
   jsPsych.data.addProperties({ participant: PID, id_source: "generated", design: cond.design, version: cond.version, plan_seed: cond.plan_seed, order_seed: String(ORDER_SEED),
-                               snr_db: cond.snr_db, test_maxtrials: MAX_TRIALS === null ? "" : MAX_TRIALS, user_agent: navigator.userAgent });
+                               snr_db: cond.snr_db, test_maxtrials: MAX_TRIALS === null ? "" : MAX_TRIALS, test_maxsets: MAX_SETS === null ? "" : MAX_SETS, user_agent: navigator.userAgent });
 
   const timeline = [];
   if (onPavlovia) timeline.push({ type: jsPsychPavlovia, command: "init" });
@@ -138,7 +151,7 @@ Promise.all([loadJson("conditions.json")].concat((SKIP_CHECK ? [] : ["hp"]).conc
   const FIX = stage("<div class='fixmark'>+</div>");
   const nTotal = used.length;
 
-  timeline.push(page(`<p>Welcome. This test takes about 25 minutes. It is for people whose <b>first language is English</b>.</p>
+  timeline.push(page(`<p>Welcome. This test takes about 30 minutes. It is for people whose <b>first language is English</b>.</p>
     <p><b>Please use wired headphones</b> (not Bluetooth or other wireless ones, which delay the sound), sit somewhere quiet, and use a computer with a keyboard (not a phone or tablet).</p>
     <p>Set the volume to a comfortable level now (it will not change during the test). Please do not change the screen brightness or switch on a night-light mode during the test.</p>
     <p>Press the space bar to continue.</p>`));
@@ -196,7 +209,7 @@ Promise.all([loadJson("conditions.json")].concat((SKIP_CHECK ? [] : ["hp"]).conc
 
   blocks.forEach((b, bi) => {
     const what = b.dim === "colour" ? "colour" : "sound";
-    timeline.push(page(`<p><b>Part ${bi + 1} of 2: ${what}</b> (${b.cal.length} trials after the practice)</p>
+    timeline.push(page(`<p><b>Part ${bi + 1} of 3: ${what}</b> (${b.cal.length} trials after the practice)</p>
       <p>On each trial you will first see two coloured squares and hear two speech sounds in background noise. Try to remember them. Then one colour will appear together with one sound.</p>
       <p><b>Did this colour AND this sound both appear a moment ago?</b></p>
       <p class='center'>Y = yes, both of them did. &nbsp;&nbsp;&nbsp;&nbsp; N = no, at least one of them is different.</p>
@@ -208,6 +221,51 @@ Promise.all([loadJson("conditions.json")].concat((SKIP_CHECK ? [] : ["hp"]).conc
     b.cal.forEach((t, k) => pushTrial(t, k, false));
     if (bi === 0) timeline.push(page("<p class='center'>Part 1 is done. Take a short break if you like.</p><p class='center'>Press the space bar to continue.</p>"));
   });
+
+  // ---- part 3: the double-factorial task (SFT_WM_nochange_EN.py:420 run_sets) ----
+  // One round = one study (two colours, two sounds) and then 16 questions about it. The 16 probes cover the nine pairings
+  // of colour x sound (A = the studied one, H = clearly different, L = slightly different): AA x4 ("y"), the four with one
+  // difference x2 each, the four with two differences x1 each ("n"). The lab shuffles the 16 per set; here the plan's order
+  // is shuffled per participant, and `plan_probe` keeps the plan's number (it fixes the file and the noise seed).
+  // H and L are the lab's provisional levels, the same for everyone: the lab's own levels come from a fit the page cannot run.
+  const lastDfp = () => jsPsych.data.get().filter({ task: "sft_dfp" }).last(1).values()[0];
+  const pushSet = (st, si) => {
+    const fb = st.block === 0;
+    const common = { task: "sft_dfp", block: st.block, set: st.set, snd_seed_s1: String(st.snd_seed_s1), snd_seed_s2: String(st.snd_seed_s2) };
+    ["color1_target", "color1_H", "color1_L", "color2_target", "color2_H", "color2_L", "audio1_target_file", "audio1_H_file", "audio1_L_file",
+     "audio2_target_file", "audio2_H_file", "audio2_L_file"].forEach(k => { common[k] = st[k]; });
+    timeline.push(still(FIX, T.fix));
+    timeline.push(still(stage(`<div class="patch left" style="background:${st.color1_target}"></div>`), T.colour));
+    timeline.push(still(stage(`<div class="patch right" style="background:${st.color2_target}"></div>`), T.colour));
+    [st.file_s1, st.file_s2].forEach(f => timeline.push({ type: jsPsychAudioKeyboardResponse, stimulus: snd(f), choices: "NO_KEYS",
+                                                          trial_duration: T.sound, prompt: stage("") }));
+    shuffled(st.probes.length, (ORDER_SEED + 100 + si) >>> 0).map(i => st.probes[i]).forEach((q, k) => {
+      timeline.push(still(FIX, T.fix));
+      timeline.push({ type: SftProbePlugin, color: q.targetCol, audio: snd(q.file), probe_ms: T.probe, window_ms: T.window,
+                      data: Object.assign({ probe: k + 1, plan_probe: q.probe, condition: q.condition, cond_name: q.cond_name, col_level: q.col_level, snd_level: q.snd_level, targetCol: q.targetCol,
+                                            targetAud: q.targetAud, answer_same: q.answer_same, snd_seed_probe: String(q.snd_seed_probe) }, common),
+                      on_start: () => { window.__probe = { phase: "dfp", dim: `b${st.block}s${st.set}`, row: q.probe, trial: k + 1, answer_same: q.answer_same, cond_name: q.cond_name }; },   // test hook
+                      on_finish: d => { window.__probe = null; d.key = d.response; d.correct = d.response === null ? null : ((d.response === "y") === (d.answer_same === 1) ? 1 : 0); } });
+      if (fb)
+        timeline.push({ type: jsPsychHtmlKeyboardResponse, choices: "NO_KEYS", trial_duration: T.feedback,
+                        stimulus: () => { const d = lastDfp(); return stage(`<div class='fixmark small'>${d.response === null ? "No response" : d.correct ? "Correct" : "Wrong"}</div>`); } });
+    });
+  };
+  if (dfpSets.length) {
+    const nPrac = dfpSets.filter(st => st.block === 0).length, nMain = dfpSets.length - nPrac;
+    timeline.push(page(`<p class='center'>Part 2 is done. Take a short break if you like.</p>
+      <p><b>Part 3 of 3: the main task</b> (${nPrac ? `${nPrac} practice round${nPrac > 1 ? "s" : ""}, then ` : ""}${nMain} round${nMain === 1 ? "" : "s"})</p>
+      <p>Each round starts the same way: two colours and two sounds to remember. Then you will answer ${D.probes_per_set} questions in a row about them, one colour-and-sound pair at a time.</p>
+      <p class='center'>Both the same as what you just studied: press Y. &nbsp;&nbsp;&nbsp;&nbsp; Anything different: press N.</p>
+      <p>The colours and sounds to remember stay the same for all ${D.probes_per_set} questions of a round, and change with every new round.${nPrac ? " Feedback is shown during practice only." : ""}</p>
+      <p>Press the space bar to begin.</p>`));
+    dfpSets.forEach((st, si) => {
+      if (st.block === 1 && (si === 0 || dfpSets[si - 1].block === 0))
+        timeline.push(page(`<p class='center'>${nPrac ? "Practice done. From now on there is no feedback." : "There is no feedback in this part."}</p>
+          <p class='center'>Answer as accurately as you can; speed is not important.</p><p class='center'>Press the space bar to continue.</p>`));
+      pushSet(st, si);
+    });
+  }
 
   if (onPavlovia) timeline.push({ type: jsPsychPavlovia, command: "finish" });
   timeline.push({ type: jsPsychHtmlKeyboardResponse, choices: "NO_KEYS", trial_duration: 1500,

@@ -49,7 +49,7 @@ def test_probe_and_studied_item_never_share_a_noise_sample():
 
 def test_manifest_matches_the_upload_files():
     assert D.check_local("sft_calib") == []
-    assert len(D.upload_list("sft_calib")) == 15
+    assert len(D.upload_list("sft_calib")) == 16                             # 8 page files + hp + p1..p6 + d1 (part 3)
 
 
 def test_converter_writes_the_labs_columns(tmp_path, monkeypatch):
@@ -88,4 +88,86 @@ def test_a_different_probe_is_never_something_that_was_studied():
         assert int(both) == t["answer_same"], (t["phase"], t["dim"], t["row"])
         if t["probe_snd"] not in (t["snd_s1"], t["snd_s2"]):
             assert cons(t["probe_snd"]) not in (cons(t["snd_s1"]), cons(t["snd_s2"])), (t["phase"], t["dim"], t["row"])
-    assert COND["version"] == 2
+    assert COND["version"] == 3
+
+
+# ---- part 3: the double-factorial sets (the nine colour x sound pairings) ----
+DFP = COND["dfp"]
+LAB = open(os.path.join(ROOT, "SFT_WM_nochange_EN.py"), encoding="utf-8").read()
+
+
+def test_dfp_sets_are_the_labs_main_task():
+    """Every set: 16 probes = AA x4, one difference x2 each, two differences x1 each (the lab's set_probes), each probe's
+    colour and sound taken from the set by the lab's COND table, keyed "same" only for AA."""
+    import make_sft_calib_stimuli as G
+    assert G.DFP_PLAN_LINE in LAB, "set_probes in the lab program has changed: look at online/make_sft_calib_stimuli.py set_probes again"
+    K = G.lab_constants()
+    assert DFP["levels"] == dict(de_h=K["PROV_DE_H"], de_l=K["PROV_DE_L"], dp_h=K["PROV_DPRIME_H"], dp_l=K["PROV_DPRIME_L"])
+    assert [st["block"] for st in DFP["sets"]] == [0] * DFP["n_practice_sets"] + [1] * DFP["n_sets"]
+    want = dict(AA=4, HA=2, LA=2, AH=2, AL=2, HH=1, LH=1, HL=1, LL=1)
+    assert len(want) == 9 and sum(want.values()) == K["PROBES_PER_SET"] == DFP["probes_per_set"]
+    for st in DFP["sets"]:
+        names = [q["cond_name"] for q in st["probes"]]
+        assert {n: names.count(n) for n in want} == want and [q["probe"] for q in st["probes"]] == list(range(1, 17))
+        for q in st["probes"]:
+            name, col_key, snd_key = K["COND"][q["condition"]]
+            assert (q["cond_name"], q["targetCol"], q["targetAud"]) == (name, st[col_key], st[snd_key])
+            assert q["answer_same"] == int(name == "AA")
+            # col_level / snd_level are what the probe actually is
+            assert (q["targetCol"] in (st["color1_target"], st["color2_target"])) == (q["col_level"] == "A")
+            assert (q["targetAud"] in (st["audio1_target_file"], st["audio2_target_file"])) == (q["snd_level"] == "A")
+            which = "1" if col_key.startswith("color1") else "2"
+            assert q["targetCol"] == st[f"color{which}_" + {"A": "target", "H": "H", "L": "L"}[q["col_level"]]]
+            assert q["targetAud"] == st[f"audio{which}_" + {"A": "target", "H": "H", "L": "L"}[q["snd_level"]] + "_file"]
+            # the lab's label: sound letter first in the single-difference cells, COLOUR letter first in LH and HL
+            # (inherited from the original program; SIC / MIC do not depend on it, a per-dimension grouping by letter does)
+            assert name == (q["col_level"] + q["snd_level"] if name in ("LH", "HL") else q["snd_level"] + q["col_level"])
+        assert sorted((q["col_level"], q["snd_level"]) for q in st["probes"]) == sorted(
+            [("A", "A")] * 4 + [(c, s_) for c in "AHL" for s_ in "AHL" if (c, s_) != ("A", "A") and "A" in (c, s_)] * 2 + [(c, s_) for c in "HL" for s_ in "HL"])
+
+
+def test_dfp_foils_and_noise():
+    """No foil consonant is one of the set's two studied consonants; the twelve stimuli of a set are all different; seeds are
+    the lab's; within a set no two presentations share a noise sample; the files rebuild from token + SNR + seed."""
+    cons = lambda p: os.path.basename(p).split("_")[1]                       # noqa: E731
+    for st in DFP["sets"]:
+        studied = {cons(st["audio1_target_file"]), cons(st["audio2_target_file"])}
+        assert len(studied) == 2 and not studied & {cons(st[k]) for k in ("audio1_H_file", "audio1_L_file", "audio2_H_file", "audio2_L_file")}
+        assert len({st[k] for k in ("color1_target", "color1_H", "color1_L", "color2_target", "color2_H", "color2_L")}) == 6
+        assert st["snd_seed_s1"] == str(sft_noise.seed_for("study", st["block"], st["set"], "s1"))
+        assert st["snd_seed_s2"] == str(sft_noise.seed_for("study", st["block"], st["set"], "s2"))
+        seeds = [st["snd_seed_s1"], st["snd_seed_s2"]]
+        for q in st["probes"]:
+            assert q["snd_seed_probe"] == str(sft_noise.seed_for("probe", st["block"], st["set"], q["probe"]))
+            seeds.append(q["snd_seed_probe"])
+        assert len(set(seeds)) == 18
+
+
+def test_converter_writes_the_dfp_sets_in_the_labs_main_format(tmp_path, monkeypatch):
+    src = tmp_path / "P20990101_000000_sft_calib.csv"
+    keys = ["task", "snr_db", "block", "set", "probe", "plan_probe", "condition", "cond_name", "targetCol", "targetAud", "snd_seed_probe", "snd_seed_s1", "snd_seed_s2",
+            "key", "rt", "correct"] + C.SET_KEYS
+    with open(src, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=keys); w.writeheader()
+        for st in DFP["sets"]:
+            for k, q in enumerate(reversed(st["probes"]), 1):                # shown in another order than the plan's
+                miss = q["cond_name"] == "LL"
+                row = dict(task="sft_dfp", snr_db=COND["snr_db"], block=st["block"], set=st["set"], probe=k, plan_probe=q["probe"], condition=q["condition"],
+                           cond_name=q["cond_name"], targetCol=q["targetCol"], targetAud=q["targetAud"], snd_seed_probe=q["snd_seed_probe"],
+                           snd_seed_s1=st["snd_seed_s1"], snd_seed_s2=st["snd_seed_s2"], key="null" if miss else ("y" if q["answer_same"] else "n"),
+                           rt="null" if miss else 1200, correct="null" if miss else 1)
+                row.update({kk: st[kk] for kk in C.SET_KEYS})
+                w.writerow(row)
+    monkeypatch.setattr(C, "ROOT", str(tmp_path))
+    os.makedirs(tmp_path / "data")
+    dst = C.convert_main(str(src), "TEST03", COND)
+    rows = list(csv.DictReader(open(dst, encoding="utf-8")))
+    assert os.path.basename(dst) == "TEST03_simple_main_online.csv" and list(rows[0]) == C.MAIN_COLS
+    assert C.MAIN_COLS[:12] == ["participant", "block", "set", "probe", "condition", "cond_name", "targetCol", "targetAud", "correct", "ResponseBox.keys",
+                                "ResponseBox.rt", "snd_seed_probe"]         # the lab's row (SFT_WM_nochange_EN.py:436-441), then its set columns
+    assert len(rows) == 16 * len(DFP["sets"]) and {r["ResponseBox.rt"] for r in rows} == {"", "1.2"}
+    assert sum(r["cond_name"] == "LL" and r["ResponseBox.keys"] == "" for r in rows) == len(DFP["sets"])
+    bad = tmp_path / "bad.csv"
+    bad.write_text(src.read_text(encoding="utf-8").replace(DFP["sets"][1]["probes"][0]["targetAud"], "stimuli/T01_zz3.wav", 1), encoding="utf-8")
+    with pytest.raises(SystemExit, match="do not match"):
+        C.convert_main(str(bad), "TEST04", COND)

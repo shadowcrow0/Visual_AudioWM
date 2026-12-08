@@ -29,6 +29,8 @@ def main():
         per = -(-len(cond["trials"]) // 6)
         for k in range(6):
             groups[f"p{k + 1}"] = [os.path.basename(t[f"file_{slot}"]) for t in cond["trials"][k * per:(k + 1) * per] for slot in ("s1", "s2", "probe")]
+        if cond.get("dfp"):                              # the double-factorial part: 2 studied sounds + 16 probes per set, one bundle
+            groups["d1"] = [os.path.basename(f) for st in cond["dfp"]["sets"] for f in [st["file_s1"], st["file_s2"]] + [q["file"] for q in st["probes"]]]
     elif cond.get("design") == "calib_pilot":
         for k in range(0, len(cond["trials"]), ROWS_PER_PART):
             groups[f"p{k // ROWS_PER_PART + 1}"] = [os.path.basename(t[f"file{slot}"]) for t in cond["trials"][k:k + ROWS_PER_PART] for slot in (1, 2)]
