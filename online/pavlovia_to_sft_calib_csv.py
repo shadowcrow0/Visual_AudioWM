@@ -42,7 +42,9 @@ def convert(path, pid, force=False):
     out, bad_seed = [], 0
     for r in rows:
         p = plan.get((r["phase"], r["dim"], int(r["row"])))
-        if p is None or (str(r["seed_s1"]), str(r["seed_s2"]), str(r["seed_probe"])) != (p["seed_s1"], p["seed_s2"], p["seed_probe"]):
+        # seeds AND files: version 2 of the plan changed the probe of four trials and kept their seeds (DECISIONS 35)
+        if (p is None or (str(r["seed_s1"]), str(r["seed_s2"]), str(r["seed_probe"])) != (p["seed_s1"], p["seed_s2"], p["seed_probe"])
+                or (r["snd_s1"], r["snd_s2"], r["probe_snd"]) != (p["snd_s1"], p["snd_s2"], p["probe_snd"])):
             bad_seed += 1
         if r["phase"] != "calib":
             continue

@@ -9,7 +9,7 @@ from scipy.stats import norm
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from adaptive_vawm_EN import (CSV_COLUMNS, LNRMCalibrator, PsiCalibrator, audio_x, delta_e,  # noqa: E402
-                           find_colour_at, is_in_gamut, lab_to_hex, load_dprime, load_full_package,
+                           find_colour_at, foil_for, is_in_gamut, lab_to_hex, load_dprime, load_full_package, make_audio_trial,
                            random_target, read_calibration, save_calibration, to_model_units, write_blocks)
 
 
@@ -237,3 +237,32 @@ def test_fit_points_same_different_observer(dim):
     assert abs(res["extra"]["plateau_median"] - from_model_units(dim, plateau)) < (15.0 if dim == "colour" else 1.5)
     assert min(levels) <= res["low"] < res["high"] <= max(levels)
     assert res["extra"]["method"] == "lnrm_ogival+b0" and res["extra"]["divergences"] < 20
+
+
+def test_a_sound_foil_is_never_a_studied_consonant(tmp_path):
+    """foil_for(..., avoid): without it the foil of one studied consonant was the other studied consonant on about one
+    trial in fifteen, and the probe was then keyed "different" although its consonant had been studied (DECISIONS 35)."""
+    table = load_dprime()
+    cons = lambda path: os.path.basename(path).split("_")[1][:-5]            # noqa: E731   "T04_k3.wav" -> "k"
+    hit = 0
+    for a in table:
+        for b in table:
+            if a == b:
+                continue
+            for x in (0.4, 0.9, 1.5, 2.3, 3.3, 4.5):
+                hit += foil_for(table, a, x)[0] == b
+                f, d = foil_for(table, a, x, avoid=(a, b))
+                assert f not in (a, b) and d == dict(table[a])[f]
+                # still the closest of the foils that are left
+                assert abs(d - x) == min(abs(dd - x) for ff, dd in table[a] if ff != b)
+    assert hit > 0                                                           # the case is real: the unrestricted choice does hit the other consonant
+    rng = np.random.default_rng(5)
+    for _ in range(400):
+        tr = make_audio_trial(rng, float(rng.choice([0.4, 0.9, 1.5, 2.3, 3.3, 4.5])), False, table)
+        assert cons(tr["probe_sound"]) not in (cons(tr["audio1_target_file"]), cons(tr["audio2_target_file"]))
+    calib = dict(colour=dict(high=40.0, low=15.0), audio=dict(extra=dict(dprime_high=3.5, dprime_low=1.2)))
+    for path in write_blocks(calib, str(tmp_path), n_blocks=6, trials_per_block=24, seed=11):
+        with open(path, encoding="utf-8", newline="") as f:
+            for r in csv.DictReader(f):
+                studied = {cons(r["audio1_target_file"]), cons(r["audio2_target_file"])}
+                assert not studied & {cons(r[k]) for k in ("audio1_H_file", "audio1_L_file", "audio2_H_file", "audio2_L_file")}

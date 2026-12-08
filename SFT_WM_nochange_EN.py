@@ -230,9 +230,9 @@ def write_csv(path, rows):
         w.writerows(rows)
 
 
-def foil_near(cons, dprime):
-    """Among the foil consonants of the target, the one whose d' is closest to dprime."""
-    return foil_for(DPRIME, cons, dprime)[0]
+def foil_near(cons, dprime, avoid=()):
+    """Among the foil consonants of the target (never one in avoid: the studied consonants), the one whose d' is closest to dprime."""
+    return foil_for(DPRIME, cons, dprime, avoid)[0]
 
 
 def two_targets():
@@ -270,12 +270,12 @@ def run_calib_trial(dim, x, other, fixed, fixed_cols, tag):
         if other == "T":
             probe_snd = sound_file(talker, target_snd)
         else:
-            probe_snd = sound_file(talker, foil_near(target_snd, PROV_DPRIME_H if other == "H" else PROV_DPRIME_L))
+            probe_snd = sound_file(talker, foil_near(target_snd, PROV_DPRIME_H if other == "H" else PROV_DPRIME_L, (s1, s2)))
     else:
         if is_match:
             foil, dprime = target_snd, 0.0
         else:
-            foil, dprime = foil_for(DPRIME, target_snd, x)
+            foil, dprime = foil_for(DPRIME, target_snd, x, avoid=(s1, s2))
         x_actual = audio_x(dprime)
         probe_snd = sound_file(talker, foil)
         if other == "T":
@@ -385,10 +385,10 @@ def make_study_set(calib):
     return dict(
         color1_target=lab_to_hex(t1), color1_H=lab_to_hex(h1), color1_L=lab_to_hex(l1),
         color2_target=lab_to_hex(t2), color2_H=lab_to_hex(h2), color2_L=lab_to_hex(l2),
-        audio1_target_file=sound_file(k1, s1), audio1_H_file=sound_file(k1, foil_near(s1, dp_h)),
-        audio1_L_file=sound_file(k1, foil_near(s1, dp_l)),
-        audio2_target_file=sound_file(k2, s2), audio2_H_file=sound_file(k2, foil_near(s2, dp_h)),
-        audio2_L_file=sound_file(k2, foil_near(s2, dp_l)),
+        audio1_target_file=sound_file(k1, s1), audio1_H_file=sound_file(k1, foil_near(s1, dp_h, (s1, s2))),
+        audio1_L_file=sound_file(k1, foil_near(s1, dp_l, (s1, s2))),
+        audio2_target_file=sound_file(k2, s2), audio2_H_file=sound_file(k2, foil_near(s2, dp_h, (s1, s2))),
+        audio2_L_file=sound_file(k2, foil_near(s2, dp_l, (s1, s2))),
     )
 
 # ════════════════════════════════════════════════════════════════════════════════
