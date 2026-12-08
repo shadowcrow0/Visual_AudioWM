@@ -219,9 +219,22 @@ cd Visual_AudioWM
   `--audio-device "NAME"`. `--require-headphones` and the GRT script's built-in headphone requirement then pass,
   so there is no reason to drop the flag.
 
-The device name is written into every data row (`audio_device`). Set the system volume once with the tone and do
-not touch it afterwards. Turn off Windows audio enhancements and spatial sound for that device (Sound settings →
-device properties); they change the noise.
+The device name is written into every data row (`audio_device`). Turn off Windows audio enhancements and spatial
+sound for that device (Sound settings → device properties); they change the noise.
+
+**Volume: 65 dB, set once with a sound level meter** (researcher's decision, 2026-12-08). Every stimulus is
+normalised to the same digital level, but how loud that is at the ear depends on this machine's volume setting and on
+the headphones; the program cannot know it. To fix it:
+
+```
+& $py audio_pick.py --level          # 60 s of steady noise at exactly the stimuli's level
+```
+
+Hold the microphone of a sound level meter against the headphone cushion (A-weighting, "slow"), and move the system
+volume until the meter reads 65 dB. Write the volume number down, check it before every session, and do not touch it
+during one. A hand-held meter against the cushion is good to a few dB; an artificial ear / coupler is the proper
+tool. Redo this whenever the headphones, the sound card or the machine changes. Nobody has run `--level` on a real
+machine yet (the development container has no PsychoPy).
 
 ## 5. Check the whole chain
 

@@ -296,6 +296,16 @@
 - **Pavlovia**：專案用 git 推檔建立（GitLab API 用這組帳密進不去，回 401；推到不存在的路徑會自動建專案）。`LoraC/sft_calib`（15 個檔）與 `LoraC/grt_calib`（23 個檔）已建立，重新 clone 後逐檔與 repo 相同。兩個執行網址（`run.pavlovia.org/LoraC/<名稱>/`）都還回 404，要在 Pavlovia 後台把狀態改成 PILOTING 或 RUNNING 才會上線，這一步只能在網頁上做；改完用 `online/check_pavlovia_deploy.py` 逐檔比對。**12-08 補**：研究者在後台操作 `sft_calib` 時 Pavlovia 回 500（伺服器上已有一份沒被 git 追蹤的檔，`git pull` 被擋）；連推三次解開（拿掉檔案只留 `.gitignore` → 加回來 → 清掉暫時檔，細節在 `online/sft_calib/README.md`），之後線上 15 / 15 個檔相同、推送 20 秒內生效。狀態有沒有設成功、能不能存檔還沒確認。`grt_calib` 的執行網址仍是 404。
 - **在哪**：`online/grt_calib/experiment.js`、`online/make_grt_calib_stimuli.py`、`online/pavlovia_to_grt_calib_csv.py`、`online/grt_calib_browser_test.js`、`online/sft_calib/experiment.js`、`tests/test_grt_calib_browser.py`、`tests/test_grt_calib_plan.py`；兩個資料夾的 `README.md`。
 
+## 34. 實驗室的播放音量固定在 65 dB，用分貝計設一次；線上版做不到（2026-12-08）
+- **決定**：使用者 12-08 指定「音量固定 65 分貝」。
+- **程式本來就做到的**：每個聲音刺激混完噪音後都正規化到同一個數位位準（`snr_audio.OUTPUT_RMS` = 0.05；GRT 在 `snr_audio.py:272`，SFT 在 `sft_noise.py:100`），所以刺激之間一樣大聲。
+- **程式做不到的**：這個數位位準在耳朵邊是幾分貝，取決於那台機器的系統音量和那副耳機，程式讀不到也設不了。「65 dB」只能用分貝計量出來。
+- **做法**：`python audio_pick.py --level` 用和實驗相同的播放路徑放 60 秒穩定的噪音，位準正好是刺激的位準、頻譜是 SFT 遮蔽噪音的頻譜（`audio_pick.py:314` `write_level_noise`、`:336` `level`）。分貝計貼著耳機墊量（A 加權、slow），調系統音量到 65 dB，記下音量數字，之後不動。換耳機、音效卡或機器要重做。四份操作指引都加了這一步。
+- **我自己定的**：A 加權、slow（使用者只說「65 分貝」）；用 SFT 噪音的頻譜（GRT 只用一個 [bi]，頻譜略不同，A 加權的讀數可能差一點，沒有量）。
+- **線上版做不到**：瀏覽器裡受試者的音量和耳機都不在我們手上，頁面只能固定數位位準並請受試者設到舒適後不要動。線上的校準值因此是在未知音量下得到的；SNR 不受音量影響，但整體音量太小時聽得到的部分會變少。
+- **驗證**：`tests/test_audio_pick.py` 檢查這段噪音的 RMS 等於 `OUTPUT_RMS`、取樣率與刺激相同、沒有被限幅，並且和一個混好的 SFT 刺激、一個混好的 GRT 刺激的整檔 RMS 相同。**沒有在真的機器上放過**（開發容器沒有 PsychoPy），也沒有人拿分貝計量過；手持分貝計貼耳機墊的誤差有幾 dB，正規做法要用人工耳。
+- **在哪**：`audio_pick.py`（`LEVEL_TARGET_DB`、`--level`）、`RUN_ON_LINUX.md` §3、`RUN_ON_WINDOWS_CLI.md` §4、`RUN_ON_MAC.md`、`RUN_GRTv3_ON_LINUX.md`、`tests/test_audio_pick.py`。
+
 ## 還沒決定的
 - ~~反解負根與 clip 規則~~ → 第 25 條定案（中位數、50% 點、L ≥ H 時推 H）。
 - **記憶負荷**：11-03 在 2 色 + 2 音負荷下聲音全部層級都在猜測率，純知覺卻在 d′ ≥ 2 全對。尺換成 d′ 後這個問題還在；要不要先只記聲音、縮短保留時間、或降項目數，使用者 11-10 表示目標數不改，其餘未定。
@@ -319,5 +329,5 @@
 2. 想改任何數字：先讀對應那一條的「為什麼」，再照最後那張表先跑測試、再改、再跑測試。
 3. 改了遮蔽（第 13 條）或作業形式（第 10 條）之後，之前校過的受試者要重校。
 4. 行號對不上時，用 grep 搜「在哪」裡的名字（例如 `grep -n alpha2_rule adaptive_vawm_EN.py`），不要猜。
-5. 「還沒決定的」如果有一天要定案，接著第 33 條往下加，格式照舊。
+5. 「還沒決定的」如果有一天要定案，接著第 34 條往下加，格式照舊。
 6. 改檔案結構、搬檔案、加常數之前先讀 `ARCHITECTURE.md`。

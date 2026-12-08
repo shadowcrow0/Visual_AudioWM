@@ -234,8 +234,19 @@ plus the raw ALSA cards (`hw:0,0 ...`).
 
 The device name is written into every data row (`audio_device`), so the choice is auditable.
 
-Set the system volume once with the tone and do not touch it afterwards; the noise mixing assumes a fixed playback
-level.
+**Volume: 65 dB, set once with a sound level meter** (researcher's decision, 2026-12-08). Every stimulus is
+normalised to the same digital level, but how loud that is at the ear depends on this machine's volume setting and on
+the headphones; the program cannot know it. To fix it:
+
+```
+python audio_pick.py --level          # 60 s of steady noise at exactly the stimuli's level
+```
+
+Hold the microphone of a sound level meter against the headphone cushion (A-weighting, "slow"), and move the system
+volume until the meter reads 65 dB. Write the volume number down, check it before every session, and do not touch it
+during one. A hand-held meter against the cushion is good to a few dB; an artificial ear / coupler is the proper
+tool. Redo this whenever the headphones, the sound card or the machine changes. Nobody has run `--level` on a real
+machine yet (the development container has no PsychoPy).
 
 ## 4. Check the whole chain
 

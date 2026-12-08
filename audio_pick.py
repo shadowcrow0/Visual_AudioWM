@@ -14,6 +14,8 @@ Step 1 - on the new machine, before any experiment, run this file alone:
     python audio_pick.py                      table of every output device, and the one that would be chosen
     python audio_pick.py --probe              also try to open each device (slow, but tells the truth)
     python audio_pick.py --beep               play a 1 s tone on the chosen device ("do you hear it in the headphones?")
+    python audio_pick.py --level [SECONDS]    play steady noise at the stimuli's level, for setting the volume with a
+                                              sound level meter (target: LEVEL_TARGET_DB; default 60 s)
     python audio_pick.py --set "Headphones"   remember that device for the experiment scripts (writes audio_device.txt
                                               next to this file and the PsychoPy preference)
     python audio_pick.py --json out.json      save the table, e.g. to send back from the remote machine
@@ -42,6 +44,10 @@ import sys
 HEADPHONE_WORDS = ("headphone", "headset", "earphone", "earbud", "airpods", "buds", "耳機", "耳机")
 CHOICE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "audio_device.txt")
 ENV_VAR = "VAWM_AUDIO_DEVICE"
+LEVEL_TARGET_DB = 65.0          # presentation level decided by the researcher, 2026-12-08 (DECISIONS 34). A sound level
+                                # meter reads this (A-weighted, slow) at the headphone while --level plays; the program
+                                # cannot set or check it, it only supplies the signal to measure.
+LEVEL_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "stimuli", "level_calibration_noise.wav")
 
 
 # ---------------------------------------------------------------------------------------------
@@ -305,11 +311,48 @@ def beep(name, secs=1.0):
     core.wait(secs + 0.2)
 
 
+def write_level_noise(secs=60.0, path=LEVEL_FILE, seed=20261208):
+    """Steady speech-shaped noise whose RMS is exactly the RMS every stimulus is normalised to (snr_audio.OUTPUT_RMS:
+    snr_audio.py:272 for the GRT sounds, sft_noise.py:100 for the SFT sounds), with the spectrum of the SFT masking
+    noise. A meter that reads 65 dB on this file reads 65 dB, averaged over the file, on every stimulus. Returns
+    (path, sr, rms)."""
+    import numpy as np
+    import sft_noise
+    import snr_audio as sa
+    sr = sa._read_wav(_any_token())[0]                 # the stimuli's own sample rate
+    y = sft_noise._shaped_noise(int(round(secs * sr)), sr, np.random.default_rng(seed)) * sa.OUTPUT_RMS
+    sa.write_wav(path, sr, y)
+    return path, sr, float(np.sqrt(np.mean(y ** 2)))
+
+
+def _any_token():
+    import glob
+    files = sorted(glob.glob(os.path.join(os.path.dirname(LEVEL_FILE), "T??_*3.wav")))
+    if not files:
+        raise SystemExit("no stimuli/T??_*3.wav token found: the sample rate of the stimuli is unknown")
+    return files[0]
+
+
+def level(name, secs=60.0):
+    """Play the calibration noise through the same path the experiments use (a wav file, sound.Sound, volume 1.0)."""
+    from psychopy import core, sound
+    apply_preference(name)
+    path, sr, rms = write_level_noise(secs)
+    snd = sound.Sound(path, stereo=True)
+    print(f"[audio] playing {secs:.0f} s of noise at the stimuli's level (RMS {rms:.3f}) on {name!r}.")
+    print(f"[audio] Hold the sound level meter at the headphone (A-weighting, slow) and turn the SYSTEM volume until it reads "
+          f"{LEVEL_TARGET_DB:g} dB. Write the volume setting down and do not change it afterwards.")
+    snd.play()
+    core.wait(secs + 0.2)
+
+
 def main(argv=None):
     import argparse
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--probe", action="store_true", help="try to open every device")
     ap.add_argument("--beep", action="store_true", help="play a 1 s tone on the chosen device")
+    ap.add_argument("--level", metavar="SECONDS", nargs="?", const=60.0, type=float, default=None,
+                    help=f"play steady noise at the stimuli's level for setting the volume to {LEVEL_TARGET_DB:g} dB with a sound level meter")
     ap.add_argument("--set", metavar="NAME", help="remember NAME for the experiment scripts (audio_device.txt + PsychoPy preference)")
     ap.add_argument("--clear", action="store_true", help="forget the remembered device")
     ap.add_argument("--json", metavar="FILE", help="also write the table to FILE")
@@ -336,7 +379,7 @@ def main(argv=None):
             print(f"  {'OK ' if ok else 'FAIL'}  {n}  ({msg})")
 
     name = a.set or a.audio_device or parse_argv([])[0]
-    if a.set or a.beep or a.audio_device or a.require_headphones:
+    if a.set or a.beep or a.level or a.audio_device or a.require_headphones:
         info = select_output_device(name, require_headphones=a.require_headphones)
         if a.set:
             with open(CHOICE_FILE, "w", encoding="utf-8") as f:
@@ -345,6 +388,8 @@ def main(argv=None):
             print(f"[audio] remembered {info['name']!r} in {CHOICE_FILE} and in the PsychoPy preferences")
         if a.beep:
             beep(info["name"])
+        if a.level:
+            level(info["name"], a.level)
     return 0
 
 
