@@ -124,7 +124,7 @@ Promise.all([loadJson("conditions.json")].concat((SKIP_CHECK ? [] : ["hp"]).conc
   document.body.innerHTML = "";
   window.__hp = cond.headphone_check;    // test hook
   jsPsych.data.addProperties({ native_english: "", wired_headphones: "" });
-  jsPsych.data.addProperties({ participant: PID, id_source: "generated", design: cond.design, plan_seed: cond.plan_seed, order_seed: String(ORDER_SEED),
+  jsPsych.data.addProperties({ participant: PID, id_source: "generated", design: cond.design, version: cond.version, plan_seed: cond.plan_seed, order_seed: String(ORDER_SEED),
                                snr_db: cond.snr_db, test_maxtrials: MAX_TRIALS === null ? "" : MAX_TRIALS, user_agent: navigator.userAgent });
 
   const timeline = [];

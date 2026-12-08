@@ -225,9 +225,9 @@ def sound_file(talker, cons):
     return "stimuli/{}_{}3.wav".format(talker, cons)
 
 
-def foil_for(table, cons, x):
-    """Among the 15 foils of target consonant cons, the one whose d' is closest to x. Returns (foil, dprime)."""
-    cands = table[cons]
+def foil_for(table, cons, x, avoid=()):
+    """Among the 15 foils of target consonant cons, the one whose d' is closest to x, never one in avoid (the studied consonants: a foil that was itself studied is not "different", DECISIONS 35). Returns (foil, dprime)."""
+    cands = [c for c in table[cons] if c[0] not in avoid]
     dist = [abs(d - x) for _, d in cands]
     return cands[int(np.argmin(dist))]
 
@@ -293,7 +293,7 @@ def make_audio_trial(rng, x, is_match, table):
     if is_match:
         foil, dprime, x_actual = target_sound, 0.0, 0.0
     else:
-        foil, dprime = foil_for(table, target_sound, x)
+        foil, dprime = foil_for(table, target_sound, x, avoid=(s1, s2))
         x_actual = audio_x(dprime)
     return dict(color1_target=lab_to_hex(t1), color2_target=lab_to_hex(t2),
                 audio1_target_file=sound_file(k1, s1), audio2_target_file=sound_file(k2, s2),
@@ -586,9 +586,9 @@ def read_calibration(path):
         return json.load(f)
 
 
-def foil_near_dprime(table, cons, dprime):
-    """Among the foils of target consonant cons, the one whose d' is closest to dprime. Returns (foil, dprime)."""
-    return foil_for(table, cons, dprime)
+def foil_near_dprime(table, cons, dprime, avoid=()):
+    """Among the foils of target consonant cons (never one in avoid), the one whose d' is closest to dprime. Returns (foil, dprime)."""
+    return foil_for(table, cons, dprime, avoid)
 
 
 def pick_two_targets_with_foils(rng, de_h, de_l, prev, min_target_sep, min_hl_sep):
@@ -628,10 +628,10 @@ def write_blocks(calib, out_dir, n_blocks=6, trials_per_block=24, seed=None, min
             prev = [t1, t2]
             s1, s2 = rng.choice(sounds, 2, replace=False)
             k1, k2 = rng.choice(TALKERS, 2)
-            h1s, h1c = foil_near_dprime(table, s1, dp_h)
-            l1s, l1c = foil_near_dprime(table, s1, dp_l)
-            h2s, h2c = foil_near_dprime(table, s2, dp_h)
-            l2s, l2c = foil_near_dprime(table, s2, dp_l)
+            h1s, h1c = foil_near_dprime(table, s1, dp_h, (s1, s2))
+            l1s, l1c = foil_near_dprime(table, s1, dp_l, (s1, s2))
+            h2s, h2c = foil_near_dprime(table, s2, dp_h, (s1, s2))
+            l2s, l2c = foil_near_dprime(table, s2, dp_l, (s1, s2))
             rows.append(dict(
                 trial=t,
                 color1_target=lab_to_hex(t1), color1_H=lab_to_hex(h1), color1_L=lab_to_hex(l1),

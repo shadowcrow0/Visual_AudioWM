@@ -125,12 +125,12 @@ def calib_trial(rng, dim, x, other, fixed, fixed_cols, tag):
         if other == "T":
             probe_snd = sound_file(talker, target_snd)
         else:
-            probe_snd = sound_file(talker, foil_for(DPRIME, target_snd, K["PROV_DPRIME_H"] if other == "H" else K["PROV_DPRIME_L"])[0])
+            probe_snd = sound_file(talker, foil_for(DPRIME, target_snd, K["PROV_DPRIME_H"] if other == "H" else K["PROV_DPRIME_L"], (s1, s2))[0])
     else:
         if is_match:
             foil, dprime = target_snd, 0.0
         else:
-            foil, dprime = foil_for(DPRIME, target_snd, x)
+            foil, dprime = foil_for(DPRIME, target_snd, x, avoid=(s1, s2))
         x_actual = audio_x(dprime)
         probe_snd = sound_file(talker, foil)
         if other == "T":
@@ -197,7 +197,7 @@ def main():
                 durs.append(w.getnframes() / w.getframerate())
     snr_pilot.STIM = STIM
     hp = snr_pilot.headphone_check(np.random.default_rng(PLAN_SEED + 1))
-    cond = dict(design="sft_calib", version=1, built="2026-12-06", plan_seed=PLAN_SEED, snr_db=snr,
+    cond = dict(design="sft_calib", version=2, built="2026-12-08", plan_seed=PLAN_SEED, snr_db=snr,
                 n_warmup=N_WARMUP_ONLINE, n_warmup_lab=K["N_WARMUP"], n_per_level=N_PER_LEVEL_ONLINE, n_per_level_lab=K["N_PER_LEVEL"], levels=dict(colour=list(LEVELS_COLOUR), audio=list(LEVELS_AUDIO)),
                 timing_ms=dict(fix=300, colour=1000, sound=1000, probe=1000, window=int(K["RESP_WINDOW"] * 1000), feedback=800),
                 rt_min_s=K["RT_MIN"], rt_max_s=K["RT_MAX"], trials=rows, headphone_check=hp)
