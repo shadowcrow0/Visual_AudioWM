@@ -92,8 +92,8 @@ ax = fig.add_subplot(gs[2]); ax.set_xlim(0, 100); ax.set_ylim(0, 10); ax.axis("o
 ax.text(0, 9.8, "C  Probe types and the 2 × 2 double-factorial design", fontsize=12, fontweight="bold", va="top")
 ax.text(0, 8.5, "Per study set (16 probes, shuffled)", fontsize=9, fontweight="bold", va="center")
 rows = [("AA", "colour and sound both match a studied item; correct answer: same", "× 4"),
-        ("HA / LA", "colour differs (H = easy, L = hard), sound matches", "× 2 each"),
-        ("AH / AL", "sound differs (H / L), colour matches", "× 2 each"),
+        ("HA / LA", "sound differs (H = easy, L = hard), colour matches", "× 2 each"),
+        ("AH / AL", "colour differs (H / L), sound matches", "× 2 each"),
         ("HH / HL / LH / LL", "both differ: the double-factorial (DFP) cells", "× 1 each")]
 y = 7.5
 for code, desc, n in rows:
@@ -103,7 +103,7 @@ for code, desc, n in rows:
     ax.text(57, y, n, va="center", ha="right", fontsize=8)
     y -= 1.45
 ax.text(0, 1.5, "Condition codes in the data file: AA 0–1, HA 2–3, LA 4–5, AH 6–7, HH 8–9, LH 10–11, AL 12–13, HL 14–15, LL 16–17\n"
-                "(first letter = colour, second = sound; A = same as studied).\n"
+                "(one difference: sound letter first; two differences: colour letter first; A = same as studied).\n"
                 "Per session: 1344 probes, 336 of them DFP, 84 per cell (Houpt et al. 2014, Table 3 rates with one target level).",
         fontsize=7.2, color=GREY, va="center")
 gx, gy, cw, ch = 70, 2.6, 13, 2.2

@@ -53,7 +53,7 @@
 - **資料**：每個探測一列（`task = sft_dfp`）。轉檔寫出 `data/<編號>_simple_main_online.csv`，欄位是實驗室 `_simple_main.csv` 的欄位，另加 `col_level`、`snd_level`（A / H / L，探測的顏色與聲音實際是哪一種）。
 - **`cond_name` 的字母順序不一致（實驗室原本就這樣）**：`HA`、`LA`、`AH`、`AL` 是「聲音在前、顏色在後」；`LH`、`HL` 卻是「顏色在前、聲音在後」
   （`SFT_WM_nochange_EN.py:396-406` 的 `COND`，承自 `archive/legacy_vawm_nobox/VAWM_nobox.py:1779`、`:1791`）。SIC / MIC 對 `LH`、`HL` 對稱，不受影響；
-  但**按字母把雙變格分成「聲音 H / L」「顏色 H / L」的分析會把兩個維度對調**（`analyze/main_task_summary.py:54-55` 就是這樣分的）。線上資料請用 `col_level` / `snd_level`。見 `DECISIONS.md` 第 36 條。
+  但**按字母把雙變格分成「聲音 H / L」「顏色 H / L」的分析會把兩個維度對調**（`analyze/main_task_summary.py:54-55` 就是這樣分的）。線上資料請用 `col_level` / `snd_level`。見 `DECISIONS.md` 第 36 條；分析程式 12-09 已改成不靠字母順序（第 37 條）。
 - **時間**：模擬受試者（每題 0.3 秒就按）做完 5 組是 2.3 分鐘；真人約 3 分鐘〔推論〕。整場約 27–30 分鐘。
 - 測試參數 `maxsets=N`：第 3 段只做 N 組（0 = 不做）。`maxtrials=N` 不影響第 3 段，所以 `maxtrials=1` 可以很快走到第 3 段。
 

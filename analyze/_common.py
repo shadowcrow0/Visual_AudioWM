@@ -82,7 +82,42 @@ def load_main(f):
     m = pd.read_csv(path(f))
     m = m[m.block >= 1].copy()
     m["rt"] = m["ResponseBox.rt"]
+    m["col_level"], m["snd_level"] = probe_levels(m)
     return m, m[m["ResponseBox.keys"].notna()].copy()
+
+
+def lab_cond_table():
+    """The lab program's COND table {condition number: (label, colour column, sound column)}, read from the file with ast
+    (the program cannot be imported: it opens a window)."""
+    import ast
+    src = open(os.path.join(ROOT, "SFT_WM_nochange_EN.py"), encoding="utf-8").read()
+    for node in ast.parse(src).body:
+        if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", None) == "COND":
+            return ast.literal_eval(node.value)
+    raise SystemExit("SFT_WM_nochange_EN.py: no COND table found")
+
+
+def probe_levels(m):
+    """What each probe's colour and sound ARE: "A" (the studied item), "H" or "L" (that foil). Taken from the stimulus
+    COLUMN the lab's COND table names for the row's condition number (color1_H -> "H", audio2_target_file -> "A"), NOT
+    from the letters of cond_name: the labels put the sound letter first in HA LA AH AL and the colour letter first in
+    LH HL (SFT_WM_nochange_EN.py:396-406; DECISIONS 37), so a rule like "first letter = sound" mislabels LH and HL.
+    Checked on every row: the probe that was shown is the stimulus in that column, and the label is the table's.
+    (Matching the shown stimulus against the set's columns instead would be ambiguous: before 2026-12-08 a sound foil
+    could be the other studied sound, DECISIONS 35.)"""
+    table = lab_cond_table()
+    lev = lambda key: key[7] if key[7] in "HL" else "A"                        # noqa: E731   color1_H / audio1_L_file / color2_target
+    col, snd = [], []
+    for _, r in m.iterrows():
+        name, ck, sk = table[int(r["condition"])]
+        if (r["cond_name"], r["targetCol"], r["targetAud"]) != (name, r[ck], r[sk]):
+            raise SystemExit(f"block {r['block']} set {r['set']} probe {r['probe']}: condition {r['condition']} should be {name} = {ck} + {sk}, the row has "
+                             f"{r['cond_name']}, {r['targetCol']}, {r['targetAud']}")
+        col.append(lev(ck)); snd.append(lev(sk))
+    for name, got in (("col_level", col), ("snd_level", snd)):
+        if name in m.columns and list(m[name]) != got:
+            raise SystemExit(f"{name} in the file disagrees with the COND table")
+    return col, snd
 
 
 def load_sic():
