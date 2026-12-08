@@ -1,9 +1,9 @@
 {
  "design": "sft_calib",
- "version": 3,
- "built": "2026-12-09",
+ "version": 4,
+ "built": "2026-12-10",
  "plan_seed": 20261206,
- "snr_db": 3.0,
+ "snr_db": 0.0,
  "n_warmup": 30,
  "n_warmup_lab": 10,
  "n_per_level": 8,

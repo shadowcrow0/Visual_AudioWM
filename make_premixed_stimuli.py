@@ -2,8 +2,8 @@
 # -*- coding: utf-8 -*-
 """make_premixed_stimuli.py: the 192 SFT consonant tokens, each already mixed into speech-shaped noise at one SNR.
 
-    python make_premixed_stimuli.py                    # +3 dB (the experiment's SND_SNR_DB), one noise sample per token
-    python make_premixed_stimuli.py --snr 0            # another SNR -> stimuli/snr0/
+    python make_premixed_stimuli.py                    # +3 dB (the experiment's SND_SNR_DB until 2026-12-09), one noise sample per token
+    python make_premixed_stimuli.py --snr 0            # another SNR -> stimuli/snr0/ (0 dB: the experiment's SND_SNR_DB since 2026-12-09)
     python make_premixed_stimuli.py --versions 3       # three different noise samples per token (v1, v2, v3)
     python make_premixed_stimuli.py --check            # re-mix every file listed in the manifest and compare the bytes
 

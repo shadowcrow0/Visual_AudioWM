@@ -268,7 +268,7 @@ def main():
                 durs.append(w.getnframes() / w.getframerate())
     snr_pilot.STIM = STIM
     hp = snr_pilot.headphone_check(np.random.default_rng(PLAN_SEED + 1))
-    cond = dict(design="sft_calib", version=3, built="2026-12-09", plan_seed=PLAN_SEED, snr_db=snr,
+    cond = dict(design="sft_calib", version=4, built="2026-12-10", plan_seed=PLAN_SEED, snr_db=snr,
                 n_warmup=N_WARMUP_ONLINE, n_warmup_lab=K["N_WARMUP"], n_per_level=N_PER_LEVEL_ONLINE, n_per_level_lab=K["N_PER_LEVEL"], levels=dict(colour=list(LEVELS_COLOUR), audio=list(LEVELS_AUDIO)),
                 timing_ms=dict(fix=300, colour=1000, sound=1000, probe=1000, window=int(K["RESP_WINDOW"] * 1000), feedback=800),
                 rt_min_s=K["RT_MIN"], rt_max_s=K["RT_MAX"], trials=rows,

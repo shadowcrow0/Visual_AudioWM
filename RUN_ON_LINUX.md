@@ -22,7 +22,7 @@ Getting the code (§1b), same container, 2026-11-26:
 | route 1 without git: the `curl`, `unzip`, `mv` lines | ran; same files as the clone |
 | the check at the end of §1b, in that clone | ran: `2026-11-24` and `51:SND_SNR_DB = None`, so on that day the bundle was behind the source |
 | §2's `uv pip install --no-deps -e ./adaptiveSFT` (into a new, otherwise empty venv) and §4's `debug_adaptivesft_EN.py`, in that clone | ran; the sibling `adaptiveSFT` is found, all checks pass except the audio device, group `[8]` prints `SND_SNR_DB = None (clean tokens)` |
-| route 2, the folder layout and the `git -C ... pull` lines | ran on clones of **local copies** of the two repositories, not from GitHub; sibling found, group `[8]` prints `SND_SNR_DB = 3.0`, 36 tests pass |
+| route 2, the folder layout and the `git -C ... pull` lines | ran on clones of **local copies** of the two repositories, not from GitHub; sibling found, group `[8]` prints `SND_SNR_DB = 0.0`, 36 tests pass |
 | route 2, cloning the private repository with a personal login (HTTPS token or SSH key) | not tested |
 
 `push_data.py` (the "after every session" step): its tests ran here against local stand-in repositories (new files,
@@ -164,7 +164,7 @@ git -C Visual_AudioWM log -1 --format=%ad --date=short         # route 2: date o
 grep -n "^SND_SNR_DB" Visual_AudioWM/SFT_WM_nochange_EN.py     # every route
 ```
 
-Expect the last line to print `51:SND_SNR_DB = 3.0` (and the comment that follows it in the file). If it prints
+Expect the last line to print `51:SND_SNR_DB = 0.0` (and the comment that follows it in the file). If it prints
 `SND_SNR_DB = None`, the bundle predates 2026-11-26, the day the session SNR was set: the experiment would play
 every sound without noise, and the guides inside the bundle are the older ones. Ask for the bundle to be refreshed
 (`make_run_bundle.py:4`, run in the source repository) and get it again, or use route 2. On 2026-11-26 a fresh
@@ -260,7 +260,7 @@ python -m pytest -q tests             # 45 tests, under a minute; route 2 only, 
 which calibration methods are available, a simulated calibration without a window, a short real PyMC fit, a window
 test, the audio device and calibration settings, and the noise mixer. Every line should start with `✔`; a `✘` line
 prints the fix. The last line reads `DEBUG finished: 0 problem(s).` Group `[8]` must show
-`SND_SNR_DB = 3.0 (every sound mixed at that SNR)`. That line gets a `✔` whatever the value is
+`SND_SNR_DB = 0.0 (every sound mixed at that SNR)`. That line gets a `✔` whatever the value is
 (`debug_adaptivesft_EN.py:364`), so read it: `SND_SNR_DB = None (clean tokens)` means an old bundle (§1b).
 
 ## 5. Run
@@ -271,8 +271,8 @@ python SFT_WM_nochange_EN.py --robot --quick               # self-test with a si
 
 # ~7 min, pure perception, fixed 80-pair table + 40 same, clean speech
 python sound_perception_EN.py --require-headphones; python push_data.py
-# the same test on the experiment's axis, in +3 dB noise
-python sound_perception_EN.py --axis dprime --snr 3 --require-headphones; python push_data.py
+# the same test on the experiment's axis, in 0 dB noise
+python sound_perception_EN.py --axis dprime --snr 0 --require-headphones; python push_data.py
 # the experiment: colour calibration -> sound calibration -> practice -> 6 blocks
 python SFT_WM_nochange_EN.py --require-headphones; python push_data.py
 ```
@@ -286,15 +286,15 @@ a route-2 checkout run `git checkout -- data/` afterwards (the bundle ignores `d
 Optional flags (all scripts): `--audio-device "NAME"`, `--list-audio`. The environment variable
 `VAWM_AUDIO_DEVICE` does the same as `--audio-device`.
 
-**Noise.** Since 2026-11-26 the SFT experiment mixes every speech sound into speech-shaped noise at +3 dB
-(`SND_SNR_DB = 3.0`, `SFT_WM_nochange_EN.py:51`; reasons and what has not been measured: `DECISIONS.md` 27 in the
+**Noise.** Since 2026-11-26 the SFT experiment mixes every speech sound into speech-shaped noise at 0 dB (since 2026-12-09; +3 dB before that)
+(`SND_SNR_DB = 0.0`, `SFT_WM_nochange_EN.py:51`; reasons and what has not been measured: `DECISIONS.md` 27 and 38 in the
 source repository). `sound_perception_EN.py` is clean unless `--snr` is given.
 
 Output lands in `Visual_AudioWM/data/`:
 
 ```
  <id>_sound_perception.csv / .json                     default run (clean speech, fixed pairs)
- <id>_sound_perception_dprime_snr3.csv / .json         with --axis dprime --snr 3
+ <id>_sound_perception_dprime_snr0.csv / .json         with --axis dprime --snr 0
  <id>_simple_calib_trials.csv                          every calibration trial (snd_snr_db, snd_seed_* columns)
  <id>_simple_calib.json                                fitted L / H for colour (dE) and sound (d'), intervals, warnings
  <id>_simple_main.csv                                  main-task probes
