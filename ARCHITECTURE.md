@@ -51,6 +51,7 @@ VAWM_run 的內容 = `make_run_bundle.py --repo <VAWM_run>` 的輸出。要改�
 | 噪音種子規則 `seed_for(phase, 試次, slot)`，探測另一個種子 | `sft_noise.py` docstring | SFT 腳本 `snd_path`、`sound_perception_EN.py` |
 | GRT 的常數（Builder 版） | `GRTv3_ada_EN.py` 436–522、905–928 行 | 只有它自己（modular 版在 `grtv3/config.py`） |
 | GRT 怎麼作答（`RESPONSE_MODE` 'mouse' / 'keys'）、起動時限 `MOUSE_INIT_LIMIT`、起始圈半徑與提醒文字（`MOUSE_START_RADIUS`、`MOUSE_HOLD_*`、`MOUSE_DRAG_TEXT`）、滑鼠練習題數 `N_MOUSE_PRACTICE`、滑鼠版的說明文字 | `GRTv3_ada_EN.py` 檔頭常數區（`FEEDBACK_SEC` 之後） | 它自己、`online/make_grt_calib_stimuli.py`（用 ast 讀） |
+| 線上兩個計算模組的原始碼（GRT 的 Psi、SFT 的校準擬合，WebAssembly） | `online/grt_calib_psi_wasm/src/lib.rs`、`online/sft_fit_wasm/src/lib.rs` | `online/build_wasm.py` 編譯；Psi 寫進 `online/grt_calib/psi.js`，擬合寫成 `online/sft_fit_wasm/sft_fit.wasm`（後者還沒有網頁使用） |
 | 滑鼠軌跡的指標怎麼算（起動時間、停頓、猶豫時間、MAD、AUC…）與門檻 | `mouse_measures.py` | `GRTv3_ada_EN.py`（每題算）、`online/pavlovia_to_grt_calib_csv.py`（轉檔時算） |
 | 實驗機的 PsychoPy 路徑 | `VAWM_run/_env.bat` | 所有 .bat |
 | 資料推到哪個 repo、哪些檔會被推（`PRIVATE`、`KEEP`、`SKIP_PREFIX`） | `push_data.py` 44–49 行 | 操作指引 `RUN_ON_*.md`、`VAWM_run` 的 .bat（每場結束後呼叫） |

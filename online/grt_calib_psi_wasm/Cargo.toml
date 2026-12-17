@@ -1,0 +1,20 @@
+[package]
+name = "grt_psi"
+version = "0.1.0"
+edition = "2024"
+description = "The two Psi procedures of the GRT calibration (a port of AGRT.py) compiled to WebAssembly"
+license = "GPL-3.0-or-later"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# exp, log and log10 in portable Rust: the same code in every browser (a browser's own Math.exp / Math.log10 may differ in the last bit)
+libm = "0.2"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"

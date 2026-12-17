@@ -8,7 +8,8 @@
  * limit). The path is recorded from the onset of the options to that click. A browser cannot move
  * the pointer, hence the held start circle; the lab program puts the pointer on the centre itself. Only events whose
  * pointerType is "mouse" are accepted (a touch screen or a pen cannot start a trial); a trackpad reports "mouse" too and
- * cannot be told apart by the page, so the participant is asked. Two Psi procedures (psi.js, a port of AGRT.py) choose each trial's level from the answers so far.
+ * cannot be told apart by the page, so the participant is asked. Two Psi procedures (psi.js, a port of AGRT.py; since
+ * version 5 its arithmetic runs in WebAssembly, see psi.js) choose each trial's level from the answers so far.
  * Version 4: (1) the session starts with the lab's N_MOUSE_PRACTICE practice trials for handling the mouse (phase
  * "practice_mouse", trial_i -6 .. -1: colour-block trials at the two ends of the colour grid, not given to Psi);
  * (2) it runs in full screen at 100 % zoom and stops under a cover whenever either is lost (see "full screen and zoom"
@@ -117,7 +118,10 @@ Promise.resolve(participantId()).then(who => {
       });
       arrived++; tick();
     }))).catch(e => fatal(`This file could not be loaded: ${e.message}.`)).then(() => cond);
-  }).then(cond => {
+  }).then(cond =>
+    // psi.js computes in WebAssembly (version 5); the module inside it has to be instantiated before the first use
+    GrtPsi.ready.then(() => cond, e => fatal(`The calibration procedure could not be started in this browser (WebAssembly): ${esc(e && e.message)}.`))
+  ).then(cond => {
     // every file the plan names must have arrived (a bundle replaced by an older or different one would otherwise only
     // show up as silence in the middle of the session)
     const C = cond.constants, T = cond.timing, GEO = cond.geometry, S = cond.sound, MOUSE = cond.mouse;
@@ -130,6 +134,8 @@ Promise.resolve(participantId()).then(who => {
     say("Preparing…");
     let psiCol, psiSnd;
     try {
+      // the module inside psi.js must be the one the plan was made with (the generator reads its checksum out of psi.js)
+      if (GrtPsi.WASM_SHA256 !== cond.psi.wasm_sha256) throw new Error("psi.js carries another WebAssembly module than the plan names");
       psiCol = GrtPsi.makeDimension(cond.psi.colour.range, cond.psi.colour.steps, cond.psi.lapse, cond.psi.colour.beta_range);
       psiSnd = GrtPsi.makeDimension(cond.psi.sound.range, cond.psi.sound.steps, cond.psi.lapse, cond.psi.sound.beta_range);
       // The grid must be the lab's grid to the last bit, and the first proposal the one the lab's Python makes:
@@ -271,7 +277,7 @@ Promise.resolve(participantId()).then(who => {
                                  fs_gate_ms: "", fs_gate_clicks: "", dpr_start: "", screen_w: "", screen_h: "" });
     jsPsych.data.addProperties({ participant: PID, id_source: who.id_source, design: cond.design, version: cond.version, built: cond.built,
                                  order_seed: String(ORDER_SEED), test_maxtrials: MAX_TRIALS === null ? "" : MAX_TRIALS, test_speed: SPEED === 1 ? "" : SPEED,
-                                 user_agent: navigator.userAgent });
+                                 user_agent: navigator.userAgent, psi_engine: GrtPsi.engine + ":" + GrtPsi.WASM_SHA256.slice(0, 12) });
 
     // ---- sounds: which pre-mixed sample plays ----
     // The lab mixes a new noise sample for every presentation. Here each signed level has a fixed set (3 samples) and

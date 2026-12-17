@@ -61,9 +61,10 @@ LAB_SCRIPT = os.path.join(ROOT, "GRTv3_ada_EN.py")
 LUT_JSON = os.path.join(ROOT, "agrt_colour_lut.json")
 
 DESIGN = "grt_calib"
-VERSION = 4                     # 1: 6 samples per level in rotation, no answer limit, no questions. 2: 3 at random, 2 s limit, two yes/no questions.
+VERSION = 5                     # 1: 6 samples per level in rotation, no answer limit, no questions. 2: 3 at random, 2 s limit, two yes/no questions.
                                 # 3: the answer is given with the mouse (start circle, trajectory recorded, 2.5 s limit), mouse required
                                 # 4: mouse practice trials first, full screen and 100 % zoom required, every trial sent to Pavlovia at once
+                                # 5: the Psi arithmetic of psi.js runs in WebAssembly (same procedure, same numbers to 1e-13; the same bits in every browser)
 BUILT = "2026-12-17"            # a fixed date keeps conditions.json reproducible
 PLAN_SEED = 20261206            # headphone-check order only; the trial order is drawn in the browser and logged
 N_PER_LEVEL = 3
@@ -281,6 +282,19 @@ def level_name(j, sign, n):
     return f"s{j:02d}{'p' if sign > 0 else 'm'}_{n}.wav"
 
 
+def psi_wasm_sha256():
+    """The checksum of the WebAssembly module that online/grt_calib/psi.js carries (written there by online/build_wasm.py),
+    checked against the bytes themselves. The page refuses to run when its psi.js is not this one."""
+    import base64
+    import hashlib
+    import re
+    src = open(os.path.join(OUT, "psi.js"), encoding="utf-8").read()
+    sha, b64 = re.search(r'const WASM_SHA256 = "([0-9a-f]{64})";', src), re.search(r'const WASM_B64 = "([A-Za-z0-9+/=]+)";', src)
+    if not sha or not b64 or hashlib.sha256(base64.b64decode(b64.group(1))).hexdigest() != sha.group(1):
+        raise SystemExit("online/grt_calib/psi.js does not carry a WebAssembly module with a matching checksum: run python online/build_wasm.py")
+    return sha.group(1)
+
+
 def adapt_text(strings, C):
     """The lab's two instruction pages with the sentences about the session's structure replaced: online there is no
     practice and no main experiment. Everything else is the lab's wording, character for character."""
@@ -356,7 +370,7 @@ def plan_static(ns):
         display=dict(require_fullscreen=REQUIRE_FULLSCREEN, zoom_tolerance=ZOOM_TOLERANCE, poll_ms=GUARD_POLL_MS),
         save=dict(every_trial=SAVE_EVERY_TRIAL),
         timing=timing, geometry=geometry,
-        psi=dict(lapse=C["LAPSE"], delta=float(col.delta), overall_acc=C["OVERALL_ACC"],
+        psi=dict(lapse=C["LAPSE"], delta=float(col.delta), overall_acc=C["OVERALL_ACC"], wasm_sha256=psi_wasm_sha256(),
                  colour=dim(col, [-ns["_ARC_LIM"], ns["_ARC_LIM"]]), sound=dim(snd, [-C["SNR_LIM"], C["SNR_LIM"]])),
         colour=colour,
         text=dict(welcome=welcome, instructions=instructions, rest_after_colour=strings["rest_after_colour"],

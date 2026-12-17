@@ -1,5 +1,10 @@
 """online/grt_calib/psi.js must give the numbers AGRT.py gives.
 
+Since plan version 5 psi.js computes in WebAssembly (online/grt_calib_psi_wasm/src/lib.rs, carried inside psi.js); the
+JavaScript of versions 1-4 is kept as online/grt_calib_psi_wasm/psi_reference.js. Everything below drives psi.js, so it
+is the WebAssembly module that is compared with AGRT.py; the last two tests compare it with the JavaScript reference
+and check the module's bytes.
+
 The Python side is the lab's own handler, built by the lab program's own call (taken from GRTv3_ada_EN.py with ast,
 see online/make_grt_calib_stimuli.py); the JavaScript side is the very file the page loads, run in node. Both are fed
 the same 0/1 response sequences, four per dimension, 72 trials each (the length of a calibration block):
@@ -204,3 +209,57 @@ if __name__ == "__main__":
           "worst: dE", f"{max(v['dE'] for v in rep.values()):.1e}", "| alpha", f"{max(v['d_alpha'] for v in rep.values()):.1e}",
           "| beta (rel)", f"{max(v['d_beta_rel'] for v in rep.values()):.1e}", "| final levels", f"{max(v['d_final'] for v in rep.values()):.1e}",
           "| beta range computed by psi.js itself (rel)", f"{max(v['beta_range_rel'] for v in rep.values()):.1e}")
+
+
+def test_the_webassembly_module_gives_what_the_javascript_of_versions_1_to_4_gave():
+    """The same four answer sequences through psi.js (WebAssembly) and psi_reference.js (plain JavaScript): the same
+    grid point on every trial, and estimates that differ by rounding at most (in node they are identical: its
+    Math.exp and Math.log10 happen to agree with the module's own; another browser's need not)."""
+    if shutil.which("node") is None:
+        pytest.skip("node is not installed: psi.js cannot be run here")
+    code = r"""
+const W = require(process.argv[1]), R = require(process.argv[2]);
+let a = 12345 >>> 0; const rnd = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const out = { idx_same: true, worst: 0, trials: 0, bits_same: true };
+for (const [range, lapse, alpha, beta] of [[[-24.134126694282671, 24.134126694282671], 0.08, 3, 5], [[-18, 18], 0.08, -6, 4], [[-18, 18], 0.08, 30, 2]]) {
+  const w = W.makeDimension(range, 100, lapse), r = R.makeDimension(range, 100, lapse);
+  for (const k of ["x", "alpha", "beta"]) for (let i = 0; i < 100; i++) if (w[k][i] !== r[k][i]) out.bits_same = false;
+  for (let t = 0; t < 72; t++) {
+    if (w.nextIntensityIndex !== r.nextIntensityIndex || w.nextIntensity !== r.nextIntensity) out.idx_same = false;
+    const resp = rnd() < 0.04 + 0.92 * (1 - W.normCdf((alpha - w.nextIntensity) / beta)) ? 1 : 0;
+    w.update(resp); r.update(resp); out.trials++;
+    const lw = w.estimateLambda(), lr = r.estimateLambda();
+    out.worst = Math.max(out.worst, Math.abs(lw[0] - lr[0]), Math.abs(lw[1] - lr[1]) / lr[1]);
+    for (let i = 0; i < 100; i++) out.worst = Math.max(out.worst, Math.abs(w.expectedEntropy[i] - r.expectedEntropy[i]));
+  }
+  const fw = W.grtIntensities(w, 0.64), fr = R.grtIntensities(r, 0.64);
+  out.worst = Math.max(out.worst, Math.abs(fw[0] - fr[0]), Math.abs(fw[1] - fr[1]));
+  if (w.nTies !== r.nTies || w.nUpdates !== 72) out.idx_same = false;
+}
+for (const z of [-8, -5.5, -1.3, 0, 0.7, 5.49, 5.5, 9]) out.worst = Math.max(out.worst, Math.abs(W.normCdf(z) - R.normCdf(z)));
+for (const y of [-0.99, -0.2, 1e-12, 0.5, 0.97]) out.worst = Math.max(out.worst, Math.abs(W.erfinv(y) - R.erfinv(y)));
+process.stdout.write(JSON.stringify(out));
+"""
+    out = json.loads(subprocess.run(["node", "-e", code, PSI_JS, os.path.join(ROOT, "online", "grt_calib_psi_wasm", "psi_reference.js")],
+                                    capture_output=True, text=True, check=True).stdout)
+    assert out["trials"] == 216 and out["idx_same"] and out["bits_same"], out
+    assert out["worst"] < 1e-12, out
+
+
+def test_psi_js_carries_the_module_its_checksum_and_the_plan_name():
+    import base64
+    import hashlib
+    import re
+    src = open(PSI_JS, encoding="utf-8").read()
+    sha = re.search(r'const WASM_SHA256 = "([0-9a-f]{64})";', src).group(1)
+    wasm = base64.b64decode(re.search(r'const WASM_B64 = "([A-Za-z0-9+/=]+)";', src).group(1))
+    assert hashlib.sha256(wasm).hexdigest() == sha and wasm[:4] == b"\0asm"
+    plan = json.load(open(os.path.join(ROOT, "online", "grt_calib", "conditions.json"), encoding="utf-8"))
+    assert plan["psi"]["wasm_sha256"] == sha and plan["version"] == 5
+    page = open(os.path.join(ROOT, "online", "grt_calib", "experiment.js"), encoding="utf-8").read()
+    assert "GrtPsi.ready.then(() => cond" in page and "GrtPsi.WASM_SHA256 !== cond.psi.wasm_sha256" in page
+    if shutil.which("node") is None:
+        return
+    code = ("const G=require(process.argv[1]);const m=new WebAssembly.Module(G.bytes());"
+            "console.log(JSON.stringify([WebAssembly.Module.imports(m).length, G.engine, G.WASM_SHA256]))")
+    assert json.loads(subprocess.run(["node", "-e", code, PSI_JS], capture_output=True, text=True, check=True).stdout) == [0, "wasm", sha]   # the module imports nothing

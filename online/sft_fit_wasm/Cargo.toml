@@ -1,0 +1,24 @@
+[package]
+name = "sft_fit"
+version = "0.1.0"
+edition = "2024"
+description = "The SFT calibration fit (lnrm2a + criterion b0, NUTS) for the browser: the lab's model, the sampler library under nutpie, compiled to WebAssembly"
+license = "GPL-3.0-or-later"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# The sampler nutpie wraps (the lab fit runs PyMC with nuts_sampler="nutpie"). No default features: no threads in the browser.
+nuts-rs = { version = "0.19.1", default-features = false }
+nuts-storable = "0.3.0"
+rand = "0.10"
+# erfc and the elementary functions in portable Rust, so that the model's arithmetic is the same code natively and in WebAssembly
+libm = "0.2"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"

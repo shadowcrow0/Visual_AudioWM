@@ -419,6 +419,23 @@
 - **沒驗證的**：Pavlovia 真伺服器對重複上傳的處理與額度（見上）；真人；Chromium 以外的瀏覽器的全螢幕與縮放偵測（Firefox 的限制是從它的行為推論的，沒有在 Firefox 上跑）；實驗室程式在 PsychoPy 上的行為（`getPressed` 每格讀一次，兩格之間放開又按下會漏掉；反應時間精度一格）。
 - **在哪**：`GRTv3_ada_EN.py`、`mouse_measures.py`、`online/grt_calib/`（`experiment.js`、`index.html`、`conditions.json`）、`online/make_grt_calib_stimuli.py`、`online/pavlovia_to_grt_calib_csv.py`、`online/grt_calib_browser_test.js`、`tests/fixtures/jspsych-7-pavlovia-2022.1.1.js`（Pavlovia 外掛的副本，MIT 授權，只給測試用）、`tests/test_grt_mouse_lab.py`、`tests/test_grt_calib_browser.py`、`tests/test_grt_calib_plan.py`。
 
+## 41. 線上的兩個計算改用 WebAssembly：SFT 的校準擬合（新做）、GRT 的 Psi（從 JavaScript 改寫）（2026-12-17）
+- **決定**：使用者 12-17 問「Adaptive SFT 的部分沒有線上可以處理計算的嗎」，我列了四條路，使用者指定「用 WebAssembly 寫」，接著指定「Psi.js 也是改寫成 web assembly」。使用者的理由是「js 計算浮點很爛」。
+- **先講清楚的一點**：JavaScript 的浮點精度並不比較差。JS、Python、WebAssembly 都是 64 位元雙精度，加減乘除逐位相同；之前 `psi.js`（純 JS）對 `AGRT.py` 的差就是 1e-14 等級。WebAssembly 實際帶來的是：(1) `exp`、`log` 等函式編在模組裡，每個瀏覽器的結果逐位相同（JS 的 `Math.exp` 等在規格上允許最後一位不同）；(2) 可以直接用實驗室取樣器底層的函式庫，不用重寫取樣器；(3) 比較快。
+- **SFT 校準擬合**（`online/sft_fit_wasm/`，新做）：
+  - 實驗室當場做的是 `adaptive_vawm_EN.py:345` 的 `fit_points`：PyMC 擬合對數常態賽跑模型（ogival link、估 L、加判準 b0），取 50% 點與高原的後驗中位數當 L 與 H。PyMC 不能在瀏覽器裡跑。
+  - 做法：同一個模型用 Rust 手寫成對數機率與梯度（`src/lib.rs:104`），取樣器用 nuts-rs 0.19.1——實驗室的 `nuts_sampler="nutpie"` 就是包這個函式庫——編成 WebAssembly（316 kB）。`sft_fit.js` 負責載入，並移植 `fit_points` 後半段把中位數換成 L / H 的規則與警告。
+  - 編譯目標用 wasm32-wasip1 而不是 wasm32-unknown-unknown：nuts-rs 要用時鐘，後者會拉進一整套要另外產生膠水程式的 JS 綁定；前者只需要四個小函式，`sft_fit.js` 自己提供。
+  - **驗證**：對數機率對獨立的參考公式差 4.1e-13；對 PyMC 差 2e-8，原因是 PyMC 把存活函數算成 `log1mexp(logcdf)`，尾端會掉位數（模組用互補誤差函數直接算）。13 組資料（5 場實驗室資料的兩個維度 + 3 個模擬受試者）的 L / H 和 PyMC 的差都在換亂數種子的變動範圍附近（顏色最大 0.54 ΔE、聲音最大 0.13 d′）；差最大的兩組用 8 個種子重跑後縮到 0.13 ΔE 以內。node 與無頭 Chromium 逐位相同；一次擬合約 1 秒（PyMC 在同一台機器約 5 秒）。規則的移植在 8 種情況下與實驗室那幾行結果相同。細節與圖在 `online/sft_fit_wasm/README.md`。
+  - **還沒做**：沒有接到線上 SFT 頁面。`online/sft_calib/` 第 3 段仍用所有人相同的暫定 H / L。接上去會改變線上實驗（每人用自己的 H / L、題目表要當場產生），而且擬合品質不好時怎麼處理要先定，所以留給研究者決定。
+- **GRT 的 Psi**（`online/grt_calib_psi_wasm/` → `online/grt_calib/psi.js`，題目表第 5 版）：
+  - 原本的 `psi.js`（純 JS）一句一句搬成 Rust，運算元與順序相同，只有 `exp`、`log`、`log10` 改用模組自己的（libm）。編好的模組 33 kB，以 base64 放在 `psi.js` 裡面，所以網頁載入的檔案數不變、Pavlovia 上不用多放檔案。原本的 JS 留作 `psi_reference.js`，網頁不再載入。
+  - `psi.js` 的介面不變，多一個 `GrtPsi.ready`：Chrome 不允許網頁同步編譯這個大小的模組，要等它完成（`experiment.js:123`）。題目表記著模組的檢查碼，網頁發現不符就不開始（`:138`）；每列資料記 `psi_engine`。
+  - **驗證**：對 `AGRT.py` 576 題每題提出的格點相同，α 最大差 3.6e-14（和改寫前同一個等級）；對原本的 JS 版 216 題格點相同、估計值在 node 裡完全相同；無頭 Chromium 裡整頁跑過，`AGRT.py` 重算相同。
+- **重編與一致性**：`python online/build_wasm.py` 從 Rust 原始碼編兩個模組並寫回 `psi.js` 與 `sft_fit.wasm`；`--check` 只比對不寫入（測試會跑）。相依版本由兩個 `Cargo.lock` 鎖住。編出來的位元組會不會在另一台機器上相同，取決於那台的 Rust 版本（這裡是 1.97.0），所以編好的模組一起放進版控。
+- **沒驗證的**：Firefox、Safari；受試者機器上的擬合時間；Pavlovia 上的執行（第 5 版已推上去，但沒有人開過）。
+- **在哪**：`online/sft_fit_wasm/`、`online/grt_calib_psi_wasm/`、`online/grt_calib/psi.js`、`online/build_wasm.py`、`online/sft_fit_compare.py`、`online/sft_fit_browser_test.js`、`tests/test_sft_fit_wasm.py`、`tests/test_grt_calib_psi.py`。
+
 ## 還沒決定的
 - ~~反解負根與 clip 規則~~ → 第 25 條定案（中位數、50% 點、L ≥ H 時推 H）。
 - **記憶負荷**：11-03 在 2 色 + 2 音負荷下聲音全部層級都在猜測率，純知覺卻在 d′ ≥ 2 全對。尺換成 d′ 後這個問題還在；要不要先只記聲音、縮短保留時間、或降項目數，使用者 11-10 表示目標數不改，其餘未定。

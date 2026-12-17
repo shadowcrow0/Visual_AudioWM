@@ -5,11 +5,13 @@
 **第 3 版（2026-12-17，研究者指定）**：**用滑鼠作答**，不再按鍵。每題從空框出現起按住畫面中心的起始圈（左鍵不放），提示項目在按著的時候出現；四個選項出現後繼續按著把游標拖到選項、放開、再點一下確認；選項出現之後的整條軌跡記下來。
 開始前多問一題「是不是用滑鼠」並做一次滑鼠檢查。作答時限 2 秒 → 3 秒。見下面「用滑鼠作答」。
 **第 4 版（2026-12-17，研究者指定）**：(1) 開頭加 6 題滑鼠操作的練習（不計分、不給 Psi）；(2) 必須全螢幕、不允許縮放，離開全螢幕或縮放時畫面被蓋住、那一題作廢；(3) 每做完一題就把資料送到 Pavlovia，不再等到整場結束。實驗室程式同一天改成同一套滑鼠操作。見下面「第 4 版」。
+**第 5 版（2026-12-17，研究者指定）**：`psi.js` 的計算改在 WebAssembly 裡做。程序與數字不變（對 `AGRT.py` 的差仍是 1e-14 等級），差別是每個瀏覽器算出來逐位相同。見 `../grt_calib_psi_wasm/README.md`。
 實驗室的練習 15 題與主實驗 576 題**不在這裡**。目的：找約十個人線上做，看校準程序能不能找到可用的水準。
 12-07：GitLab 專案 `LoraC/grt_calib` 用 git 推檔建立（23 個檔，分支 `master`）。12-08：研究者在 Pavlovia 後台設了狀態之後，`https://run.pavlovia.org/LoraC/grt_calib/` 有東西了，
 `python online/check_pavlovia_deploy.py LoraC grt_calib --pilot grt_calib` 得到 `23 of 23 files identical.`；推一個暫時檔上去 20 秒內出現在執行網址、拿掉後 20 秒內消失，所以伺服器會跟著推送更新（沒有遇到 `sft_calib` 那個 pull 的錯誤）。
 12-17：第 3 版（滑鼠作答）已推上 Pavlovia，逐檔比對 `23 of 23 files identical.`。
 12-17：第 4 版（練習題、全螢幕與縮放、每題上傳）已推上 Pavlovia，逐檔比對 `23 of 23 files identical.`。
+12-17：第 5 版（Psi 改用 WebAssembly）已推上 Pavlovia，逐檔比對 `23 of 23 files identical.`。沒有人在 Pavlovia 上開過這一版。
 **還沒確認的**：狀態是 PILOTING 還是 RUNNING（從這裡看不到後台）、能不能存檔；沒有人在 Pavlovia 上開過這一頁。
 **第 4 版另外還沒確認的**：Pavlovia 的伺服器怎麼處理「同一個檔名重複上傳」、一場扣幾個額度。收資料前先用 RUNNING 狀態跑一場 `?maxtrials=2` 看（見「第 4 版」的檢查步驟）。
 
@@ -20,7 +22,7 @@
 | 檔案 | 作用 |
 |---|---|
 | `index.html`、`experiment.js` | 頁面。載入方式、錯誤畫面、耳機檢查、Pavlovia 接法、受試者編號沿用 `online/calib_pilot/` |
-| `psi.js` | 兩個 Psi 程序（`AGRT.py` 的移植，GPL-3） |
+| `psi.js` | 兩個 Psi 程序（`AGRT.py` 的移植，GPL-3）。第 5 版起計算在 WebAssembly 裡做，編好的模組就放在這個檔裡面（base64）；原始碼在 `../grt_calib_psi_wasm/`，**`WASM_SHA256`、`WASM_B64` 兩行不要手改** |
 | `conditions.json` | 計畫：常數、時間、版面、Psi 設定、每個格點的顏色、每個音檔的 dB 與種子、文字。**由產生器從實驗室程式讀出，不要手改** |
 | `bundles/stim_*.json` | 14 個 base64 包（聲音、遮蔽音、耳機檢查音、兩張圖），共 29.6 MB，每個 < 4.4 MB |
 | `js/` | jsPsych 7.3.4 與外掛，從 `calib_pilot/js/` 複製 |
@@ -197,6 +199,7 @@ Pavlovia 後台的「Save incomplete results」建議關著：它是在關頁面
 最後的兩個水準（`:163-171`、`:406`）、邊際 lapse 與 β 範圍（`:288-303`）。格點、先驗、lapse 與實驗室相同：100 點、均勻先驗、
 lapse 0.08（`GRTv3_ada_EN.py:994-997`、`:904`）。
 
+**第 5 版起下面比對的是 WebAssembly 模組**（`psi.js` 只負責呼叫它；改寫前後的數字見 `../grt_calib_psi_wasm/README.md`，表中的差與改寫前同一個等級）。下面提到的 `psi.js:35`、`:168` 是改寫前的行號，那份 JS 現在是 `../grt_calib_psi_wasm/psi_reference.js`；平手規則在 `../grt_calib_psi_wasm/src/lib.rs:17`、`:201`。
 `tests/test_grt_calib_psi.py`：用實驗室程式自己那一行 `AGRTHandler(...)` 建 Python 物件，`node` 跑 `psi.js`，兩邊餵同一串反應。
 每個維度四串、每串 72 題（模擬受試者兩種、亂猜、全答同一邊），共 576 題。
 
