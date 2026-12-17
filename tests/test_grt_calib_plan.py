@@ -50,15 +50,16 @@ def test_plan_is_what_the_lab_program_says_now(ns):
         assert COND[key] == value, f"conditions.json['{key}'] is not what GRTv3_ada_EN.py gives now: re-run online/make_grt_calib_stimuli.py"
     C = COND["constants"]
     assert (C["N_ADAPT_COL"], C["N_ADAPT_SND"], C["LAPSE"], C["OVERALL_ACC"], C["ADAPT_FIX_SNR"]) == (72, 72, 0.08, 0.64, 12.0)
-    assert COND["timing"] == dict(fix_dur=0.3, start=[0.3, 1.3, 2.3, 3.3], dur=1.0, mask_dur=0.3, cue_frame=1.0, cue_item=1.0, resp_limit=2.5, feedback=1.5, feedback_blank=0.3)
-    assert G.RESP_LIMIT_S == 2.5 and "2.5 seconds to answer" in COND["text"]["instructions"] and "speed is not important" not in COND["text"]["instructions"]
+    assert COND["timing"] == dict(fix_dur=0.3, start=[0.3, 1.3, 2.3, 3.3], dur=1.0, mask_dur=0.3, cue_frame=1.0, cue_item=1.0, resp_limit=3.0, feedback=1.5, feedback_blank=0.3)
+    assert G.RESP_LIMIT_S == 3.0 and "3 seconds to answer" in COND["text"]["instructions"] and "speed is not important" not in COND["text"]["instructions"]
     assert "wired headphones" in COND["text"]["welcome"] and "first language is English" in COND["text"]["welcome"]
     # version 3: the answer is given with the mouse. The wording is the lab's own (its MOUSE_INSTRUCTION), with the one
     # sentence that differs online (a start circle to click; the lab puts the pointer on the centre itself).
     import mouse_measures
     instr = COND["text"]["instructions"]
     assert COND["version"] == 3 and C["RESPONSE_MODE"] == "mouse" and "a mouse" in COND["text"]["welcome"]
-    assert "click it with the left mouse button" in instr and "press the left mouse button on it and keep it pressed" in instr
+    assert "press the left mouse button on it and keep it pressed" in instr                 # the start circle is held ...
+    assert "Keep the button pressed and move the pointer onto the option" in instr and "click that option once with the left mouse button to confirm" in instr   # ... dragged, let go, confirmed
     assert "pressing the key" not in instr and "i = upper left" not in instr and "the mouse pointer appears in the middle" not in instr
     assert "Start moving as soon as the options appear" in instr and "above it" in instr
     assert COND["mouse"] == dict(start_radius=G.MOUSE_START_RADIUS, hit=[7.0, 9.5], init_dist=mouse_measures.INIT_DIST, init_limit=1.0, min_interval_ms=4,
