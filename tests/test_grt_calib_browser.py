@@ -131,6 +131,9 @@ def test_every_trial_follows_the_lab_programs_rules(session):
             assert min(b - a for a, b in zip(mt[1:-2], mt[2:-1])) * 1000 >= COND["mouse"]["min_interval_ms"] - 0.2
         assert 0 < float(r["mt_init_time"]) <= float(r["rt"]) and float(r["mt_hesitation"]) >= float(r["mt_init_time"])
         assert abs(float(r["mt_init_time"]) * 1000 - float(r["mt_init_ms"])) < 2 and r["init_limit_s"] == "1" and r["init_late"] == "0"
+        # the start circle was held until the options came: nothing let go (at this test's speed the cue item is due 50 ms
+        # after the circle appears, so whether it had to wait for the press is not asserted here)
+        assert (r["hold_ok"], r["hold_broken"]) == ("1", "0")
         chosen = opt[slots.index(r["chosen_slot"])]
         assert int(r["chosen_item"]) == chosen
         resp = (chosen & 1) if col else int((chosen >> 1) == 0)
@@ -193,3 +196,24 @@ def test_detours_and_pauses_show_in_the_measures(tmp_path):
     assert len(paused) == n_pause and all(0.2 < float(r["mt_pause_time"]) < 0.35 for r in paused)
     assert all(abs(float(r["mt_hesitation"]) - float(r["mt_init_time"]) - float(r["mt_pause_time"])) < 1e-9 for r in rows)
     assert all(r["mt_init_slot"] == r["chosen_slot"] for r in rows if r["mt_changed_mind"] == "0")
+
+
+def test_a_button_let_go_early_or_pressed_late_is_recorded(tmp_path):
+    """The start circle has to be held from before the cue item until the options appear. The driver lets go early on some
+    trials and presses late on others: the first must be flagged hold_ok = 0, the second must delay the cue item."""
+    if shutil.which("node") is None or subprocess.run(["node", "-e", "require('playwright')"], cwd=ROOT, capture_output=True).returncode != 0:
+        pytest.skip("node with Playwright is not installed: the page cannot be run here")
+    raw = tmp_path / "BROWSERTEST_grt_calib.csv"
+    # speed 2, not more: the cue item then lasts 0.5 s, so "half-way through it" is a moment the driver can hit under load
+    run = subprocess.run(["node", os.path.join(ROOT, "online", "grt_calib_browser_test.js"), str(raw), "maxtrials=6&speed=2&skipcheck=1&order_seed=5",
+                          '{"seed": 9, "rt": 200, "letgo": 0.3, "latepress": 0.3}'], cwd=ROOT, capture_output=True, text=True, timeout=600)
+    assert run.returncode == 0, run.stdout + run.stderr
+    import re
+    n_letgo, n_late = (int(v) for v in re.search(r"(\d+) button let go early, (\d+) pressed late", run.stdout).groups())
+    CV.convert(str(raw), outdir=str(tmp_path))
+    with open(tmp_path / "BROWSERTEST_grt_calib_online.csv", encoding="utf-8", newline="") as f:
+        rows = list(csv.DictReader(f))
+    assert len(rows) == 12 and 0 < n_letgo < 12 and 0 < n_late < 12
+    assert sum(r["hold_ok"] == "0" for r in rows) == n_letgo and all((r["hold_ok"] == "0") == (int(r["hold_broken"]) > 0) for r in rows)
+    assert sum(float(r["hold_wait_ms"]) > 50 for r in rows) == n_late
+    assert all(r["outcome"] != "noresp" for r in rows)                                    # the trial goes on either way

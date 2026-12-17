@@ -70,11 +70,14 @@ N_FIXED = 30
 N_MASK = 48
 RESP_LIMIT_S = 2.5              # online only; see the docstring. 2.0 with the key answer (versions 1-2); 2.5 with the mouse (version 3):
                                 # a movement to a corner and a click take longer than a key press. 2.5 s is the "rtmax"
-                                # condition of Kieslich et al. (2020, Exp. 3). The clock starts at the click on the start circle.
+                                # condition of Kieslich et al. (2020, Exp. 3). The clock starts when the options appear.
 # The mouse answer (version 3, 2026-12-17, DECISIONS 39). A browser cannot move the pointer, so every trial the participant
-# clicks a start circle on the screen centre; the four options appear at that click and the trajectory is recorded from it.
+# presses the left button on a start circle on the screen centre, when the empty frame appears, and keeps it pressed while
+# the cue item is shown (researcher, 2026-12-17: a click AFTER the cue item would let them decide first and click then).
+# The options follow the cue item at the lab's interval and the trajectory is recorded from their onset.
 # (The lab program puts the pointer on the centre itself.)
 MOUSE_START_RADIUS = 0.6        # deg: the start circle
+MOUSE_HOLD_HINT_AFTER_MS = 3000 # the cue item is due but the button is not held on the circle: after this long, a line says what to do
 MOUSE_MIN_INTERVAL_MS = 4       # samples closer in time than this are dropped (at most 250 per second are kept)
 # Pixels per degree in the lab window. The program uses units='deg' with monitor 'testMonitor' (GRTv3_ada_EN.py:220-223).
 # PsychoPy converts with the monitor's stored width, distance and pixel count; for an untouched testMonitor those are
@@ -291,8 +294,8 @@ def adapt_text(strings, C):
     if C["RESPONSE_MODE"] != "mouse":
         raise SystemExit("the online page answers with the mouse; the lab program's RESPONSE_MODE is " + repr(C["RESPONSE_MODE"]))
     old_m = "On the final screen four options are shown, one in each corner, and the mouse pointer appears in the middle of the screen."
-    new_m = ("A small circle then appears in the middle of the screen: click it with the left mouse button. "
-             "The four options appear at that moment, one in each corner.")
+    new_m = ("Together with the frame a small circle appears in the middle of the screen: press the left mouse button on it and keep it pressed. "
+             "While you hold it, the item appears in the frame. Then four options appear, one in each corner: now let the button go.")
     for old, s in ((old_w, strings["text"]), (old_i, strings["instruction_normal_text"]), (old_s, strings["instruction_normal_text"]),
                    (C["KEYS_INSTRUCTION"], strings["instruction_normal_text"]), (old_m, C["MOUSE_INSTRUCTION"])):
         if old not in s:
@@ -337,7 +340,7 @@ def plan_static(ns):
         constants={k: C[k] for k in CONSTANTS if k not in ("d", "POS", "NAMES", "REL_NAME", "KEYS_INSTRUCTION", "MOUSE_INSTRUCTION")}
         | {"REL_NAME": {str(k): v for k, v in C["REL_NAME"].items()}},
         mouse=dict(start_radius=MOUSE_START_RADIUS, hit=[C["MOUSE_HIT_W"], C["MOUSE_HIT_H"]], init_dist=mouse_measures.INIT_DIST,
-                   init_limit=C["MOUSE_INIT_LIMIT"], min_interval_ms=MOUSE_MIN_INTERVAL_MS),
+                   init_limit=C["MOUSE_INIT_LIMIT"], min_interval_ms=MOUSE_MIN_INTERVAL_MS, hold_hint_after_ms=MOUSE_HOLD_HINT_AFTER_MS),
         timing=timing, geometry=geometry,
         psi=dict(lapse=C["LAPSE"], delta=float(col.delta), overall_acc=C["OVERALL_ACC"],
                  colour=dim(col, [-ns["_ARC_LIM"], ns["_ARC_LIM"]]), sound=dim(snd, [-C["SNR_LIM"], C["SNR_LIM"]])),
@@ -353,6 +356,8 @@ def plan_static(ns):
                   mouse_check_bad="That click did not come from a mouse (the browser reports: {type}). This study can only be done with a mouse.",
                   no_pointer="This device does not report a mouse (no pointer that can hover). This study can only be done on a computer with a mouse.",
                   fb_init_late=C["MOUSE_LATE_TEXT"],
+                  fb_hold="Keep the button pressed on the circle until the options appear.",
+                  hold_hint="Press and hold the left mouse button on the circle.",
                   ask_wired="Are you wearing wired headphones (connected by a cable, not Bluetooth or wireless)?",
                   sorry_wired="This study needs wired headphones. Please come back to this page when you have a pair."))
 
@@ -454,28 +459,26 @@ def timeline_figure(cond, path):
     import matplotlib.pyplot as plt
     plt.rcParams.update({"font.family": ["DejaVu Sans"], "figure.dpi": 160, "axes.unicode_minus": False})
     T = cond["timing"]
-    t_mask = max(T["start"]) + T["dur"]; t_cue = t_mask + T["mask_dur"]; t_item = t_cue + T["cue_frame"]; t_gate = t_item + T["cue_item"]
-    gate = 0.7                                                  # the start circle stays until it is clicked: drawn as 0.7 s
-    t_task = t_gate + gate
+    t_mask = max(T["start"]) + T["dur"]; t_cue = t_mask + T["mask_dur"]; t_item = t_cue + T["cue_frame"]; t_task = t_item + T["cue_item"]
     rt = T["resp_limit"]                                        # drawn at the answer limit: the longest a trial can be
     t_fb = t_task + rt; t_blank = t_fb + T["feedback"]; t_end = t_blank + T["feedback_blank"]
     rows = [("picture", [(0, T["fix_dur"], "+", "#b0b0b0")] + [(s0, T["dur"], f"item {i + 1}", "#8e7cc3") for i, s0 in enumerate(T["start"])]
              + [(t_mask, T["mask_dur"], "mask", "#555555"), (t_cue, T["cue_frame"], "empty frame", "#dddddd"), (t_item, T["cue_item"], "cue item", "#8e7cc3"),
-                (t_gate, gate, "start circle", "#e69138"),
-                (t_task, rt, f"four options: mouse to one, click, within {rt:g} s", "#f1c232"), (t_fb, T["feedback"], "correct framed", "#93c47d"), (t_blank, T["feedback_blank"], "", "#b0b0b0")]),
-            ("sound", [(s0, 0.609, "[bi] + noise", "#6fa8dc") for s0 in T["start"]] + [(t_mask, T["mask_dur"], "noise", "#555555"), (t_item, 0.609, "[bi] + noise", "#6fa8dc")])]
-    fig, ax = plt.subplots(figsize=(11, 2.6))
+                (t_task, rt, f"four options, up to {rt:g} s", "#f1c232"), (t_fb, T["feedback"], "correct framed", "#93c47d"), (t_blank, T["feedback_blank"], "", "#b0b0b0")]),
+            ("sound", [(s0, 0.609, "[bi] + noise", "#6fa8dc") for s0 in T["start"]] + [(t_mask, T["mask_dur"], "noise", "#555555"), (t_item, 0.609, "[bi] + noise", "#6fa8dc")]),
+            ("mouse", [(t_cue, t_task - t_cue, "left button held on the centre circle", "#e69138"), (t_task, rt, "let go, move, click an option", "#c27ba0")])]
+    fig, ax = plt.subplots(figsize=(11, 3.3))
     for y, (name, bars) in enumerate(rows):
         for x0, w, lab, colr in bars:
-            ax.barh(1 - y, w, left=x0, height=0.62, color=colr, edgecolor="white", lw=0.8)
+            ax.barh(2 - y, w, left=x0, height=0.62, color=colr, edgecolor="white", lw=0.8)
             if lab and w >= 0.55:
-                ax.text(x0 + w / 2, 1 - y, lab, ha="center", va="center", fontsize=6.6, color="white" if colr in ("#555555", "#8e7cc3", "#6fa8dc") else "black")
-    for x0, lab, ha in ((0, "study", "left"), (t_mask, "mask", "right"), (t_cue, "cue", "left"), (t_gate, "click to start", "left"), (t_task, "answer", "left"), (t_fb, "feedback", "left")):
-        ax.axvline(x0, color="#999999", lw=0.6, ls=":", ymin=0.02, ymax=0.9)
-        ax.text(x0 + (0.04 if ha == "left" else -0.04), 1.52, lab, fontsize=7.8, color="#333333", ha=ha)       # "mask" sits left of its line: the two lines are 0.3 s apart
-    ax.set_yticks([1, 0]); ax.set_yticklabels(["picture", "sound"]); ax.set_ylim(-0.5, 1.75); ax.set_xlim(0, t_end + 0.1)
-    ax.set_xticks([0, T["fix_dur"]] + [s0 + T["dur"] for s0 in T["start"]] + [t_cue, t_item, t_gate, t_fb, t_end]); ax.tick_params(axis="x", labelsize=7.5)
-    ax.set_xlabel(f"seconds from the start of the trial ({t_gate:.1f} s, then the wait for the click on the start circle, drawn as {gate:g} s, then up to {rt:g} s to answer; feedback follows the click at once)")
+                ax.text(x0 + w / 2, 2 - y, lab, ha="center", va="center", fontsize=6.6, color="white" if colr in ("#555555", "#8e7cc3", "#6fa8dc", "#c27ba0") else "black")
+    for x0, lab, ha in ((0, "study", "left"), (t_mask, "mask", "right"), (t_cue, "cue", "left"), (t_task, "answer: the path is recorded", "left"), (t_fb, "feedback", "left")):
+        ax.axvline(x0, color="#999999", lw=0.6, ls=":", ymin=0.02, ymax=0.92)
+        ax.text(x0 + (0.04 if ha == "left" else -0.04), 2.52, lab, fontsize=7.8, color="#333333", ha=ha)       # "mask" sits left of its line: the two lines are 0.3 s apart
+    ax.set_yticks([2, 1, 0]); ax.set_yticklabels(["picture", "sound", "mouse"]); ax.set_ylim(-0.5, 2.75); ax.set_xlim(0, t_end + 0.1)
+    ax.set_xticks([0, T["fix_dur"]] + [s0 + T["dur"] for s0 in T["start"]] + [t_cue, t_item, t_task, t_fb, t_blank, t_end]); ax.tick_params(axis="x", labelsize=7.5)
+    ax.set_xlabel(f"seconds from the start of the trial (the cue item waits until the button is held; feedback follows the answer click at once; longest trial {t_end:.1f} s)")
     for s_ in ("top", "right", "left"): ax.spines[s_].set_visible(False)
     fig.tight_layout(); fig.savefig(path); plt.close(fig)
 
