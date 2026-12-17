@@ -7,6 +7,7 @@
 練習 15 題與主實驗 576 題**不在這裡**。目的：找約十個人線上做，看校準程序能不能找到可用的水準。
 12-07：GitLab 專案 `LoraC/grt_calib` 用 git 推檔建立（23 個檔，分支 `master`）。12-08：研究者在 Pavlovia 後台設了狀態之後，`https://run.pavlovia.org/LoraC/grt_calib/` 有東西了，
 `python online/check_pavlovia_deploy.py LoraC grt_calib --pilot grt_calib` 得到 `23 of 23 files identical.`；推一個暫時檔上去 20 秒內出現在執行網址、拿掉後 20 秒內消失，所以伺服器會跟著推送更新（沒有遇到 `sft_calib` 那個 pull 的錯誤）。
+12-17：第 3 版（滑鼠作答）已推上 Pavlovia，逐檔比對 `23 of 23 files identical.`。
 **還沒確認的**：狀態是 PILOTING 還是 RUNNING（從這裡看不到後台）、能不能存檔；沒有人在 Pavlovia 上開過這一頁。
 
 標記：〔字面〕＝程式碼直接寫的；〔推論〕＝從程式碼或 PsychoPy 的行為推出來的，這裡無法執行驗證。
