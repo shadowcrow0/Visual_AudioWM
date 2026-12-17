@@ -9,6 +9,7 @@
 12-07：GitLab 專案 `LoraC/grt_calib` 用 git 推檔建立（23 個檔，分支 `master`）。12-08：研究者在 Pavlovia 後台設了狀態之後，`https://run.pavlovia.org/LoraC/grt_calib/` 有東西了，
 `python online/check_pavlovia_deploy.py LoraC grt_calib --pilot grt_calib` 得到 `23 of 23 files identical.`；推一個暫時檔上去 20 秒內出現在執行網址、拿掉後 20 秒內消失，所以伺服器會跟著推送更新（沒有遇到 `sft_calib` 那個 pull 的錯誤）。
 12-17：第 3 版（滑鼠作答）已推上 Pavlovia，逐檔比對 `23 of 23 files identical.`。
+12-17：第 4 版（練習題、全螢幕與縮放、每題上傳）已推上 Pavlovia，逐檔比對 `23 of 23 files identical.`。
 **還沒確認的**：狀態是 PILOTING 還是 RUNNING（從這裡看不到後台）、能不能存檔；沒有人在 Pavlovia 上開過這一頁。
 **第 4 版另外還沒確認的**：Pavlovia 的伺服器怎麼處理「同一個檔名重複上傳」、一場扣幾個額度。收資料前先用 RUNNING 狀態跑一場 `?maxtrials=2` 看（見「第 4 版」的檢查步驟）。
 
