@@ -47,6 +47,11 @@ R package: deviation from the idealised straight path from the first to the last
 mousetrap's initiation_time with a distance threshold; pause_time is NOT mousetrap's idle_time (which includes the time
 before initiation): here the two parts are kept apart and `hesitation` is their sum. The thresholds below are choices
 made for this experiment (2026-12-17, DECISIONS 39), not standards.
+
+For analyses of WHOLE trajectories rather than one number per trial: resample() (a regular time grid), time_normalise()
+(101 points) and to_target_frame() / side_of() (every trial turned so that its option lies straight ahead, deviation to
+the left positive). These are the preparation steps of Frame, Houpt & Johnson (2021), "Functional analysis of
+trajectories from multiple devices during a preferential choice task"; the functional ANOVA itself is not here.
 """
 import math
 
@@ -156,6 +161,60 @@ def measures(x, y, t, targets, chosen=None):
     out["init_slot"] = min(targets, key=lambda s: gap(targets[s]))
     if chosen is not None:
         out["changed_mind"] = int(out["init_slot"] != chosen)
+    return out
+
+
+def resample(x, y, t, hz=60.0, t_end=None):
+    """The trajectory on a regular time grid (0, 1/hz, 2/hz, ... up to the last sample, or to t_end), each grid time
+    taking the last sample at or before it: what a fixed-rate recording would have stored. Makes the online recording
+    (one sample per pointer event, uneven in time) the same kind of series as the lab's (one sample per frame), which
+    is what an analysis of whole trajectories over real time needs, e.g. the functional ANOVA of Frame, Houpt &
+    Johnson (2021), whose data were positions at 60 Hz. Returns (x, y, t) as arrays."""
+    x, y, t = (np.asarray(v, dtype=float) for v in (x, y, t))
+    end = float(t[-1]) if t_end is None else float(t_end)
+    grid = np.arange(0.0, end + 0.5 / hz, 1.0 / hz)
+    return _hold(t, x, grid), _hold(t, y, grid), grid
+
+
+def time_normalise(x, y, t, n=N_NORM):
+    """The trajectory at n equally spaced moments between its first and its last sample, positions interpolated linearly
+    (Spivey, Grosjean & Knoblich 2005; 101 points by convention). For averaging trajectories of different durations;
+    it throws the durations away, so use resample() when time itself matters. Returns (x, y) as arrays."""
+    x, y, t = (np.asarray(v, dtype=float) for v in (x, y, t))
+    tn = np.linspace(t[0], t[-1], n)
+    return np.interp(tn, t, x), np.interp(tn, t, y)
+
+
+def to_target_frame(x, y, target, start=None):
+    """The trajectory re-expressed relative to ONE option, so that trials towards different corners can be compared and
+    averaged (the "shift the origin, mirror, rotate" preparation of Frame, Houpt & Johnson 2021, for four corners
+    instead of two): the origin is moved to the starting position (the first sample unless `start` is given) and the
+    axes are turned so that
+        along = distance covered in the direction of `target`'s centre        (deg; it ends near the target's distance)
+        perp  = deviation from the straight path to it, > 0 to the LEFT of that direction, < 0 to the right     (deg)
+    `perp` over time is the function their functional ANOVA analyses; its largest absolute value is the usual MAD when
+    `target` is the chosen option. Which competitor lies to the left and which to the right depends on the corner:
+    seen from the centre, going to UR the option on the left is UL and on the right BR (and so on round the square),
+    see side_of(). Returns (along, perp) as arrays."""
+    x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
+    sx, sy = (x[0], y[0]) if start is None else start
+    dx, dy = target[0] - sx, target[1] - sy
+    L = math.hypot(dx, dy)
+    if L < 1e-12:
+        raise ValueError("the target is at the starting position")
+    ux, uy = dx / L, dy / L
+    return (x - sx) * ux + (y - sy) * uy, (x - sx) * (-uy) + (y - sy) * ux
+
+
+def side_of(targets, chosen, start=(0.0, 0.0)):
+    """For every other option: on which side of the straight path start -> `chosen` its centre lies (+1 left, -1 right,
+    0 straight behind or ahead). With it the sign of `perp` from to_target_frame() can be read as "towards option X"."""
+    out = {}
+    for s_, c in targets.items():
+        if s_ == chosen:
+            continue
+        _, perp = to_target_frame([start[0], c[0]], [start[1], c[1]], targets[chosen], start)
+        out[s_] = 0 if abs(perp[1]) < 1e-9 else int(np.sign(perp[1]))
     return out
 
 

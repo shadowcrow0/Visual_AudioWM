@@ -381,6 +381,10 @@
   - `mouse_measures`：六組人造軌跡（直線、中途停住、繞向別的選項、小抖動、完全不動；事件式與逐格式取樣同一個動作）算出來的值等於設定的值。
   - 線上頁面：無頭瀏覽器用真的滑鼠事件做完場次；模擬受試者故意繞路的題 MAD 都在 3.5–4.5 度之間（設定是往別的選項走 4 度）、`changed_mind = 1`；故意停 250 ms 的題 `pause_time` 在 0.2–0.35 秒；頁面算的起動時間與 `mouse_measures` 算的相差不到 2 ms；Psi 用 `AGRT.py` 重跑仍相同。另外兩項測試：模擬受試者故意提早放開的題都被標記、故意晚按的題提示項目都有延後。完整一場（144 題、原速）的模擬還沒跑。
   - 實驗室程式：只編譯過。它判斷「哪一下點擊算作答」的那段程式被原樣取出來，用假的滑鼠逐格執行（`tests/test_grt_mouse_lab.py`）：點在選項上算作答、選項出現時已經按著的鍵不算、拖進選項不算、點在選項外只計數。**PsychoPy 本身的行為（`setPos` 會不會真的移動游標、`getPressed` 的時間精度）沒有驗證過**；反應時間的精度是一格（60 Hz 時 16.7 ms）。
+- **對照兩篇文獻後的缺口（12-17）**：使用者提供 Frame, Houpt & Johnson (2021)「Functional analysis of trajectories from multiple devices during a preferential choice task」（全文已讀），另查到線上做法的 Mathur & Reichling (2019, Behavior Research Methods，Qualtrics 上的滑鼠軌跡；讀到前六成原文，其餘是轉述）。
+  - 已經有的：原始位置加時間（他們是 60 Hz 的像素）；以起點為原點；MAD、最大偏離的時刻；方向反轉；速度；記錄裝置、瀏覽器、視窗大小、像素比；「太晚起動」「超時」「提早動」三種提醒（Mathur & Reichling 是 700 ms / 5000 ms，我們 1 s / 3 s）；滑鼠與觸控板不混用（Frame 等的實驗 2 顯示三種裝置的軌跡形狀與時間都不同）。
+  - 這次補上的：整條軌跡分析的前處理三步——固定時間間隔重取樣、101 點時間正規化、把每一題轉成「朝向所選選項」的座標（`mouse_measures.py` 的 `resample`、`time_normalise`、`to_target_frame`、`side_of`）。他們是兩個選項所以「鏡射左邊的」，我們四個角落改用旋轉，偏離的正負號代表偏左或偏右，`side_of` 告訴你左右各是哪個選項。函數型 ANOVA 本身沒有做（他們的 R 程式在 github.com/jhoupt/mouseANOVA）。
+  - **沒做到、要研究者決定的**：(a) Frame 等強調選項在開始前是空白的，「讓決策只發生在滑鼠開始移動之後」——我們的提示項目先於選項出現，決策可以先完成（上面已記）。(b) 線上版**沒有滑鼠操作的練習題**：受試者第一題就是正式的校準題，而「按住、拖、放、再點」不是常見的操作；Mathur & Reichling 有 6 題不記錄的練習，文獻回顧裡練習題是必報項目。(c) 線上的「視角度」是名義上的（依視窗大小換算，不知道實際螢幕與距離）；Mathur & Reichling 發現縮放比例不標準的受試者，軌跡指標系統性偏大。我們有記 `device_pixel_ratio` 與 `px_per_deg`，但沒有據此排除或校正。(d) 加速度沒有算成指標（原始軌跡可以事後算）。
 - **沒驗證的**：真人；實驗機；觸控板的軌跡長什麼樣；Chromium 以外的瀏覽器的事件取樣率。
 - **在哪**：`mouse_measures.py`、`GRTv3_ada_EN.py`、`online/grt_calib/`（`experiment.js`、`conditions.json`）、`online/make_grt_calib_stimuli.py`、`online/pavlovia_to_grt_calib_csv.py`、`online/grt_calib_browser_test.js`、`make_run_bundle.py`（把 `mouse_measures.py` 加進實驗機的包）、`tests/test_mouse_measures.py`、`tests/test_grt_mouse_lab.py`、`tests/test_grt_calib_browser.py`、`tests/test_grt_calib_plan.py`。
 

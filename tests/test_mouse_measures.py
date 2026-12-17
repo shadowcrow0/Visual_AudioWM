@@ -83,3 +83,30 @@ def test_a_cursor_that_never_moves():
     assert set(M.columns(T)) == set(m)
     with pytest.raises(ValueError):
         M.measures([0, 1], [0, 1], [1.0, 0.5], T)
+
+
+def test_whole_trajectory_preparation():
+    """resample, time_normalise, to_target_frame, side_of: the steps before an analysis of whole trajectories."""
+    # the detour trajectory of the test above: heads to UR for 4 deg, then to UL
+    pts = np.array([[0, 0], [4 / math.sqrt(2), 4 / math.sqrt(2)], T["UL"]])
+    seg = np.r_[0, np.cumsum(np.hypot(*np.diff(pts, axis=0).T))]
+    t = np.arange(0, 1.0 + 1e-9, 0.01)
+    s = np.interp(t, [0, 0.2, 1.0], [0, 0, seg[-1]])
+    x, y = np.interp(s, seg, pts[:, 0]), np.interp(s, seg, pts[:, 1])
+    along, perp = M.to_target_frame(x, y, T["UL"])
+    assert along[0] == perp[0] == 0 and along[-1] == pytest.approx(10.0) and perp[-1] == pytest.approx(0, abs=1e-9)
+    assert np.abs(perp).max() == pytest.approx(M.measures(x, y, t, T, "UL")["MAD"]) and perp.min() == pytest.approx(-4.0, abs=0.05)
+    side = M.side_of(T, "UL")                                              # going from the centre to UL: BL on the left, UR on the right
+    assert side == {"UR": -1, "BL": 1, "BR": 0} and np.sign(perp[np.abs(perp).argmax()]) == side["UR"]      # the detour went towards UR
+    assert M.side_of(T, "UR") == {"UL": 1, "BR": -1, "BL": 0}
+    # event samples (only when the pointer moved) put back on a 60 Hz grid equal the frame-by-frame recording
+    keep = np.r_[True, (np.diff(x) != 0) | (np.diff(y) != 0)]
+    keep[-1] = True
+    xr, yr, tr = M.resample(x[keep], y[keep], t[keep], hz=100.0)
+    assert len(tr) == len(t) and np.allclose(xr, x) and np.allclose(yr, y)
+    x60, y60, t60 = M.resample(x, y, t)
+    assert len(t60) == 61 and t60[1] == pytest.approx(1 / 60) and x60[0] == 0 and (x60[-1], y60[-1]) == (pytest.approx(T["UL"][0]), pytest.approx(T["UL"][1]))
+    xn, yn = M.time_normalise(x, y, t)
+    assert len(xn) == 101 and (xn[0], yn[0]) == (0, 0) and xn[-1] == pytest.approx(T["UL"][0])
+    with pytest.raises(ValueError):
+        M.to_target_frame([0, 1], [0, 1], (0, 0))
