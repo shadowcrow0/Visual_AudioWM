@@ -60,6 +60,8 @@ def num(v):
 
 def fit_dim(rows, dim, K, fit_kw):
     levels = LEVELS_COLOUR if dim == "colour" else LEVELS_AUDIO
+    # `void`: only in online sessions since plan version 6 (full screen or zoom lost during the trial); the page's own fit skips them too
+    rows = [r for r in rows if not r.get("void")]
     use = [r for r in rows if r["dim"] == dim and r["other"] == "T" and not r["is_match"] and r["key"] is not None
            and K["RT_MIN"] <= r["rt"] <= K["RT_MAX"]]
     t0 = time.time()
@@ -85,7 +87,7 @@ if __name__ == "__main__":
     with open(src, encoding="utf-8") as f:
         for r in csv.DictReader(f):
             rows.append(dict(dim=r["dim"], other=r["other"], is_match=int(r["is_match"]), key=r["key"] or None, x=float(r["x"]),
-                             rt=num(r["rt"]), correct=None if r["correct"] == "" else int(float(r["correct"]))))
+                             rt=num(r["rt"]), correct=None if r["correct"] == "" else int(float(r["correct"])), void=r.get("void") or ""))
     load_full_package()                                # the full adaptivesft package: the lnrm fit needs PyMC
     fit_kw = K["FIT_KW_QUICK"] if quick else K["FIT_KW"]
     calib = dict(info=dict(participant=pid, method=f"lnrm_{CALIB_LINK}{'+b0' if CALIB_BIAS else ''}",

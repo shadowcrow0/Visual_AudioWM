@@ -30,11 +30,25 @@
  * The link carries no participant code: the page makes an id from the date and time, and the researcher gives the
  * code when the file is converted (online/pavlovia_to_sft_calib_csv.py --id CODE).
  *
+ * Since plan version 6 (researcher, 2026-12-17, DECISIONS 43), as the online GRT page already did:
+ *   FULL SCREEN AND ZOOM  the session runs in full screen at 100 % zoom. After the welcome page a button switches to
+ *       full screen; whenever full screen is left or a zoom is seen, a cover comes up, no key reaches the task, and the
+ *       trial that was running is marked `void` (it is not given to the calibration fit). See "full screen and zoom".
+ *   EVERY TRIAL IS SENT   after every answered probe (and after each fit) the rows so far are sent to Pavlovia under
+ *       ONE file name (..._trials.csv, replaced each time); the complete file is still sent at the end. See "sent at once".
+ *   PROLIFIC              a link that carries Prolific's three parameters
+ *           ?PROLIFIC_PID={{%PROLIFIC_PID%}}&STUDY_ID={{%STUDY_ID%}}&SESSION_ID={{%SESSION_ID%}}
+ *       has them recorded (prolific_pid, prolific_study_id, prolific_session_id), and when the session is finished and
+ *       saved the participant is sent back to Prolific with the completion code of the plan (cond.prolific). Without
+ *       these parameters nothing changes. See "Prolific".
+ *
  * Three yes/no questions come first (first language English, wired headphones, night-light filter off); "no" ends the session.
  * Data, one row per probe (task = "sft_calib"): participant, design, plan_seed, order_seed, snr_db, phase (warmup | calib),
  * dim (colour | audio), trial (position in its phase), row (row of the plan: fixes the files and noise seeds), is_match,
  * x_planned, x, other, answer_same, which, c1, c2, probe_col, snd_s1, snd_s2, probe_snd, seed_s1, seed_s2, seed_probe
- * (STRINGS: a 64-bit integer stored as a JS number is rounded), key, rt (ms from probe onset), correct.
+ * (STRINGS: a 64-bit integer stored as a JS number is rounded), key, rt (ms from probe onset), correct;
+ * since version 6 also void ("" | "fullscreen" | "zoom"), fs_exits, zoom_events, zoom_seen, fullscreen, device_pixel_ratio,
+ * viewport_w / _h, save_ok, save_fail, save_last_ms, save_last_rows, save_last_error.
  * Part 3 (sft_main), one row per probe (task = "sft_dfp"), the lab's main-task columns: block (0 = practice), set, probe (position in
  * the set), plan_probe, condition, cond_name (the lab's label: AA, HA, LA, AH, AL, HH, LH, HL, LL), col_level and snd_level
  * (A / H / L: what the probe's colour and sound actually are; the lab's label does not use one letter order throughout),
@@ -54,6 +68,17 @@ const FORCED_LEVELS = params.get("levels") ? params.get("levels").split(",").map
 const ORDER_SEED = params.get("order_seed") ? (parseInt(params.get("order_seed")) >>> 0) : (Math.floor(Math.random() * 4294967296) >>> 0);
 const HP_PASS = 5;
 const onPavlovia = typeof jsPsychPavlovia !== "undefined";
+// ---- Prolific (version 6) ----
+// Prolific puts three values into the study link; the page records them and, at the very end, sends the participant
+// back with the completion code. A participant who did not come from Prolific has none of them and sees no difference.
+const PROLIFIC = { pid: params.get("PROLIFIC_PID") || "", study: params.get("STUDY_ID") || "", session: params.get("SESSION_ID") || "" };
+const FROM_PROLIFIC = PROLIFIC.pid !== "";
+const PROLIFIC_RETURN = "<p class='center'>To end your participation, please go back to Prolific and <b>return your submission</b> (\"Stop without completing\").</p>";
+// Pavlovia's plugin asks "leave this page?" on every unload and never takes that question back (its _finish removes a
+// listener it did not keep). Once the data are saved and the page itself sends the participant on, the question is
+// wrong: this listener is registered first and silences the others from then on.
+let leaving = false;
+window.addEventListener("beforeunload", e => { if (leaving) e.stopImmediatePropagation(); }, true);
 
 function fatal(what) {
   document.body.innerHTML = `<div class="fatal"><p><b>The test could not start.</b></p><p>${what}</p>
@@ -114,11 +139,23 @@ SftProbePlugin.info = { name: "sft-probe", parameters: {
   color: { type: jsPsychModule.ParameterType.STRING, default: undefined }, audio: { type: jsPsychModule.ParameterType.AUDIO, default: undefined },
   probe_ms: { type: jsPsychModule.ParameterType.INT, default: 1000 }, window_ms: { type: jsPsychModule.ParameterType.INT, default: 3000 } } };
 
+// A trial that ends when a promise does: the page uses it to hold the next trial back while the full-screen cover is up.
+class SftWaitPlugin {
+  constructor(jsPsych) { this.jsPsych = jsPsych; }
+  trial(display, trial) { display.innerHTML = trial.html; Promise.resolve(trial.until()).then(() => this.jsPsych.finishTrial({})); }
+}
+SftWaitPlugin.info = { name: "sft-wait", parameters: {
+  until: { type: jsPsychModule.ParameterType.FUNCTION, default: undefined }, html: { type: jsPsychModule.ParameterType.HTML_STRING, default: "" } } };
+
 const PID = participantId();
 window.__pid = PID;                      // test hook
+const hooks = { row: null, end: null, done: null };   // filled in once the plan has arrived (the saver, the full-screen guard, the return to Prolific)
 let DESIGN = "sft_calib";                // the plan's design name, known once conditions.json has arrived
 const jsPsych = initJsPsych({
+  on_data_update: d => { if (hooks.row) hooks.row(d); },
   on_finish: () => {
+    if (hooks.end) hooks.end();            // the full-screen guard stands down before full screen is left
+    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
     if (!onPavlovia) {
       const csv = jsPsych.data.get().csv();
       const pre = document.createElement("pre"); pre.id = "jspsych-data"; pre.textContent = csv; document.body.appendChild(pre);
@@ -127,6 +164,7 @@ const jsPsych = initJsPsych({
       a.textContent = "Download the data file"; a.style.cssText = "display:block;color:#9cf;font-size:24px;margin:40px";
       document.body.appendChild(a);
     }
+    if (hooks.done) hooks.done();          // back to Prolific, if the session came from there and ran to its end
   }
 });
 window.jsPsychInstance = jsPsych;        // test hook
@@ -179,7 +217,8 @@ loadJson("conditions.json").then(cond => {
   jsPsych.data.addProperties({ native_english: "", wired_headphones: "", night_light_off: "" });
   jsPsych.data.addProperties({ participant: PID, id_source: "generated", design: cond.design, version: cond.version, plan_seed: cond.plan_seed, order_seed: String(ORDER_SEED),
                                snr_db: cond.snr_db, test_maxtrials: MAX_TRIALS === null ? "" : MAX_TRIALS, test_maxsets: MAX_SETS === null ? "" : MAX_SETS,
-                               test_levels: FORCED_LEVELS ? FORCED_LEVELS.join("/") : "", test_speed: SPEED === 1 ? "" : SPEED, user_agent: navigator.userAgent });
+                               test_levels: FORCED_LEVELS ? FORCED_LEVELS.join("/") : "", test_speed: SPEED === 1 ? "" : SPEED, user_agent: navigator.userAgent,
+                               prolific_pid: PROLIFIC.pid, prolific_study_id: PROLIFIC.study, prolific_session_id: PROLIFIC.session });
   // ---- what the page can see of things that change colours (recorded, nobody is turned away; DECISIONS 42) ----
   // A night-light filter (Night Shift, Night light, f.lux) is applied by the system after the page is drawn: no page can
   // see it. What can be seen: the local hour (such filters usually come on at sunset), a forced-colours / high-contrast
@@ -193,6 +232,149 @@ loadJson("conditions.json").then(cond => {
                                forced_colors: mq("(forced-colors: active)"), inverted_colors: mq("(inverted-colors: inverted)"), prefers_dark: mq("(prefers-color-scheme: dark)"),
                                color_gamut: mq("(color-gamut: rec2020)") ? "rec2020" : mq("(color-gamut: p3)") ? "p3" : mq("(color-gamut: srgb)") ? "srgb" : "",
                                style_probe: probeStyle, style_changed: probeStyle === "rgb(127,75,156)" ? 0 : 1 });
+
+  // ---- full screen and zoom (version 6; researcher, 2026-12-17: as the online GRT page, online/grt_calib/experiment.js) ----
+  // What a page can and cannot do about the two:
+  //  * Full screen can only be entered on a click or a key press, and the participant can always leave it (Esc). So
+  //    the page asks for it on a button, and whenever it is lost a cover with that button comes up.
+  //  * Zoom cannot be switched off. The page swallows the shortcuts it is allowed to (Ctrl / Cmd with + and -, Ctrl with
+  //    the wheel, a pinch on a trackpad), and it LOOKS: a pinch zoom must be 1; the viewport's size and
+  //    devicePixelRatio must stay what they were when full screen was entered; and where the browser shows its zoom
+  //    (Chrome, Edge, Safari: the window's outer size over its inner size) that must be 100 %. Firefox does not show
+  //    it: there only a CHANGE after the start is seen, and the participant is asked to press Ctrl+0 first.
+  // While the cover is up no key reaches the task. The trial during which it came up runs on underneath (its timing is
+  // jsPsych's) and is marked void: it is recorded, and the calibration fit does not use it. The next trial does not
+  // start before the cover is gone (SftWaitPlugin at the head of every trial and of every probe of part 3).
+  const DISP = cond.display;
+  const TXT = {
+    fs_gate: "<p>This test runs in full screen, with the browser's zoom at 100 %.</p><p>1. Press Ctrl and 0 together (on a Mac: Command and 0). That sets the zoom to 100 %.<br>2. Click the button below to switch to full screen.</p>"
+           + "<p>Please stay in full screen until the test says it is finished: do not press Esc, do not zoom, and do not switch to another window.</p>",
+    fs_button: "Go to full screen",
+    fs_lost: "<p>The test is no longer in full screen.</p><p>Click the button to go back to full screen. The test continues from there.</p>",
+    zoom_lost: "<p>The page is zoomed.</p><p>Press Ctrl and 0 together (on a Mac: Command and 0) to set the zoom back to 100 %. The test continues as soon as the zoom is back.</p>",
+    fs_unsupported: "This browser cannot show a page in full screen, which this test needs. Please use a current version of Chrome, Edge or Firefox on a computer.",
+    fb_void: "Interrupted: this trial does not count", saving: "Saving the data. Please do not close this window." };
+  const guard = { armed: false, active: false, shown: "", base: null, fs_exits: 0, zoom_events: 0, onTrip: null, el: null, timer: null };
+  const inFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+  const askFs = () => { const r = document.documentElement, f = r.requestFullscreen || r.webkitRequestFullscreen; return f ? Promise.resolve(f.call(r)).catch(() => {}) : Promise.resolve(); };
+  function zoomSeen() {                    // the zoom as far as the browser shows it; 1 = 100 %
+    const rw = window.outerWidth && window.innerWidth ? window.outerWidth / window.innerWidth : 1;
+    const rh = window.outerHeight && window.innerHeight ? window.outerHeight / window.innerHeight : 1;
+    // zoom changes both directions alike; a side panel or the browser's own bars change only one of them
+    return Math.min(rw, rh) > 1 ? Math.min(rw, rh) : Math.max(rw, rh) < 1 ? Math.max(rw, rh) : 1;
+  }
+  function zoomBad() {                     // "" = fine; otherwise what was seen
+    const tol = DISP.zoom_tolerance, vv = window.visualViewport ? window.visualViewport.scale : 1, b = guard.base;
+    if (Math.abs(vv - 1) > tol) return "pinch";
+    if (Math.abs(zoomSeen() - 1) > tol) return "zoom";
+    if (b && window.devicePixelRatio !== b.dpr) return "ratio";
+    if (b && inFs() && (Math.abs(window.innerWidth - b.w) > 1 || Math.abs(window.innerHeight - b.h) > 1)) return "size";
+    return "";
+  }
+  function showCover(why) {
+    guard.shown = why;
+    if (!guard.el) { guard.el = document.createElement("div"); guard.el.id = "guard"; }
+    if (!guard.el.isConnected) document.body.appendChild(guard.el);
+    if (!why) { guard.el.style.display = "none"; guard.el.innerHTML = ""; return; }
+    guard.el.innerHTML = `<div class='covertext'>${why === "fullscreen" ? TXT.fs_lost : TXT.zoom_lost}</div>`
+      + (why === "fullscreen" ? `<p><button id='fs-back' class='fsbtn'>${TXT.fs_button}</button></p>` : "");
+    guard.el.style.display = "flex";
+    const b = document.getElementById("fs-back");
+    if (b) b.addEventListener("click", () => askFs().then(() => setTimeout(guardCheck, 200)));
+  }
+  function guardCheck() {
+    if (!guard.armed) return;
+    const z = zoomBad();
+    const why = (DISP.require_fullscreen && !inFs()) ? "fullscreen" : z ? "zoom" : "";
+    if (why && !guard.active) {            // it has just been lost
+      guard.active = true;
+      if (why === "fullscreen") guard.fs_exits++; else guard.zoom_events++;
+      if (guard.onTrip) guard.onTrip(why);
+    }
+    if (why !== guard.shown) showCover(why);
+    if (!why) guard.active = false;
+    window.__guard = { active: guard.active, why, seen: z, fs_exits: guard.fs_exits, zoom_events: guard.zoom_events };   // test hook
+  }
+  guard.whenClear = () => new Promise(res => { const f = () => (guard.active ? setTimeout(f, 100) : res()); f(); });
+  function armGuard() {
+    guard.base = { dpr: window.devicePixelRatio, w: window.innerWidth, h: window.innerHeight };
+    guard.armed = true;
+    ["fullscreenchange", "webkitfullscreenchange"].forEach(n => document.addEventListener(n, guardCheck));
+    window.addEventListener("resize", guardCheck);
+    if (window.visualViewport) window.visualViewport.addEventListener("resize", guardCheck);
+    guard.timer = setInterval(guardCheck, DISP.poll_ms);
+    guardCheck();
+  }
+  hooks.end = () => { guard.armed = false; guard.active = false; clearInterval(guard.timer); if (guard.el) guard.el.style.display = "none"; };
+  // the zoom shortcuts a page may swallow; Ctrl/Cmd+0 (back to 100 %) is left alone. Under the cover no key reaches the task.
+  window.addEventListener("keydown", e => {
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && ["+", "-", "=", "_"].includes(e.key)) e.preventDefault();
+    if (guard.active) e.stopImmediatePropagation();
+  }, true);
+  window.addEventListener("keyup", e => { if (guard.active) e.stopImmediatePropagation(); }, true);
+  window.addEventListener("wheel", e => { if (e.ctrlKey) e.preventDefault(); }, { passive: false, capture: true });
+  ["gesturestart", "gesturechange"].forEach(n => window.addEventListener(n, e => e.preventDefault()));
+  // Which trial an interruption belongs to: `scope` is the trial (or, in part 3, the study or the probe) now running.
+  let scope = null;
+  guard.onTrip = why => { if (scope && !scope.void) scope.void = why; };
+  const hold = (then) => ({ type: SftWaitPlugin, until: () => guard.whenClear(), html: "", on_finish: () => { then(); } });   // never start under the cover
+
+  // ---- every answered probe is sent to Pavlovia at once (version 6; as online/grt_calib/experiment.js) ----
+  // Until version 5 the data left the browser once, at the end: a participant who closed the page, or whose last
+  // upload failed, left nothing. Now, after every probe of the task (and after each fit), the rows recorded so far are
+  // sent, always under the SAME file name (<experiment>_<id>_SESSION_<start>_trials.csv), so that the server keeps one
+  // file per session, each upload replacing the one before. Only rows that have a `task` are in it (questions,
+  // headphone check, probes, fits): the fixation and study displays in between are rows too and would make every upload
+  // six times as large; the complete file at the end has them all. The request is the one Pavlovia's own plugin makes
+  // for the final file (jspsych-7-pavlovia-2022.1.1.js, _uploadData: POST .../sessions/<token>/results with key and
+  // value), under the plugin's own condition: the experiment is RUNNING and this is not a pilot run. In a pilot run, or
+  // without Pavlovia, nothing is sent trial by trial; the complete file is offered for download at the end as before.
+  // One upload at a time; a trial that ends while one is on its way marks the data as newer and one more follows.
+  // A failed upload is counted and the next trial tries again with everything; it never stops the session.
+  const stamp = (() => { const d = new Date(), z = n => ("0" + n).slice(-2); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}_${z(d.getHours())}h${z(d.getMinutes())}.${z(d.getSeconds())}.${d.getMilliseconds()}`; })();
+  const saver = { busy: false, dirty: false, ok: 0, fail: 0, last_ms: null, last_rows: 0, last_error: "", current: Promise.resolve(false), key: null };
+  function saverReady() {
+    if (!cond.save.every_trial || !onPavlovia) return false;
+    const c = jsPsychPavlovia._config || {}, m = jsPsychPavlovia._serverMsg;
+    return !!(c.session && c.session.status === "OPEN" && c.experiment && c.experiment.status === "RUNNING" && !(m && m.has("__pilotToken")));
+  }
+  function saveNow() {
+    if (!saverReady()) return Promise.resolve(false);
+    if (saver.busy) { saver.dirty = true; return saver.current; }
+    saver.busy = true; saver.dirty = false;
+    const c = jsPsychPavlovia._config, t0 = performance.now();
+    if (!saver.key) saver.key = `${c.experiment.name}_${PID}_SESSION_${stamp}_trials.csv`;
+    const part = jsPsych.data.get().filterCustom(r => !!r.task), rows = part.count();
+    const form = new FormData(); form.append("key", saver.key); form.append("value", part.csv());
+    const url = c.pavlovia.URL + "/api/v2/experiments/" + c.gitlab.projectId + "/sessions/" + c.session.token + "/results";
+    saver.current = fetch(url, { method: "POST", mode: "cors", cache: "no-cache", credentials: "same-origin", redirect: "follow", referrerPolicy: "no-referrer", body: form })
+      .then(r => r.json()).then(j => { if (j && j.error) throw new Error(typeof j.error === "string" ? j.error : JSON.stringify(j.error)); saver.ok++; saver.last_rows = rows; saver.last_ms = Math.round(performance.now() - t0); return true; })
+      .catch(e => { saver.fail++; saver.last_error = String(e && e.message).slice(0, 120); return false; })
+      .then(ok => { saver.busy = false; return saver.dirty ? saveNow() : ok; });
+    return saver.current;
+  }
+  hooks.row = d => { if (d.task === "sft_calib" || d.task === "sft_dfp" || d.task === "sft_fit") saveNow(); };
+  window.__saver = saver;                  // test hook
+  // what every probe row says about the display and the uploads at the moment it ended
+  const stampRow = (d, voided) => Object.assign(d, { void: voided || "", fs_exits: guard.fs_exits, zoom_events: guard.zoom_events, zoom_seen: Math.round(zoomSeen() * 1000) / 1000,
+    fullscreen: inFs() ? 1 : 0, device_pixel_ratio: window.devicePixelRatio, viewport_w: window.innerWidth, viewport_h: window.innerHeight,
+    save_ok: saver.ok, save_fail: saver.fail, save_last_ms: saver.last_ms, save_last_rows: saver.last_rows, save_last_error: saver.last_error });
+
+  // ---- Prolific (version 6) ----
+  // A session that ran to its end and whose data are saved goes back to Prolific with the plan's completion code
+  // (cond.prolific.completion_code, set in the generator: every Prolific study has its own). A session that ends early
+  // (a requirement answered "no", the headphone check failed) is told to return the submission; it gets no code.
+  // If the plan has no code yet, the last page says so and the participant is not sent anywhere.
+  const PCODE = (cond.prolific && cond.prolific.completion_code) || "";
+  const prolificUrl = "https://app.prolific.com/submissions/complete?cc=" + encodeURIComponent(PCODE);
+  let completed = false;
+  hooks.done = () => {
+    if (!FROM_PROLIFIC || !completed || !PCODE) return;
+    window.__prolific = { url: prolificUrl };          // test hook
+    setTimeout(() => { leaving = true; window.location.href = prolificUrl; }, onPavlovia ? 0 : 1500);   // local run: the data file is on the page first
+  };
+  const endEarly = html => jsPsych.endExperiment(html + (FROM_PROLIFIC ? PROLIFIC_RETURN : ""));
 
   const timeline = [];
   if (onPavlovia) timeline.push({ type: jsPsychPavlovia, command: "init" });
@@ -208,7 +390,37 @@ loadJson("conditions.json").then(cond => {
   timeline.push(page(`<p>Welcome. This test takes about ${cond.minutes} minutes. It is for people whose <b>first language is English</b>.</p>
     <p><b>Please use wired headphones</b> (not Bluetooth or other wireless ones, which delay the sound), sit somewhere quiet, and use a computer with a keyboard (not a phone or tablet).</p>
     <p>Set the volume to a comfortable level now (it will not change during the test). Please do not change the screen brightness or switch on a night-light mode during the test.</p>
-    <p>Press the space bar to continue.</p>`));
+    <p>The test runs in full screen. Press the space bar to continue.</p>`));
+
+  // ---- the full-screen gate (version 6): nothing goes on until the page is in full screen and no zoom is seen ----
+  // The lab window is full screen. Here the participant is asked to reset the zoom (Ctrl+0) and to click a button
+  // (full screen needs a click). The reference values the guard compares with are read 400 ms after full screen is
+  // reached: the viewport takes a moment to grow.
+  timeline.push({ type: jsPsychHtmlKeyboardResponse, choices: "NO_KEYS", data: { task: "fsgate" },
+    stimulus: `${TXT.fs_gate}<p class='center'><button id='fs-go' class='fsbtn'>${TXT.fs_button}</button></p><p class='center' id='fs-msg' style='min-height:2.4em;color:#ffd27a'></p>`,
+    on_load: () => {
+      const t0 = performance.now(), root = document.documentElement;
+      let clicks = 0, done = false, timer = null;
+      if (DISP.require_fullscreen && !(root.requestFullscreen || root.webkitRequestFullscreen)) {
+        endEarly(`<p class='center'>${TXT.fs_unsupported}</p><p class='center'>Nothing has been recorded. Thank you for your interest.</p>`); return;
+      }
+      const pass = () => {
+        if (done || (DISP.require_fullscreen && !inFs())) return;
+        const m = document.getElementById("fs-msg");
+        if (zoomBad()) { if (m) m.innerHTML = TXT.zoom_lost.replace(/<\/?p>/g, " "); return; }
+        done = true; clearInterval(timer); if (m) m.textContent = "";
+        setTimeout(() => {
+          armGuard();
+          jsPsych.data.addProperties({ fs_gate_ms: Math.round(performance.now() - t0), fs_gate_clicks: clicks, dpr_start: guard.base.dpr, screen_w: window.screen.width, screen_h: window.screen.height });
+          window.__fsgate = null;
+          jsPsych.finishTrial({ zoom_seen: Math.round(zoomSeen() * 1000) / 1000 });
+        }, 400);
+      };
+      document.getElementById("fs-go").addEventListener("click", () => { clicks++; askFs().then(pass); });
+      timer = setInterval(pass, 300);      // also when full screen was reached another way, or once the zoom has been reset
+      const r = document.getElementById("fs-go").getBoundingClientRect();
+      window.__fsgate = { x: r.left + r.width / 2, y: r.top + r.height / 2 };      // test hook
+    } });
 
   // Two requirements (researcher 2026-12-07), asked and recorded; "no" to either ends the session before any trial.
   // English as a first language: the sounds to be told apart are English consonants. Wired headphones: wireless ones
@@ -216,7 +428,7 @@ loadJson("conditions.json").then(cond => {
   const ask = (name, html, sorry) => ({ type: jsPsychHtmlKeyboardResponse, stimulus: `<p class='center'>${html}</p><p class='center'>Press <b>Y</b> for yes or <b>N</b> for no.</p>`,
     choices: ["y", "n"], data: { task: "screen", question: name }, post_trial_gap: 300,
     on_finish: d => { const yes = String(d.response).toLowerCase() === "y"; jsPsych.data.addProperties({ [name]: yes ? 1 : 0 });
-                      if (!yes) jsPsych.endExperiment(`<p class='center'>${sorry}</p><p class='center'>Nothing has been recorded. Thank you for your interest.</p>`); } });
+                      if (!yes) endEarly(`<p class='center'>${sorry}</p><p class='center'>Nothing has been recorded. Thank you for your interest.</p>`); } });
   timeline.push(ask("native_english", "Is English your first language?", "This study is only for people whose first language is English, so the session ends here."));
   timeline.push(ask("wired_headphones", "Are you wearing wired headphones (connected by a cable, not Bluetooth or wireless)?", "This study needs wired headphones. Please come back to this page when you have a pair."));
   // Night-light filters (researcher 2026-12-17, DECISIONS 42): they change the colours after the page has drawn them and no
@@ -241,7 +453,7 @@ loadJson("conditions.json").then(cond => {
         return n >= HP_PASS ? "<p class='center'>Headphone check passed. Press the space bar to continue.</p>"
           : `<p class='center'>The headphone check did not pass (${n}/${cond.headphone_check.length}).</p><p class='center'>Please put on headphones, check that both sides work, and reload the page to try again. Press the space bar to end.</p>`;
       },
-      on_finish: () => { if (jsPsych.data.get().last(1).values()[0].hp_pass === 0) jsPsych.endExperiment("<p class='center'>Thank you.</p>"); } });
+      on_finish: () => { if (jsPsych.data.get().last(1).values()[0].hp_pass === 0) endEarly("<p class='center'>Thank you.</p>"); } });
   }
 
   // ---- one trial ----
@@ -249,6 +461,7 @@ loadJson("conditions.json").then(cond => {
     const base = { task: "sft_calib", phase: t.phase, dim: t.dim, trial: k + 1, row: t.row, is_match: t.is_match, x_planned: t.x_planned, x: t.x,
                    other: t.other, answer_same: t.answer_same, which: t.which, c1: t.c1, c2: t.c2, probe_col: t.probe_col,
                    snd_s1: t.snd_s1, snd_s2: t.snd_s2, probe_snd: t.probe_snd, seed_s1: String(t.seed_s1), seed_s2: String(t.seed_s2), seed_probe: String(t.seed_probe) };
+    timeline.push(hold(() => { scope = { void: "" }; }));          // the trial starts here: an interruption from now to the answer makes it void
     timeline.push(still(FIX, T.fix));
     timeline.push(still(stage(`<div class="patch left" style="background:${t.c1}"></div>`), T.colour));
     timeline.push(still(stage(`<div class="patch right" style="background:${t.c2}"></div>`), T.colour));
@@ -257,24 +470,26 @@ loadJson("conditions.json").then(cond => {
     timeline.push(still(FIX, T.fix));
     timeline.push({ type: SftProbePlugin, color: t.probe_col, audio: snd(t.file_probe), probe_ms: T.probe, window_ms: T.window, data: base,
                     on_start: () => { window.__probe = { phase: t.phase, dim: t.dim, row: t.row, trial: k + 1, answer_same: t.answer_same, x: t.x, other: t.other }; },   // test hook
-                    on_finish: d => { window.__probe = null; d.key = d.response; d.correct = d.response === null ? null : ((d.response === "y") === (d.answer_same === 1) ? 1 : 0); } });
+                    on_finish: d => { window.__probe = null; d.key = d.response; d.correct = d.response === null ? null : ((d.response === "y") === (d.answer_same === 1) ? 1 : 0);
+                                      stampRow(d, scope && scope.void); scope = null; } });
     if (feedback)
       timeline.push({ type: jsPsychHtmlKeyboardResponse, choices: "NO_KEYS", trial_duration: T.feedback,
                       stimulus: () => { const d = jsPsych.data.get().filter({ task: "sft_calib" }).last(1).values()[0];
-                                        return stage(`<div class='fixmark small'>${d.response === null ? "No response" : d.correct ? "Correct" : "Wrong"}</div>`); } });
+                                        return stage(`<div class='fixmark small'>${d.void ? TXT.fb_void : d.response === null ? "No response" : d.correct ? "Correct" : "Wrong"}</div>`); } });
   };
 
   // ---- the calibration fit, right after a dimension's calibration trials (SFT_WM_nochange_EN.py:349-361) ----
   // The trials the lab uses: the other dimension shows the studied item, not a match, answered, RT_MIN <= rt <= RT_MAX.
+  // Online also: not void (full screen or zoom was lost during the trial; version 6).
   // The fit is the lab's (adaptive_vawm_EN.fit_points) compiled to WebAssembly; it takes about a second, during which
   // the page shows the lab's "Calculating" line. A dimension whose fit cannot be run keeps the provisional levels.
   const PROV = cond.levels_provisional;
   const LV = { colour: { high: PROV.de_h, low: PROV.de_l, source: "provisional: not fitted" }, audio: { high: PROV.dp_h, low: PROV.dp_l, source: "provisional: not fitted" } };
   const runFit = dim => {
     const rows = jsPsych.data.get().filter({ task: "sft_calib", phase: "calib", dim }).values();
-    const use = rows.filter(r => r.other === "T" && !r.is_match && r.key !== null && r.rt / 1000 >= cond.rt_min_s && r.rt / 1000 <= cond.rt_max_s);
-    const same = rows.filter(r => r.other === "T" && r.is_match && r.key !== null);
-    const out = { task: "sft_fit", dim, n_used: use.length, false_alarm: same.length ? same.filter(r => r.key === "n").length / same.length : null,
+    const use = rows.filter(r => !r.void && r.other === "T" && !r.is_match && r.key !== null && r.rt / 1000 >= cond.rt_min_s && r.rt / 1000 <= cond.rt_max_s);
+    const same = rows.filter(r => !r.void && r.other === "T" && r.is_match && r.key !== null);
+    const out = { task: "sft_fit", dim, n_void: rows.filter(r => r.void).length, n_used: use.length, false_alarm: same.length ? same.filter(r => r.key === "n").length / same.length : null,
                   high: LV[dim].high, low: LV[dim].low, in_range: null, warnings: "[]", extra: "{}", source: "", fit_ms: null };
     const t0 = performance.now();
     try {
@@ -345,6 +560,9 @@ loadJson("conditions.json").then(cond => {
   const pushSet = (st, si) => {
     const fb = st.block === 0;
     const common = { task: "sft_dfp", block: st.block, set: st.set, snd_seed_s1: String(st.snd_seed_s1), snd_seed_s2: String(st.snd_seed_s2) };
+    // an interruption during the study makes all 16 probes of the set void (void_study = 1); one during a probe, that probe
+    let studyVoid = "";
+    timeline.push(hold(() => { scope = { void: "" }; studyVoid = ""; window.__study = `b${st.block}s${st.set}`; }));   // __study: test hook
     timeline.push(still(FIX, T.fix));
     timeline.push(still(stage(`<div class="patch left" style="background:${st.color1_target}"></div>`), T.colour));
     timeline.push(still(stage(`<div class="patch right" style="background:${st.color2_target}"></div>`), T.colour));
@@ -356,6 +574,7 @@ loadJson("conditions.json").then(cond => {
       const shown = () => { const R = resolved(si);
         return { targetCol: R[q.col_key], targetAud: R[q.snd_key], probe_file: lev === "A" ? q.file : q.files[R[`audio${i}_${lev}_foil`]],
                  col_de: q.col_level === "A" ? 0 : R[`color${ci}_${q.col_level}_de`], snd_dprime: lev === "A" ? 0 : R[`audio${i}_${lev}_dprime`] }; };
+      timeline.push(hold(() => { if (k === 0) { studyVoid = scope ? scope.void : ""; window.__study = null; } scope = { void: "" }; }));
       timeline.push(still(FIX, T.fix));
       timeline.push({ type: SftProbePlugin, color: () => shown().targetCol, audio: () => snd(shown().probe_file), probe_ms: T.probe, window_ms: T.window,
                       data: Object.assign({ probe: k + 1, plan_probe: q.probe, condition: q.condition, cond_name: q.cond_name, col_level: q.col_level, snd_level: q.snd_level,
@@ -363,10 +582,11 @@ loadJson("conditions.json").then(cond => {
                       on_start: () => { window.__probe = { phase: "dfp", dim: `b${st.block}s${st.set}`, row: q.probe, trial: k + 1, answer_same: q.answer_same, cond_name: q.cond_name }; },   // test hook
                       on_finish: d => { window.__probe = null; d.key = d.response; d.correct = d.response === null ? null : ((d.response === "y") === (d.answer_same === 1) ? 1 : 0);
                                         const R = resolved(si); SET_KEYS.forEach(key => { d[key] = R[key]; }); Object.assign(d, shown());
-                                        Object.assign(d, { dfp_de_h: DFP_LV.de_h, dfp_de_l: DFP_LV.de_l, dfp_dp_h: DFP_LV.dp_h, dfp_dp_l: DFP_LV.dp_l, levels_source: DFP_LV.source }); } });
+                                        Object.assign(d, { dfp_de_h: DFP_LV.de_h, dfp_de_l: DFP_LV.de_l, dfp_dp_h: DFP_LV.dp_h, dfp_dp_l: DFP_LV.dp_l, levels_source: DFP_LV.source });
+                                        stampRow(d, (scope && scope.void) || studyVoid); d.void_study = studyVoid ? 1 : 0; scope = null; } });
       if (fb)
         timeline.push({ type: jsPsychHtmlKeyboardResponse, choices: "NO_KEYS", trial_duration: T.feedback,
-                        stimulus: () => { const d = lastDfp(); return stage(`<div class='fixmark small'>${d.response === null ? "No response" : d.correct ? "Correct" : "Wrong"}</div>`); } });
+                        stimulus: () => { const d = lastDfp(); return stage(`<div class='fixmark small'>${d.void ? TXT.fb_void : d.response === null ? "No response" : d.correct ? "Correct" : "Wrong"}</div>`); } });
     });
   };
   if (dfpSets.length) {
@@ -385,9 +605,15 @@ loadJson("conditions.json").then(cond => {
     });
   }
 
-  if (onPavlovia) timeline.push({ type: jsPsychPavlovia, command: "finish" });
-  timeline.push({ type: jsPsychHtmlKeyboardResponse, choices: "NO_KEYS", trial_duration: 1500,
-                  stimulus: "<p class='center'>That is the end of the test. Thank you very much!</p>" });
+  // The last probe's own upload has to be through before the plugin sends the complete file and closes the session.
+  if (onPavlovia) timeline.push({ type: jsPsychHtmlKeyboardResponse, choices: "NO_KEYS", stimulus: `<p class='center'>${TXT.saving}</p>`,
+                                  on_load: () => { saver.current.then(() => jsPsych.finishTrial({ save_ok: saver.ok, save_fail: saver.fail })); } });
+  if (onPavlovia) timeline.push({ type: jsPsychPavlovia, command: "finish", participantId: PID });
+  // the data are saved: from here the session counts as completed (a Prolific participant is sent back after this page)
+  timeline.push({ type: jsPsychHtmlKeyboardResponse, choices: "NO_KEYS", trial_duration: FROM_PROLIFIC ? 3000 : 1500, on_start: () => { completed = true; },
+                  stimulus: "<p class='center'>That is the end of the test. Thank you very much!</p>"
+                    + (!FROM_PROLIFIC ? "" : PCODE ? `<p class='center'>You will now be taken back to Prolific. If that does not happen, use this link: <a href="${prolificUrl}" style="color:#9cf">${prolificUrl}</a></p>`
+                                                   : "<p class='center'>Your Prolific ID has been recorded. You can close this window and go back to Prolific.</p>") });
   window.__nTrials = nTotal;             // test hook
   jsPsych.run(timeline);
 });

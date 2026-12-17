@@ -1,11 +1,11 @@
 # sft_calib: the files to upload. `sha256sum -c MANIFEST.sha256` checks them; sizes in bytes are in the comment column.
 # Rewrite with: python online/check_pavlovia_deploy.py --write-manifest
-d57a530bc4f049450c5f9ff5c2aec1909dd069a30010e396119aa510efd53cd5  index.html
-# size 3459  index.html
-77c2248f2908ceea0384f0824ad79ee2f3eab5e206735079b186413d2c0e2705  experiment.js
-# size 35503  experiment.js
-0beabb0761fab0f4971ebb5183a9c2bdd30a71946ea5e64b2dd1e2bda3203f00  conditions.json
-# size 121430  conditions.json
+628af09904fde2488db41cc9bb627f23f7fc7045c4ec1e1785d5f12ff09d98c5  index.html
+# size 4113  index.html
+0f047328bd998ed90f000dd3cbdcfc1a83fdcd7daf6bfc200a46815dd3f8a8dc  experiment.js
+# size 55424  experiment.js
+37150876b21256d72958054e79597965faec685366307ed59f08aab1a424f2d5  conditions.json
+# size 121601  conditions.json
 2b5a14d24b4d34eae6fcdfa13fe5f16df4ec05751c1f69b6e88e063270fff664  js/jspsych.js
 # size 98520  js/jspsych.js
 fa82c872674d17a559d9a8930b4ad23dfaa51bbc8f51c3261c119b2eb164ec09  js/jspsych.css

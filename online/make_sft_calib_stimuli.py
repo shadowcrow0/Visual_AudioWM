@@ -103,6 +103,17 @@ STIM = os.path.join(OUT_MAIN, "stim")           # every sound is mixed here; the
 PAGE_FILES = ["experiment.js", "index.html", "js/jspsych.js", "js/jspsych.css", "js/plugin-html-keyboard-response.js",
               "js/plugin-audio-keyboard-response.js", "js/plugin-preload.js"]      # copied sft_calib -> sft_main, never edited there
 MINUTES = dict(sft_calib=25, sft_main=30)       # what the welcome page says
+# Plan version 6 (researcher, 2026-12-17, DECISIONS 43): what the online GRT page already had (make_grt_calib_stimuli.py,
+# the same three values; tests/test_sft_calib_online.py compares the two plans).
+REQUIRE_FULLSCREEN = True       # the session does not go on outside full screen: a cover with a button comes up until it is back
+ZOOM_TOLERANCE = 0.02           # the page counts as zoomed when its size differs from 100 % by more than this (where the browser lets the page see it)
+GUARD_POLL_MS = 400             # how often full screen and zoom are looked at, besides the browser's own events
+SAVE_EVERY_TRIAL = True         # after every answered probe the rows so far are sent to Pavlovia (one file per session, replaced each time)
+# Prolific: the completion code of the Prolific study that points at each project ("" = none yet). Every Prolific study
+# has its own code (Prolific shows it when the study is set up with "I'll redirect them using a URL"). A participant whose
+# link carries PROLIFIC_PID is sent to https://app.prolific.com/submissions/complete?cc=<code> once the data are saved;
+# with no code here the last page only says that the ID was recorded. After changing a code: rebuild, pack, manifests, push.
+PROLIFIC_COMPLETION_CODE = dict(sft_calib="", sft_main="")
 LAB_SCRIPT = os.path.join(ROOT, "SFT_WM_nochange_EN.py")
 WANTED = ("N_PER_LEVEL", "P_MATCH", "N_WARMUP", "N_FILLER", "RT_MIN", "RT_MAX", "RESP_WINDOW", "OTHER_TARGETS_CHANGE",
           "PROV_DE_H", "PROV_DE_L", "PROV_DPRIME_H", "PROV_DPRIME_L", "SND_SNR_DB", "COND", "PROBES_PER_SET", "N_PRACTICE_SETS")
@@ -363,15 +374,19 @@ def main():
     snr_pilot.STIM = STIM
     hp = snr_pilot.headphone_check(np.random.default_rng(PLAN_SEED + 1))
     # ---- the two plans: the same calibration; only sft_main has the main task (`dfp`) ----
-    common = dict(version=5, built="2026-12-17", plan_seed=PLAN_SEED, snr_db=snr,
+    common = dict(version=6, built="2026-12-17", plan_seed=PLAN_SEED, snr_db=snr,
+                  display=dict(require_fullscreen=REQUIRE_FULLSCREEN, zoom_tolerance=ZOOM_TOLERANCE, poll_ms=GUARD_POLL_MS), save=dict(every_trial=SAVE_EVERY_TRIAL),
                   n_warmup=N_WARMUP_ONLINE, n_warmup_lab=K["N_WARMUP"], n_per_level=N_PER_LEVEL_ONLINE, n_per_level_lab=K["N_PER_LEVEL"], levels=dict(colour=list(LEVELS_COLOUR), audio=list(LEVELS_AUDIO)),
                   timing_ms=dict(fix=300, colour=1000, sound=1000, probe=1000, window=int(K["RESP_WINDOW"] * 1000), feedback=800),
                   rt_min_s=K["RT_MIN"], rt_max_s=K["RT_MAX"], trials=rows, fit=fit,
                   levels_provisional=dfp_levels)           # what a dimension keeps when its fit cannot be run
     dfp = dict(de_grid=de_grid(), n_practice_sets=N_DFP_PRACTICE_SETS, n_sets=N_DFP_SETS, probes_per_set=K["PROBES_PER_SET"],
                conditions={str(k): v[0] for k, v in K["COND"].items()}, bundle_groups=dfp_groups, sets=dfp_sets)
-    plans = dict(sft_calib=dict(design="sft_calib", minutes=MINUTES["sft_calib"], **common, headphone_check=hp),
-                 sft_main=dict(design="sft_main", minutes=MINUTES["sft_main"], **common, dfp=dfp, headphone_check=hp))
+    for code in PROLIFIC_COMPLETION_CODE.values():
+        if not all(ch.isalnum() for ch in code):
+            raise SystemExit(f"PROLIFIC_COMPLETION_CODE {code!r}: a Prolific completion code is letters and digits only")
+    plans = dict(sft_calib=dict(design="sft_calib", minutes=MINUTES["sft_calib"], prolific=dict(completion_code=PROLIFIC_COMPLETION_CODE["sft_calib"]), **common, headphone_check=hp),
+                 sft_main=dict(design="sft_main", minutes=MINUTES["sft_main"], prolific=dict(completion_code=PROLIFIC_COMPLETION_CODE["sft_main"]), **common, dfp=dfp, headphone_check=hp))
     for out, name in ((OUT_CALIB, "sft_calib"), (OUT_MAIN, "sft_main")):
         with open(os.path.join(out, "conditions.json"), "w", encoding="utf-8") as f:
             json.dump(plans[name], f, indent=1)

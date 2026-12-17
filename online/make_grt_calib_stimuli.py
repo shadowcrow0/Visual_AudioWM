@@ -61,11 +61,12 @@ LAB_SCRIPT = os.path.join(ROOT, "GRTv3_ada_EN.py")
 LUT_JSON = os.path.join(ROOT, "agrt_colour_lut.json")
 
 DESIGN = "grt_calib"
-VERSION = 6                     # 1: 6 samples per level in rotation, no answer limit, no questions. 2: 3 at random, 2 s limit, two yes/no questions.
+VERSION = 7                     # 1: 6 samples per level in rotation, no answer limit, no questions. 2: 3 at random, 2 s limit, two yes/no questions.
                                 # 3: the answer is given with the mouse (start circle, trajectory recorded, 2.5 s limit), mouse required
                                 # 4: mouse practice trials first, full screen and 100 % zoom required, every trial sent to Pavlovia at once
                                 # 5: the Psi arithmetic of psi.js runs in WebAssembly (same procedure, same numbers to 1e-13; the same bits in every browser)
                                 # 6: one more yes/no question before the session: night-light / blue-light filters switched off
+                                # 7: Prolific: the link's PROLIFIC_PID / STUDY_ID / SESSION_ID are recorded, and a finished session goes back with the completion code
 BUILT = "2026-12-17"            # a fixed date keeps conditions.json reproducible
 PLAN_SEED = 20261206            # headphone-check order only; the trial order is drawn in the browser and logged
 N_PER_LEVEL = 3
@@ -87,6 +88,9 @@ MOUSE_MIN_INTERVAL_MS = 4       # samples closer in time than this are dropped (
 REQUIRE_FULLSCREEN = True       # the session does not go on outside full screen: a cover with a button comes up until it is back
 ZOOM_TOLERANCE = 0.02           # the page counts as zoomed when its size differs from 100 % by more than this (where the browser lets the page see it)
 GUARD_POLL_MS = 400             # how often full screen and zoom are looked at, besides the browser's own events
+# Prolific: the completion code of the Prolific study that points at this project ("" = none yet; letters and digits). Every
+# Prolific study has its own. With no code the last page only says that the ID was recorded. After changing it: rebuild, manifest, push.
+PROLIFIC_COMPLETION_CODE = ""
 SAVE_EVERY_TRIAL = True         # after every working-memory trial the data so far are sent to Pavlovia (one file per session, replaced each time)
 # Pixels per degree in the lab window. The program uses units='deg' with monitor 'testMonitor' (GRTv3_ada_EN.py:220-223).
 # PsychoPy converts with the monitor's stored width, distance and pixel count; for an untouched testMonitor those are
@@ -370,6 +374,7 @@ def plan_static(ns):
         practice=dict(n=C["N_MOUSE_PRACTICE"], k_lo=0, k_hi=len(col.x) - 1),
         display=dict(require_fullscreen=REQUIRE_FULLSCREEN, zoom_tolerance=ZOOM_TOLERANCE, poll_ms=GUARD_POLL_MS),
         save=dict(every_trial=SAVE_EVERY_TRIAL),
+        prolific=dict(completion_code=PROLIFIC_COMPLETION_CODE),
         timing=timing, geometry=geometry,
         psi=dict(lapse=C["LAPSE"], delta=float(col.delta), overall_acc=C["OVERALL_ACC"], wasm_sha256=psi_wasm_sha256(),
                  colour=dim(col, [-ns["_ARC_LIM"], ns["_ARC_LIM"]]), sound=dim(snd, [-C["SNR_LIM"], C["SNR_LIM"]])),

@@ -35,6 +35,18 @@ const ORDER_SEED = params.get("order_seed") ? (parseInt(params.get("order_seed")
 const HP_PASS = 5;
 const BAD_IDS = ["", "test", "anon", "participant", "id", "xx"];
 const onPavlovia = typeof jsPsychPavlovia !== "undefined";
+// ---- Prolific (version 7; researcher, 2026-12-17, DECISIONS 43; the same as online/sft_calib/experiment.js) ----
+// A study link from Prolific carries  ?PROLIFIC_PID={{%PROLIFIC_PID%}}&STUDY_ID={{%STUDY_ID%}}&SESSION_ID={{%SESSION_ID%}} .
+// The page records the three values and, once the session is finished and saved, sends the participant back with the
+// plan's completion code (cond.prolific). A participant who did not come from Prolific has none of them and sees no difference.
+const PROLIFIC = { pid: params.get("PROLIFIC_PID") || "", study: params.get("STUDY_ID") || "", session: params.get("SESSION_ID") || "" };
+const FROM_PROLIFIC = PROLIFIC.pid !== "";
+const PROLIFIC_RETURN = "<p class='center'>To end your participation, please go back to Prolific and <b>return your submission</b> (\"Stop without completing\").</p>";
+// Pavlovia's plugin asks "leave this page?" on every unload and never takes that question back (its _finish removes a
+// listener it did not keep). Once the data are saved and the page itself sends the participant on, the question is
+// wrong: this listener is registered first and silences the others from then on.
+let leaving = false;
+window.addEventListener("beforeunload", e => { if (leaving) e.stopImmediatePropagation(); }, true);
 
 // ---- self-check: say what is wrong instead of showing an empty page (as in online/calib_pilot/experiment.js) ----
 function fatal(what) {
@@ -80,7 +92,7 @@ const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
 Promise.resolve(participantId()).then(who => {
   const PID = who.participant;
   window.__pid = PID;                    // test hook
-  const hooks = { row: null, end: null };   // filled in once the plan has arrived (the saver and the full-screen guard live there)
+  const hooks = { row: null, end: null, done: null };   // filled in once the plan has arrived (the saver, the full-screen guard, the return to Prolific)
   const jsPsych = initJsPsych({
     on_data_update: d => { if (hooks.row) hooks.row(d); },
     on_finish: () => {
@@ -94,6 +106,7 @@ Promise.resolve(participantId()).then(who => {
         a.textContent = "Download the data file"; a.style.cssText = "display:block;color:#cfe6ff;font-size:24px;margin:40px";
         document.body.appendChild(a);
       }
+      if (hooks.done) hooks.done();          // back to Prolific, if the session came from there and ran to its end
     }
   });
   window.jsPsychInstance = jsPsych;      // test hook
@@ -273,11 +286,27 @@ Promise.resolve(participantId()).then(who => {
     hooks.row = d => { if (d.task === "wm") saveNow(); };
     window.__saver = saver;                  // test hook
 
+    // ---- Prolific (version 7) ----
+    // A session that ran to its end and whose data are saved goes back to Prolific with the plan's completion code
+    // (set in the generator: every Prolific study has its own). A session that ends early (a requirement answered "no",
+    // no mouse, the headphone check failed) is told to return the submission; it gets no code. If the plan has no code
+    // yet, the last page says so and the participant is not sent anywhere.
+    const PCODE = (cond.prolific && cond.prolific.completion_code) || "";
+    const prolificUrl = "https://app.prolific.com/submissions/complete?cc=" + encodeURIComponent(PCODE);
+    let completed = false;
+    hooks.done = () => {
+      if (!FROM_PROLIFIC || !completed || !PCODE) return;
+      window.__prolific = { url: prolificUrl };          // test hook
+      setTimeout(() => { leaving = true; window.location.href = prolificUrl; }, onPavlovia ? 0 : 1500);   // local run: the data file is on the page first
+    };
+    const endEarly = html => jsPsych.endExperiment(html + (FROM_PROLIFIC ? PROLIFIC_RETURN : ""));
+
     jsPsych.data.addProperties({ native_english: "", wired_headphones: "", night_light_off: "", uses_mouse: "", mouse_check_ms: "", mouse_check_refused: "",
                                  fs_gate_ms: "", fs_gate_clicks: "", dpr_start: "", screen_w: "", screen_h: "" });
     jsPsych.data.addProperties({ participant: PID, id_source: who.id_source, design: cond.design, version: cond.version, built: cond.built,
                                  order_seed: String(ORDER_SEED), test_maxtrials: MAX_TRIALS === null ? "" : MAX_TRIALS, test_speed: SPEED === 1 ? "" : SPEED,
-                                 user_agent: navigator.userAgent, psi_engine: GrtPsi.engine + ":" + GrtPsi.WASM_SHA256.slice(0, 12) });
+                                 user_agent: navigator.userAgent, psi_engine: GrtPsi.engine + ":" + GrtPsi.WASM_SHA256.slice(0, 12),
+                                 prolific_pid: PROLIFIC.pid, prolific_study_id: PROLIFIC.study, prolific_session_id: PROLIFIC.session });
 
     // ---- sounds: which pre-mixed sample plays ----
     // The lab mixes a new noise sample for every presentation. Here each signed level has a fixed set (3 samples) and
@@ -680,7 +709,7 @@ Promise.resolve(participantId()).then(who => {
         const t0 = performance.now(), root = document.documentElement;
         let clicks = 0, done = false, timer = null;
         if (DISP.require_fullscreen && !(root.requestFullscreen || root.webkitRequestFullscreen)) {
-          jsPsych.endExperiment(`<p class='center'>${esc(cond.text.fs_unsupported)}</p><p class='center'>Nothing has been recorded. Thank you for your interest.</p>`); return;
+          endEarly(`<p class='center'>${esc(cond.text.fs_unsupported)}</p><p class='center'>Nothing has been recorded. Thank you for your interest.</p>`); return;
         }
         const pass = () => {
           if (done || (DISP.require_fullscreen && !inFs())) return;
@@ -707,7 +736,7 @@ Promise.resolve(participantId()).then(who => {
     const ask = (name, html, sorry) => ({ type: jsPsychHtmlKeyboardResponse, stimulus: `<p class='center'>${html}</p><p class='center'>Press <b>Y</b> for yes or <b>N</b> for no.</p>`,
       choices: ["y", "n"], data: { task: "screen", question: name }, post_trial_gap: 300,
       on_finish: d => { const yes = String(d.response).toLowerCase() === "y"; jsPsych.data.addProperties({ [name]: yes ? 1 : 0 });
-                        if (!yes) jsPsych.endExperiment(`<p class='center'>${sorry}</p><p class='center'>Nothing has been recorded. Thank you for your interest.</p>`); } });
+                        if (!yes) endEarly(`<p class='center'>${sorry}</p><p class='center'>Nothing has been recorded. Thank you for your interest.</p>`); } });
     timeline.push(ask("native_english", cond.text.ask_native, cond.text.sorry_native));
     timeline.push(ask("wired_headphones", cond.text.ask_wired, cond.text.sorry_wired));
     // version 6: night-light filters change the colours after the page has drawn them and no page can see them: asked, recorded
@@ -721,7 +750,7 @@ Promise.resolve(participantId()).then(who => {
     const fine = window.matchMedia ? (window.matchMedia("(any-pointer: fine)").matches && window.matchMedia("(any-hover: hover)").matches) : true;
     jsPsych.data.addProperties({ pointer_fine: fine ? 1 : 0 });
     if (!fine) timeline.push({ type: jsPsychHtmlKeyboardResponse, choices: "NO_KEYS", stimulus: "", trial_duration: 10,
-                               on_finish: () => jsPsych.endExperiment(`<p class='center'>${cond.text.no_pointer}</p><p class='center'>Nothing has been recorded. Thank you for your interest.</p>`) });
+                               on_finish: () => endEarly(`<p class='center'>${cond.text.no_pointer}</p><p class='center'>Nothing has been recorded. Thank you for your interest.</p>`) });
     timeline.push(ask("uses_mouse", cond.text.ask_mouse, cond.text.sorry_mouse));
     timeline.push({ type: jsPsychHtmlKeyboardResponse, choices: "NO_KEYS", data: { task: "mousecheck" },
       stimulus: `<p class='center'>${cond.text.mouse_check}</p><p class='center' id='mc-msg' style='min-height:2.4em;color:#ffd27a'></p>
@@ -765,7 +794,7 @@ Promise.resolve(participantId()).then(who => {
           return n >= HP_PASS ? "<p class='center'>Headphone check passed. Press the space bar to continue.</p>"
             : `<p class='center'>The headphone check did not pass (${n}/${cond.headphone_check.length}).</p><p class='center'>Please put on headphones, check that both sides work, and reload the page to try again. Press the space bar to end.</p>`;
         },
-        on_finish: () => { if (jsPsych.data.get().last(1).values()[0].hp_pass === 0) jsPsych.endExperiment("<p class='center'>Thank you.</p>"); } });
+        on_finish: () => { if (jsPsych.data.get().last(1).values()[0].hp_pass === 0) endEarly("<p class='center'>Thank you.</p>"); } });
     }
 
     // instruction_normal: the lab's text with the session's structure reworded and the lab's mouse wording for the answer
@@ -783,8 +812,11 @@ Promise.resolve(participantId()).then(who => {
     if (onPavlovia) timeline.push({ type: jsPsychHtmlKeyboardResponse, choices: "NO_KEYS", stimulus: `<p class='center'>${esc(cond.text.saving)}</p>`,
                                     on_load: () => { saver.current.then(() => jsPsych.finishTrial({ save_ok: saver.ok, save_fail: saver.fail })); } });
     if (onPavlovia) timeline.push({ type: jsPsychPavlovia, command: "finish", participantId: PID });
-    timeline.push({ type: jsPsychHtmlKeyboardResponse, choices: "NO_KEYS", trial_duration: 1500,
-                    stimulus: "<p class='center'>That is the end of the session. Thank you very much!</p>" });
+    // the data are saved: from here the session counts as completed (a Prolific participant is sent back after this page)
+    timeline.push({ type: jsPsychHtmlKeyboardResponse, choices: "NO_KEYS", trial_duration: FROM_PROLIFIC ? 3000 : 1500, on_start: () => { completed = true; },
+                    stimulus: "<p class='center'>That is the end of the session. Thank you very much!</p>"
+                      + (!FROM_PROLIFIC ? "" : PCODE ? `<p class='center'>You will now be taken back to Prolific. If that does not happen, use this link: <a href="${prolificUrl}" style="color:#cfe6ff">${prolificUrl}</a></p>`
+                                                     : "<p class='center'>Your Prolific ID has been recorded. You can close this window and go back to Prolific.</p>") });
     jsPsych.run(timeline);
   }).catch(e => {
     // anything not already reported by fatal(): show it, a blank page tells the participant and the researcher nothing
