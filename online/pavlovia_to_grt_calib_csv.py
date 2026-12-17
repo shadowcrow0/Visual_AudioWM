@@ -36,15 +36,22 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
+sys.path.insert(0, ROOT)
 from pavlovia_to_perception_csv import val, write_if_same_or_new  # noqa: E402   (same rules for null cells and for never overwriting a session)
+import mouse_measures  # noqa: E402   (the trajectory measures: the lab program computes them with the same function)
 
 PLAN = os.path.join(HERE, "grt_calib", "conditions.json")
+SLOTS = ["UR", "UL", "BL", "BR"]                                  # the lab's NAMES, the order of POS
+MT_COLS = [k if k.startswith("mt_") else "mt_" + k for k in mouse_measures.columns({s_: None for s_ in SLOTS})]
 LAB_COLS = ["participant", "expName", "phase", "is_practice", "trial_i", "colour_arc_lo", "colour_arc_hi", "snr_hi", "snr_lo",
             "quad_content", "time_perm", "target_serial", "studyUR", "studyUL", "studyBL", "studyBR",
             "mask_dur", "mask_visual", "mask_audio", "mask_vis_seed", "mask_noise_seed", "mask_noise_db", "mask_noise_rms", "mask_ref_rms", "snd_mask",
             "cue_valid", "relation", "relation_name", "target_item", "cued_item", "target_quad", "cue_idx", "cue_color", "cue_audi",
             "target_snr", "cued_snr", "POS_cue", "target_pos",
             "opt_perm", "pressed_key", "chosen_slot", "chosen_item", "outcome", "err_rel", "err_rel_name", "is_correct", "rt",
+            # the mouse answer, as the lab program writes it (GRTv3_ada_EN.py, RESPONSE_MODE 'mouse'): the trajectory in deg and s,
+            # then mouse_measures.columns() with the prefix mt_
+            "response_mode", "mt_x", "mt_y", "mt_t", "mt_clicks_outside", "init_limit_s", "init_late"] + MT_COLS + [
             "snd_item0", "snd_item1", "snd_item2", "snd_item3", "snd_probe", "adapt_x", "adapt_resp", "adapt_corr",
             "psi_col_alpha", "psi_col_beta", "psi_snd_alpha", "psi_snd_beta",
             "final_colour_arc_lo", "final_colour_arc_hi", "final_snr_hi", "final_snr_lo", "snr_token", "snr_lim"]
@@ -55,8 +62,11 @@ ONLINE_COLS = ["block_trial", "adapt_index", "colour_hex_lo", "colour_hex_hi",
                "px_per_deg", "viewport_w", "viewport_h", "fullscreen", "device_pixel_ratio",
                "audio_sample_rate", "audio_base_latency", "audio_output_latency",
                "onsets_ms", "late_max_ms", "frame_gap_max_ms", "hidden_during_trial", "time_elapsed", "order_seed", "source",
-               "resp_limit_s", "native_english", "wired_headphones"]      # version 2: the answer limit and the two yes/no questions
-EXP_NAME = "GRTv3_ada"            # expName of the lab program (GRTv3_ada_EN.py:53); `source` says the row is from the online page
+               "resp_limit_s", "native_english", "wired_headphones",      # version 2: the answer limit and the two yes/no questions
+               # version 3, the mouse: what only the page knows
+               "mt_init_ms", "mt_start_wait_ms", "mt_start_ignored", "mt_paint_delay_ms", "pointer_type", "uses_mouse", "pointer_fine",
+               "mouse_check_ms", "mouse_check_refused"]
+EXP_NAME = "GRTv3_ada"            # expName of the lab program (GRTv3_ada_EN.py:55); `source` says the row is from the online page
 SUFFIX = "_grt_calib_online"
 
 
@@ -106,7 +116,7 @@ def replay(rows, finals):
             out["max_abs_alpha_diff"] = max(out["max_abs_alpha_diff"], abs(a - float(r["psi_alpha"])))
             out["max_rel_beta_diff"] = max(out["max_rel_beta_diff"], abs(b - float(r["psi_beta"])) / b)
     lams = agrt.estimateLambda()
-    (c_lo, c_hi), (s_lo, s_hi) = agrt.estimateGRTintensities(ns["OVERALL_ACC"], lams)          # GRTv3_ada_EN.py:2400-2408
+    (c_lo, c_hi), (s_lo, s_hi) = agrt.estimateGRTintensities(ns["OVERALL_ACC"], lams)          # GRTv3_ada_EN.py:2461-2469
     arc = ns["_LUT_ARC"]
     c_lo, c_hi = (float(np.clip(v, arc[0], arc[-1])) for v in (c_lo, c_hi))
     s_lo, s_hi = (float(np.clip(v, -ns["SNR_LIM"], ns["SNR_LIM"])) for v in (s_lo, s_hi))
@@ -180,7 +190,10 @@ def convert(path, new_id=None, force=False, do_replay=True, outdir=None, plot_pa
         s = files[file]
         return f"{plan['sound']['token']}|{s['db']:+.2f}dB|seed={s['seed']}|{file}"            # the form of snr_runtime.py:149
 
-    out, bad = [], []
+    out, bad, bad_init = [], [], []
+    targets = dict(zip(SLOTS, [tuple(c) for c in P]))             # option centres in degrees
+    if plan["geometry"]["names"] != SLOTS:
+        raise SystemExit("the plan's option order is not UR, UL, BL, BR")
     for r in wm:
         for tag in ("item0", "item1", "item2", "item3", "probe"):                             # what the page logged must be what the plan says the file is
             s = files.get(r[f"{tag}_file"])
@@ -197,12 +210,25 @@ def convert(path, new_id=None, force=False, do_replay=True, outdir=None, plot_pa
                    rt=None if val(r["rt"]) is None else float(r["rt"]) / 1000.0,              # the lab writes seconds
                    cue_audi=r["probe_file"], POS_cue=pos(int(r["cue_idx"])), target_pos=pos(int(r["target_quad"])),
                    snd_probe=summary(r["probe_file"]),
-                   snd_mask=None if m is None else f"ssn|{m['db']:+.2f}dB|seed={m['seed']}|{r['mask_file']}|scale={m['scale']:.3f}")   # GRTv3_ada_EN.py:919
+                   snd_mask=None if m is None else f"ssn|{m['db']:+.2f}dB|seed={m['seed']}|{r['mask_file']}|scale={m['scale']:.3f}")   # GRTv3_ada_EN.py:938
         for i in range(4):
             row[f"snd_item{i}"] = summary(r[f"item{i}_file"]) if r[f"item{i}_file"] in files else None
+        # ---- the mouse trajectory: pixels and ms on the page -> degrees and seconds, then the lab's measures ----
+        ppd = float(r["px_per_deg"])
+        mx, my, mt = (json.loads(r[k]) for k in ("mt_x", "mt_y", "mt_t"))
+        xd, yd, ts = [v / ppd for v in mx], [v / ppd for v in my], [v / 1000.0 for v in mt]
+        mm = mouse_measures.measures(xd, yd, ts, targets, val(r["chosen_slot"]))
+        row.update(mt_x=json.dumps([round(v, 3) for v in xd]), mt_y=json.dumps([round(v, 3) for v in yd]), mt_t=json.dumps([round(v, 4) for v in ts]))
+        row.update({(k if k.startswith("mt_") else "mt_" + k): v for k, v in mm.items()})
+        page_init = val(r["mt_init_ms"])                           # the page's own figure, used for its reminder: must be the same event
+        if (page_init is None) != (mm["init_time"] is None) or (page_init is not None and abs(float(page_init) / 1000.0 - mm["init_time"]) > 0.002):
+            bad_init.append(f"trial_i {r['trial_i']}: page {page_init} ms, measures {mm['init_time']}")
         out.append(row)
     if bad:
         raise SystemExit(f"{path}: {len(bad)} sound(s) in the data are not the plan's (first: {bad[0]}). The page ran on other bundles than this repository's.")
+
+    if bad_init:
+        raise SystemExit(f"{path}: the start of the movement differs between the page and mouse_measures on {len(bad_init)} trials (first: {bad_init[0]})")
 
     last = wm[-1]
     finals = {k: last[k] for k in ("psi_col_alpha", "psi_col_beta", "psi_snd_alpha", "psi_snd_beta", "final_colour_arc_lo", "final_colour_arc_hi", "final_snr_hi", "final_snr_lo")
@@ -223,7 +249,13 @@ def convert(path, new_id=None, force=False, do_replay=True, outdir=None, plot_pa
         if not b:
             return None
         ans = [r for r in b if r["adapt_resp"] is not None]
-        return dict(n_trials=len(b), n_answered=len(ans), n_no_response=len(b) - len(ans), correct=sum(r["is_correct"] == "True" for r in b), median_rt=med([r["rt"] for r in ans]),
+        num = lambda k: [r[k] for r in ans if r[k] is not None]                               # noqa: E731
+        mouse = dict(median_init_time=med(num("mt_init_time")), median_hesitation=med(num("mt_hesitation")), median_pause_time=med(num("mt_pause_time")),
+                     median_MAD=med(num("mt_MAD")), changed_mind=sum(r["mt_changed_mind"] == 1 for r in ans), init_late=sum(int(float(r["init_late"])) for r in b),
+                     median_samples_per_s=med(num("mt_hz")),
+                     median_start_wait_ms=med([float(r["mt_start_wait_ms"]) for r in b if r["mt_start_wait_ms"] is not None]),
+                     clicks_outside=sum(int(float(r["mt_clicks_outside"])) for r in b))
+        return dict(mouse=mouse, n_trials=len(b), n_answered=len(ans), n_no_response=len(b) - len(ans), correct=sum(r["is_correct"] == "True" for r in b), median_rt=med([r["rt"] for r in ans]),
                     distinct_levels=len({abs(float(r["adapt_x"])) for r in b}), psi_alpha=float(b[-1]["psi_alpha"]), psi_beta=float(b[-1]["psi_beta"]))
 
     is_test = any(val(first.get(k)) is not None for k in ("test_maxtrials", "test_speed"))
@@ -236,6 +268,7 @@ def convert(path, new_id=None, force=False, do_replay=True, outdir=None, plot_pa
                 final={k: fnum(k) for k in ("psi_col_alpha", "psi_col_beta", "psi_snd_alpha", "psi_snd_beta", "final_colour_arc_lo", "final_colour_arc_hi", "final_snr_hi", "final_snr_lo")},
                 final_colour_hex=None if rep is None else [rep["agrt_py"]["final_colour_hex_lo"], rep["agrt_py"]["final_colour_hex_hi"]],
                 screening=dict(native_english=val(first.get("native_english")), wired_headphones=val(first.get("wired_headphones")),
+                               uses_mouse=val(first.get("uses_mouse")), pointer_fine=val(first.get("pointer_fine")), mouse_check_refused=val(first.get("mouse_check_refused")),
                                resp_limit_s=val(first.get("resp_limit_s"))),
                 headphone_check=dict(correct=sum(int(float(val(r["correct"]) or 0)) for r in hp), n=len(hp)),
                 display=dict(px_per_deg=sorted({float(r["px_per_deg"]) for r in wm}), px_per_deg_lab=plan["geometry"]["px_per_deg_lab"],
@@ -268,6 +301,10 @@ def convert(path, new_id=None, force=False, do_replay=True, outdir=None, plot_pa
         b = summ[key]
         if b:
             print(f"  {name}: Psi alpha {b['psi_alpha']:+.2f}  beta {b['psi_beta']:.2f}   correct {b['correct']}/{b['n_trials']}   {b['distinct_levels']} distinct levels   median RT {b['median_rt']:.2f} s")
+            mo = b["mouse"]; f3 = lambda v: "-" if v is None else f"{v:.2f}"                 # noqa: E731
+            print(f"      mouse: start of movement {f3(mo['median_init_time'])} s, pauses {f3(mo['median_pause_time'])} s, hesitation {f3(mo['median_hesitation'])} s (medians); "
+                  f"largest deviation {f3(mo['median_MAD'])} deg; first headed elsewhere {mo['changed_mind']}/{b['n_answered']}; late starts {mo['init_late']}; "
+                  f"{f3(mo['median_samples_per_s'])} samples/s")
     if finals:
         print(f"  levels for the main task: colour arc {fnum('final_colour_arc_lo'):+.2f} / {fnum('final_colour_arc_hi'):+.2f} dE00"
               + (f" ({summ['final_colour_hex'][0]}, {summ['final_colour_hex'][1]})" if rep else "") + f";  SNR hi {fnum('final_snr_hi'):+.2f} / lo {fnum('final_snr_lo'):+.2f} dB")

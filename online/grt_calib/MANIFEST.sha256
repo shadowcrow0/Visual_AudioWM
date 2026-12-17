@@ -2,10 +2,10 @@
 # Rewrite with: python online/check_pavlovia_deploy.py --write-manifest
 99af08e93f2743ff6f14b6e91232d22e73f23bf5e2859e916ba41b06c6175fb2  index.html
 # size 3716  index.html
-09ee4b85146464e9cd00420442fc25be1b1ce9214c30e91e7e0d6a8c5e0e3162  experiment.js
-# size 35547  experiment.js
-3313c09ba80fec1e0e7e98051dcb22118271d015bb22e815f6133573ef93304f  conditions.json
-# size 89381  conditions.json
+2424210716a51caa16897b751e51a8afea033a3a0727d89b314e449203f74b55  experiment.js
+# size 42741  experiment.js
+846d767ca8236e0b2edd35d510eee54dcaed1e8944c85781ed536b6b5a8f22c5  conditions.json
+# size 90357  conditions.json
 2b5a14d24b4d34eae6fcdfa13fe5f16df4ec05751c1f69b6e88e063270fff664  js/jspsych.js
 # size 98520  js/jspsych.js
 fa82c872674d17a559d9a8930b4ad23dfaa51bbc8f51c3261c119b2eb164ec09  js/jspsych.css
@@ -22,8 +22,8 @@ dbac44b11833b504ffcedd3b0a48982e914ef725a2ed32e79b93c5c682206d1e  bundles/stim_f
 # size 2149441  bundles/stim_fix.json
 bbf1a922d58dea38cd7e0cd7c8e73481230d899e93f6144b76142b1150141581  bundles/stim_hp.json
 # size 4234951  bundles/stim_hp.json
-a914a8f2ed312f43d7491d10d14b78326f524a05722ec67b78472144561c3f42  bundles/stim_img.json
-# size 62957  bundles/stim_img.json
+87c1f772ac84741fdc0039566e623ba761c7ce0b8792834a17aee14fae616651  bundles/stim_img.json
+# size 26578  bundles/stim_img.json
 bc5740ff49d4ba356553b8611c88059083b9f760040b25e82797129729f0c93b  bundles/stim_mask.json
 # size 1697137  bundles/stim_mask.json
 82f1e1255b48a58ddc5b4d7e37a908e2b715768c4ce27e224912c07a8a1145f7  bundles/stim_s0.json

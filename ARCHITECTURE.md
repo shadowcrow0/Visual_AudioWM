@@ -49,7 +49,9 @@ VAWM_run 的內容 = `make_run_bundle.py --repo <VAWM_run>` 的輸出。要改�
 | 語音 token 鍵名 `'bi'` | `snr_audio.SPEECH_FILES` | `snr_runtime` 預設、GRT 腳本的 `SND_TOKEN`、`grtv3/config.py` |
 | SFT 的試次結構（探測比例、區塊數、反應窗）、`SND_SNR_DB`（整場 SNR，None = 乾淨） | `SFT_WM_nochange_EN.py` 檔頭 36–60 行 | 只有它自己 |
 | 噪音種子規則 `seed_for(phase, 試次, slot)`，探測另一個種子 | `sft_noise.py` docstring | SFT 腳本 `snd_path`、`sound_perception_EN.py` |
-| GRT 的常數（Builder 版） | `GRTv3_ada_EN.py` 434–479、866–889 行 | 只有它自己（modular 版在 `grtv3/config.py`） |
+| GRT 的常數（Builder 版） | `GRTv3_ada_EN.py` 436–497、885–908 行 | 只有它自己（modular 版在 `grtv3/config.py`） |
+| GRT 怎麼作答（`RESPONSE_MODE` 'mouse' / 'keys'）、起動時限 `MOUSE_INIT_LIMIT`、滑鼠版的說明文字 | `GRTv3_ada_EN.py` 檔頭常數區（`FEEDBACK_SEC` 之後） | 它自己、`online/make_grt_calib_stimuli.py`（用 ast 讀） |
+| 滑鼠軌跡的指標怎麼算（起動時間、停頓、猶豫時間、MAD、AUC…）與門檻 | `mouse_measures.py` | `GRTv3_ada_EN.py`（每題算）、`online/pavlovia_to_grt_calib_csv.py`（轉檔時算） |
 | 實驗機的 PsychoPy 路徑 | `VAWM_run/_env.bat` | 所有 .bat |
 | 資料推到哪個 repo、哪些檔會被推（`PRIVATE`、`KEEP`、`SKIP_PREFIX`） | `push_data.py` 44–49 行 | 操作指引 `RUN_ON_*.md`、`VAWM_run` 的 .bat（每場結束後呼叫） |
 | 每個數字為什麼是這個值 | `DECISIONS.md` | 人 |
@@ -110,7 +112,7 @@ VAWM_run 的內容 = `make_run_bundle.py --repo <VAWM_run>` 的輸出。要改�
 | 聲音裝置問題 | `audio_pick.py` 檔頭 docstring、`_env.bat` | 其他 |
 | SFT 噪音／SNR／種子 | `sft_noise.py` docstring、DECISIONS 24 | `snr_audio.py` 內部（它只借 wav 讀寫與位準常數） |
 | 擬合不收斂／點找不到 | `adaptivesft/salience.py` `find_points`、`models_v2.py`（`bias`）、DECISIONS 25 | `models.py`（v1）、`find_salience`（Houpt 對齊） |
-| GRT 流程 | branch modular 的 `grtv3/session.py`（200 行）與 `review/GRTv3_ada_模組化.md` 的對照表 | `GRTv3_ada_EN.py` 全文（2748 行）——用 grep 定位行號即可 |
+| GRT 流程 | branch modular 的 `grtv3/session.py`（200 行）與 `review/GRTv3_ada_模組化.md` 的對照表 | `GRTv3_ada_EN.py` 全文（2818 行）——用 grep 定位行號即可 |
 | 寫論文方法 | `review/paper_draft_sound_scale_EN.md`、`論文規格書_聲音軸.md` | 其他 review 筆記（它們是 dated records） |
 | 任何事 | — | `archive/`、`review/papers/*.pdf`（除非任務是查原文）、`data/*.psydat` |
 

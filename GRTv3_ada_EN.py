@@ -39,6 +39,8 @@ from psychopy.hardware import keyboard
 # the environment variable VAWM_AUDIO_DEVICE, or `python audio_pick.py --set "NAME"`.
 # --require-headphones stops instead of falling back to speakers; --list-audio only prints the devices.
 from audio_pick import setup_from_argv
+import json
+import mouse_measures   # trial measures of a mouse trajectory (RESPONSE_MODE 'mouse'); shared with the online converter
 AUDIO = setup_from_argv(sys.argv, require_headphones=True)   # GRT: SNR task, no headphones = no run
 
 from psychopy.hardware.button import ButtonBox
@@ -470,6 +472,22 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
     N_PRACTICE        = 15
     FEEDBACK_PRE_MAIN = True
     FEEDBACK_SEC      = 1.5
+    # ---- how the answer is given (2026-12-17, DECISIONS 39) ----
+    # 'mouse': when the four options appear the pointer is put on the screen centre (0, 0); its position is recorded on
+    #          every frame until the left button is pressed inside one option's frame; that option is the answer.
+    # 'keys' : the earlier answer with the keys i / o / k / l. Kept as a switch because the mouse code below could only be
+    #          compiled where it was written (no PsychoPy there); if it fails on the lab machine, set 'keys'.
+    RESPONSE_MODE     = 'mouse'
+    MOUSE_INIT_LIMIT  = 1.0     # s from the options' onset by which the pointer should have left the centre (farther than
+                                # mouse_measures.INIT_DIST); later = a reminder after the answer, the trial is kept and flagged
+                                # init_late. None = no reminder. Kieslich et al. (2020, Exp. 3 "initmax") used 0.6 s for two
+                                # options whose places were known; here four options change places every trial, hence longer.
+    MOUSE_LATE_TEXT   = 'Please start moving sooner.'
+    MOUSE_HIT_W, MOUSE_HIT_H = 7.0, 9.5   # deg: a click counts for an option inside this box around its position = fb_frame, the frame the feedback draws
+    KEYS_INSTRUCTION  = 'On the final screen four options are shown, one in each corner - Each option is a colour with a syllable label, [bi] or [pi], underneath - choose the one you have in mind by pressing the key for its position:\n\n        i = upper left            o = upper right\n        k = lower left            l = lower right\n\nThe picture below shows how the four keys point to the four corners.'
+    MOUSE_INSTRUCTION = 'On the final screen four options are shown, one in each corner, and the mouse pointer appears in the middle of the screen. Each option is a colour with a syllable label, [bi] or [pi], above it. Move the pointer to the option you have in mind and click it with the left mouse button. Start moving as soon as the options appear: do not wait in the middle until you have decided.'
+    if RESPONSE_MODE == 'mouse':
+        instruction_normal_text.text = instruction_normal_text.text.replace(KEYS_INSTRUCTION, MOUSE_INSTRUCTION)
     _n_valid   = round(N_PRACTICE * 2 / 3)      # 10 valid
     _n_invalid = N_PRACTICE - _n_valid          # 5 invalid
     _valid_pool = [(1, _it, 0, _sp) for _it in range(4) for _sp in range(4)]
@@ -666,6 +684,7 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
         colorSpace='hex', lineColor=None, fillColor='white',
         opacity=None, depth=-9.0, interpolate=True)
     key_resp_2 = keyboard.Keyboard(deviceName='defaultKeyboard')
+    resp_mouse = event.Mouse(win=win, visible=False)      # RESPONSE_MODE 'mouse': shown only while the four options are on
     
     # --- Initialize components for Routine "rest" ---
     rest_text = visual.TextStim(win=win, name='rest_text',
@@ -989,7 +1008,8 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
     _timeToFirstFrame = win.getFutureFlipTime(clock="now")
     frameN = -1
     
-    instruction_key_img.setAutoDraw(True)
+    if RESPONSE_MODE != 'mouse':      # the picture shows the four keys
+        instruction_key_img.setAutoDraw(True)
     # --- Run Routine "instruction_normal" ---
     thisExp.currentRoutine = instruction_normal
     instruction_normal.forceEnded = routineForceEnded = not continueRoutine
@@ -2049,6 +2069,9 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
         key_resp_2.keys = []
         key_resp_2.rt = []
         _key_resp_2_allKeys = []
+        # mouse answer: the trajectory (deg, s from the options' onset), the option clicked, clicks that hit no option.
+        # _mouse_prev starts True so that a button already held down when the options appear is not taken as an answer.
+        _mt_x, _mt_y, _mt_t, _mouse_slot, _mt_out, _mouse_prev = [], [], [], None, 0, True
         # store start times for task
         task.tStartRefresh = win.getFutureFlipTime(clock=globalClock)
         task.tStart = globalClock.getTime(format='float')
@@ -2281,7 +2304,26 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
                 waitOnFlip = True
                 win.callOnFlip(key_resp_2.clock.reset)  # t=0 on next screen flip
                 win.callOnFlip(key_resp_2.clearEvents, eventType='keyboard')  # clear events on next screen flip
-            if key_resp_2.status == STARTED and not waitOnFlip:
+                if RESPONSE_MODE == 'mouse':             # the pointer starts on the centre, on the flip that shows the options
+                    win.callOnFlip(resp_mouse.setPos, (0, 0))
+                    win.callOnFlip(resp_mouse.setVisible, True)
+            if key_resp_2.status == STARTED and not waitOnFlip and RESPONSE_MODE == 'mouse':
+                _mp = resp_mouse.getPos()
+                _mt_x.append(float(_mp[0])); _mt_y.append(float(_mp[1])); _mt_t.append(float(key_resp_2.clock.getTime()))
+                _down = bool(resp_mouse.getPressed()[0])
+                if _down and not _mouse_prev:            # a new press of the left button
+                    _hit = [NAMES[_q] for _q in range(4)
+                            if abs(_mp[0] - POS[_q][0]) <= MOUSE_HIT_W / 2 and abs(_mp[1] - POS[_q][1]) <= MOUSE_HIT_H / 2]
+                    if _hit:                             # inside one option's frame (the frame the feedback draws)
+                        _mouse_slot = _hit[0]
+                        key_resp_2.keys = 'mouse'
+                        key_resp_2.rt = _mt_t[-1]
+                        key_resp_2.duration = None       # stored with the response after the trial (a key's hold time; none for a click)
+                        continueRoutine = False          # a response ends the routine
+                    else:
+                        _mt_out += 1
+                _mouse_prev = _down
+            elif key_resp_2.status == STARTED and not waitOnFlip:
                 theseKeys = key_resp_2.getKeys(keyList=['i','o','k','l'], ignoreKeys=["escape"], waitRelease=False)
                 _key_resp_2_allKeys.extend(theseKeys)
                 if len(_key_resp_2_allKeys):
@@ -2341,7 +2383,12 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
         if isinstance(pressed_key, list):
             pressed_key = pressed_key[-1] if len(pressed_key) > 0 else None
         
-        if pressed_key in KEY_TO_SLOT:
+        if RESPONSE_MODE == 'mouse':
+            resp_mouse.setVisible(False)
+        if RESPONSE_MODE == 'mouse' and _mouse_slot is not None:
+            chosen_slot = _mouse_slot
+            chosen_item = SLOT_ITEM[chosen_slot]
+        elif pressed_key in KEY_TO_SLOT:
             chosen_slot = KEY_TO_SLOT[pressed_key]
             chosen_item = SLOT_ITEM[chosen_slot]
         else:
@@ -2370,6 +2417,20 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
         thisExp.addData('err_rel_name', REL_NAME[err_rel] if err_rel else '')
         thisExp.addData('is_correct',   is_correct)
         thisExp.addData('rt',           key_resp_2.rt)
+        thisExp.addData('response_mode', RESPONSE_MODE)
+        _init_late = False
+        if RESPONSE_MODE == 'mouse':
+            # the raw trajectory, and the measures mouse_measures.py computes from it (the online converter uses the same function)
+            _mm = mouse_measures.measures(_mt_x, _mt_y, _mt_t, dict(zip(NAMES, POS)), chosen_slot)
+            _init_late = MOUSE_INIT_LIMIT is not None and (_mm['init_time'] is None or _mm['init_time'] > MOUSE_INIT_LIMIT)
+            thisExp.addData('mt_x', json.dumps([round(_v, 3) for _v in _mt_x]))      # deg, 0 = screen centre
+            thisExp.addData('mt_y', json.dumps([round(_v, 3) for _v in _mt_y]))      # deg, upwards
+            thisExp.addData('mt_t', json.dumps([round(_v, 4) for _v in _mt_t]))      # s from the options' onset, one per frame
+            thisExp.addData('mt_clicks_outside', _mt_out)
+            thisExp.addData('init_limit_s', MOUSE_INIT_LIMIT)
+            thisExp.addData('init_late', int(_init_late))
+            for _k in mouse_measures.columns(dict(zip(NAMES, POS))):
+                thisExp.addData(_k if _k.startswith('mt_') else 'mt_' + _k, _mm[_k])
 
         for _row in snd.drain_log():
             thisExp.addData('snd_' + _row['tag'], _row['summary'])
@@ -2438,9 +2499,18 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
             adapt_text.text = ('Correct' if is_correct else
                                'No response' if chosen_item is None else 'Wrong')
             adapt_text.text += '\nThe correct option is framed.'
+            if _init_late:
+                adapt_text.text += '\n' + MOUSE_LATE_TEXT
             adapt_text.draw()
             win.flip()
             core.wait(FEEDBACK_SEC)
+            win.flip()
+            core.wait(0.3)
+        elif _init_late:                                 # main blocks have no feedback: only the reminder
+            adapt_text.text = MOUSE_LATE_TEXT
+            adapt_text.draw()
+            win.flip()
+            core.wait(1.0)
             win.flip()
             core.wait(0.3)
         # check responses

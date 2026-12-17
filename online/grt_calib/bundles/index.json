@@ -6,8 +6,8 @@
  },
  "img": {
   "file": "bundles/stim_img.json",
-  "n": 2,
-  "mb": 0.06
+  "n": 1,
+  "mb": 0.03
  },
  "fix": {
   "file": "bundles/stim_fix.json",

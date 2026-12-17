@@ -9,8 +9,10 @@
  * with its own alpha (the point of 50 %) and beta per dimension. It then presses the key of one of the two options that
  * show that answer (they are content-identical in a calibration block). After a full-length run Psi's estimate should
  * land near the observer's alpha and beta; the script prints both. Default observer: colour (2.0, 4.0) dE00,
- * sound (-1.5, 3.0) dB, lapse 0.04. "rt" is the delay before the key in ms; "miss" is the proportion of trials on
- * which the observer presses nothing, so that the page's answer limit runs out (default 0).
+ * sound (-1.5, 3.0) dB, lapse 0.04. The answer is given with the mouse: the driver clicks the start circle, waits "rt" ms
+ * on the centre, moves to the option in "move" ms (12 steps on a straight line) and clicks it. "detour": the proportion
+ * of trials on which it first goes 40 % of the way to ANOTHER option; "pause": the proportion on which it stops for 250 ms
+ * half-way; "miss": the proportion on which it does not answer, so that the page's answer limit runs out (all default 0).
  * It serves the folder itself on a free localhost port (a fixed port once turned out to be another study's test server:
  * the driver then ran that study's page), answers the headphone check from the plan, presses space on every text page, and
  * checks that a placeholder id in the link is replaced. With a screenshot dir it also saves pictures of the first
@@ -29,14 +31,14 @@ const fs = require("fs"), path = require("path");
 const Psi = require("./grt_calib/psi.js");
 const out = process.argv[2] || "grt_calib_browser_test.csv";
 const extra = process.argv[3] ? "&" + process.argv[3] : "";
-const OBS = Object.assign({ col: [2.0, 4.0], snd: [-1.5, 3.0], lapse: 0.04, seed: 1, rt: 350, miss: 0 }, process.argv[4] ? JSON.parse(process.argv[4]) : {});
+const OBS = Object.assign({ col: [2.0, 4.0], snd: [-1.5, 3.0], lapse: 0.04, seed: 1, rt: 350, miss: 0, move: 300, detour: 0, pause: 0 }, process.argv[4] ? JSON.parse(process.argv[4]) : {});
 const SHOTS = process.argv[5] || null;
 const dir = path.join(__dirname, "grt_calib");
 const speed = (/speed=([0-9.]+)/.exec(extra) || [0, 1])[1];
 
 let a = OBS.seed >>> 0;                                                      // mulberry32, so a run can be repeated
 const rnd = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-const SLOT_KEY = ["o", "i", "k", "l"];                                       // slots in the page's order UR, UL, BL, BR (KEY_TO_SLOT, GRTv3_ada_EN.py:2337)
+const SLOT_KEY = ["o", "i", "k", "l"];                                       // slots in the page's order UR, UL, BL, BR (KEY_TO_SLOT, GRTv3_ada_EN.py:2379)
 
 function answer(task) {
   const col = task.phase === "adapt_col", [alpha, beta] = col ? OBS.col : OBS.snd;
@@ -44,7 +46,14 @@ function answer(task) {
   // r = 1 is "pink" (colour bit 1) in the colour block and "[bi]" (sound bit 0) in the sound block
   const fits = it => col ? (it & 1) === r : (it >> 1) === (r === 1 ? 0 : 1);
   const slots = [0, 1, 2, 3].filter(q => fits(task.opt_perm[q]));
-  return SLOT_KEY[slots[Math.floor(rnd() * slots.length)]];
+  return slots[Math.floor(rnd() * slots.length)];                            // the slot (0..3 = UR, UL, BL, BR) to click
+}
+
+async function glide(page, from, to, ms, steps) {
+  for (let i = 1; i <= steps; i++) {
+    await page.mouse.move(from[0] + (to[0] - from[0]) * i / steps, from[1] + (to[1] - from[1]) * i / steps);
+    await page.waitForTimeout(ms / steps);
+  }
 }
 
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".css": "text/css" };
@@ -67,7 +76,7 @@ async function failures() {
     ["psi.js missing", (rel) => rel === "psi.js" ? null : undefined, /psi\.js/],
     ["a bundle missing", (rel) => rel === "bundles/stim_s3.json" ? null : undefined, /stim_s3\.json/],
     ["conditions.json cut short", (rel, b) => rel === "conditions.json" ? b.subarray(0, 20000) : undefined, /conditions\.json/],
-    ["a bundle swapped for another", (rel) => rel === "bundles/stim_s3.json" ? other : undefined, /30 of the 380 sounds/],
+    ["a bundle swapped for another", (rel) => rel === "bundles/stim_s3.json" ? other : undefined, /30 of the 379 sounds/],
     ["js/jspsych.js cut short, CDN unreachable", (rel, b) => rel === "js/jspsych.js" ? b.subarray(0, 20000) : undefined, /js\/jspsych\.js/],
   ];
   const browser = await chromium.launch();
@@ -108,7 +117,7 @@ else (async () => {
   await probe.close();
   await page.goto(`http://127.0.0.1:${PORT}/index.html?participant=BROWSERTEST${extra}`);
 
-  let last = -1, lastTrial = -1, wm = 0, shotBlock = null, missed = 0;
+  let last = -1, lastTrial = -1, lastGate = -1, checked = false, wm = 0, shotBlock = null, missed = 0, detours = 0, pauses = 0;
   const shot = async (name) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, name + ".png") }); } };
   for (;;) {
     if (await page.$("#jspsych-data")) break;
@@ -117,7 +126,8 @@ else (async () => {
       const j = window.jsPsychInstance; if (!j) return null;
       const cur = j.getCurrentTrial(); if (!cur) return null;
       return { i: j.getProgress().current_trial_global, choices: Array.isArray(cur.choices) ? cur.choices : null, data: cur.data || {},
-               phase: cur.phase || null, n: cur.n === undefined ? null : cur.n, task: window.__task || null, stage: !!document.querySelector("#stage") };
+               phase: cur.phase || null, n: cur.n === undefined ? null : cur.n, task: window.__task || null, stage: !!document.querySelector("#stage"),
+               gate: window.__gate || null, mousecheck: window.__mousecheck || null };
     }).catch(() => null);
     if (st && st.phase && st.stage && SHOTS && st.n === 0 && shotBlock !== st.phase) {        // first trial of a block: pictures at fixed delays
       shotBlock = st.phase;
@@ -126,12 +136,36 @@ else (async () => {
       for (const [nm, ms] of at) { await page.waitForTimeout((ms - prev) / speed); prev = ms; await shot(`${st.phase}_${nm}`); }
       continue;
     }
-    if (st && st.task && st.task.trial_i !== lastTrial) {
+    if (st && st.mousecheck && !checked) {                                    // the one click that shows the pointer is a mouse
+      checked = true;
+      await page.mouse.move(st.mousecheck.x - 80, st.mousecheck.y + 40); await page.mouse.move(st.mousecheck.x, st.mousecheck.y);
+      await page.mouse.click(st.mousecheck.x, st.mousecheck.y);
+    } else if (st && st.gate && st.gate.trial_i !== lastGate) {               // the start circle
+      lastGate = st.gate.trial_i;
+      if (SHOTS && lastGate % 72 === 0) await shot(`${st.gate.phase}_5b_start_circle`);
+      await page.mouse.move(st.gate.x + 3, st.gate.y - 2);
+      await page.mouse.click(st.gate.x + 3, st.gate.y - 2);
+    } else if (st && st.task && st.task.trial_i !== lastTrial) {
       lastTrial = st.task.trial_i; wm++;
       if (SHOTS && st.task.block_trial === 1) await shot(`${st.task.phase}_6_options`);
-      const key = answer(st.task);                                           // always drawn, so a miss does not shift the observer's random numbers
-      if (rnd() < OBS.miss) { missed++; }                                    // no key: the page's answer limit has to end the trial
-      else { await page.waitForTimeout(OBS.rt / speed); await page.keyboard.press(key); }
+      const q = answer(st.task);                                             // always drawn, so a miss does not shift the observer's random numbers
+      const how = [rnd(), rnd(), rnd()];
+      if (how[0] < OBS.miss) { missed++; }                                   // no answer: the page's answer limit has to end the trial
+      else {
+        const c = [st.task.centre[0] + 3, st.task.centre[1] - 2], to = st.task.slots[q];
+        await page.waitForTimeout(OBS.rt / speed);
+        let from = c;
+        if (how[1] < OBS.detour) {                                           // first towards another option, then to the chosen one
+          const o = st.task.slots[(q + 1) % 4], via = [c[0] + 0.4 * (o[0] - c[0]), c[1] + 0.4 * (o[1] - c[1])];
+          await glide(page, c, via, 0.4 * OBS.move / speed, 6); from = via; detours++;
+        }
+        if (how[2] < OBS.pause) {
+          const mid = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
+          await glide(page, from, mid, 0.5 * OBS.move / speed, 6); await page.waitForTimeout(250); from = mid; pauses++;
+        }
+        await glide(page, from, to, OBS.move / speed, 12);
+        await page.mouse.click(to[0], to[1]);
+      }
       if (SHOTS && st.task.block_trial === 1) { await page.waitForTimeout(500 / speed); await shot(`${st.task.phase}_7_feedback`); }
       if (wm % 24 === 0) console.log(`  ${wm} trials, ${((Date.now() - t0) / 60000).toFixed(1)} min`);
     } else if (st && st.choices && st.i !== last) {
@@ -154,7 +188,7 @@ else (async () => {
              noresp: d.filter(r => r.outcome === "noresp").length, screen: [f.native_english, f.wired_headphones], ppd: f.px_per_deg, acc: [d.filter(r => r.phase === "adapt_col" && r.is_correct).length, d.filter(r => r.phase === "adapt_snd" && r.is_correct).length] };
   }).catch(() => null);
   const f2 = v => (typeof v === "number" ? v.toFixed(2) : String(v));
-  console.log(`done: ${wm} working-memory trials (${missed} left unanswered on purpose), ${((Date.now() - t0) / 60000).toFixed(1)} min, ${csv.length} bytes -> ${out}; page errors: ${errors.length}`);
+  console.log(`done: ${wm} working-memory trials (${missed} left unanswered on purpose, ${detours} with a detour, ${pauses} with a pause), ${((Date.now() - t0) / 60000).toFixed(1)} min, ${csv.length} bytes -> ${out}; page errors: ${errors.length}`);
   if (fin) {
     console.log(`observer  colour alpha ${f2(OBS.col[0])} beta ${f2(OBS.col[1])} | sound alpha ${f2(OBS.snd[0])} beta ${f2(OBS.snd[1])} | lapse ${OBS.lapse}`);
     console.log(`Psi (page) colour alpha ${f2(fin.col[0])} beta ${f2(fin.col[1])} | sound alpha ${f2(fin.snd[0])} beta ${f2(fin.snd[1])}`);
