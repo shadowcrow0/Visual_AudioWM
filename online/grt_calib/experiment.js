@@ -273,7 +273,7 @@ Promise.resolve(participantId()).then(who => {
     hooks.row = d => { if (d.task === "wm") saveNow(); };
     window.__saver = saver;                  // test hook
 
-    jsPsych.data.addProperties({ native_english: "", wired_headphones: "", uses_mouse: "", mouse_check_ms: "", mouse_check_refused: "",
+    jsPsych.data.addProperties({ native_english: "", wired_headphones: "", night_light_off: "", uses_mouse: "", mouse_check_ms: "", mouse_check_refused: "",
                                  fs_gate_ms: "", fs_gate_clicks: "", dpr_start: "", screen_w: "", screen_h: "" });
     jsPsych.data.addProperties({ participant: PID, id_source: who.id_source, design: cond.design, version: cond.version, built: cond.built,
                                  order_seed: String(ORDER_SEED), test_maxtrials: MAX_TRIALS === null ? "" : MAX_TRIALS, test_speed: SPEED === 1 ? "" : SPEED,
@@ -710,6 +710,8 @@ Promise.resolve(participantId()).then(who => {
                         if (!yes) jsPsych.endExperiment(`<p class='center'>${sorry}</p><p class='center'>Nothing has been recorded. Thank you for your interest.</p>`); } });
     timeline.push(ask("native_english", cond.text.ask_native, cond.text.sorry_native));
     timeline.push(ask("wired_headphones", cond.text.ask_wired, cond.text.sorry_wired));
+    // version 6: night-light filters change the colours after the page has drawn them and no page can see them: asked, recorded
+    timeline.push(ask("night_light_off", cond.text.ask_night, cond.text.sorry_night));
 
     // ---- the mouse (version 3): what the page can check, and what it can only ask ----
     // It CAN check that the pointing device reports itself as a mouse: every event carries pointerType, and "touch" (a

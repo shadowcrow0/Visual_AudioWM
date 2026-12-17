@@ -57,7 +57,7 @@ def test_plan_is_what_the_lab_program_says_now(ns):
     # since 2026-12-17 the lab holds a start circle and drags to the option too.
     import mouse_measures
     instr = COND["text"]["instructions"]
-    assert COND["version"] == 5 and C["RESPONSE_MODE"] == "mouse" and "a mouse" in COND["text"]["welcome"]
+    assert COND["version"] == 6 and C["RESPONSE_MODE"] == "mouse" and "a mouse" in COND["text"]["welcome"]
     assert ns["MOUSE_INSTRUCTION"] in instr                                                   # character for character
     assert "press the left mouse button on it and keep it pressed" in instr                 # the start circle is held ...
     assert "Keep the button pressed and move the pointer onto the option" in instr and "click that option once with the left mouse button to confirm" in instr   # ... dragged, let go, confirmed

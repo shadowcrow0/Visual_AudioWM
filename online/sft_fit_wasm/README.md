@@ -3,8 +3,10 @@
 實驗室在校準題做完後當場做的那一步計算（`adaptive_vawm_EN.py:345` 的 `fit_points`：用 PyMC 擬合、解出每個人的 L 與 H），
 改寫成可以在瀏覽器裡跑的模組。研究者 2026-12-17 指定用 WebAssembly（DECISIONS 41）。
 
-**現況：模組做好、和實驗室的擬合比對過了，但還沒有接到線上 SFT 頁面。** `online/sft_calib/` 第 3 段仍然用所有人相同的暫定 H / L。
-要不要接上去（每個人用自己的 H / L）是實驗設計的決定，見最後一節。
+**現況（12-17 稍晚，DECISIONS 42）：已經接到線上 SFT 頁面。** 研究者指定「把擬合接到線上 SFT 頁面」。兩個線上專案
+（`online/sft_calib/` 只有校準、`online/sft_main/` 含主作業）在每一段校準題之後都用這個模組擬合；`sft_main` 的主作業用算出來的 H / L。
+頁面載入的是 `js/sft_fit.js`（本資料夾 `sft_fit.js` 的複製品）與 `js/sft_fit_wasm.js`（`sft_fit.wasm` 的 base64），兩者由 `online/make_sft_calib_stimuli.py` 寫入；
+題目表記著模組的檢查碼，頁面發現不符就不擬合。改了這裡的模組之後要重跑那支產生器。
 
 標記：【碼】＝程式碼直接寫的；〔推論〕＝推出來的、沒有執行驗證。
 
@@ -68,7 +70,7 @@ const res = fit.fitPoints({ xs, rts, corrects, dim: "colour", levels: [8, 14, 20
 res.low, res.high, res.in_range, res.warnings, res.extra          // 和實驗室寫進 <編號>_simple_calib.json 的欄位相同
 ```
 
-- `xs` 是刺激單位（顏色 ΔE00、聲音 d′），`rts` 是秒，`corrects` 是 0 / 1。**要先照實驗室的規則篩過題目**
+- `xs` 是刺激單位（顏色 ΔE76，也就是 CIELAB 裡的直線距離，`adaptive_vawm_EN.py:164`；聲音 d′），`rts` 是秒，`corrects` 是 0 / 1。**要先照實驗室的規則篩過題目**
   （另一個維度是目標、不是相符題、有作答、0.15 ≤ rt ≤ 3 秒；`SFT_WM_nochange_EN.py:349`）。
 - 預設值就是實驗室的設定（`SFT_WM_nochange_EN.py:41` 的 `FIT_KW`）：4 條鏈、各 1000 次調整 + 1000 次保留、目標接受率 0.95、高原 0.9。測試檢查這幾個數字和實驗室程式一致。
 - 給定 `seed` 結果就固定。`res.extra` 另外有 `rhat_max`（收斂指標，接近 1 才好）、`divergences`、`fit_seconds`。
@@ -111,7 +113,7 @@ python -m pytest -q tests/test_sft_fit_wasm.py
 
 ## 還沒做、要研究者決定的
 
-1. **要不要接到線上 SFT 頁面**。接上去的話：校準題做完後在瀏覽器裡擬合（約 1–2 秒），第 3 段的九種配對改用這個人自己的 H / L。
-   這會改變線上實驗本身（目前所有人用同一組暫定值），而且第 3 段的題目表目前是預先產生的，要改成當場產生。
-2. **擬合品質不好時怎麼辦**（`rhat_max` 太高、發散太多、L / H 超出範圍被截到邊界）。實驗室現在是照截過的值繼續做。線上可以照做，也可以換種子重跑一次。
+1. ~~要不要接到線上 SFT 頁面~~ → 12-17 接上了（DECISIONS 42；做法在 `../sft_calib/README.md`「場中的擬合」與 `../sft_main/README.md`）。
+2. **擬合品質不好時怎麼辦**（`rhat_max` 太高、發散太多、L / H 超出範圍被截到邊界）。實驗室現在是照截過的值繼續做，線上目前照做（只有「算不了」時才退回暫定值）。
+   也可以換種子重跑一次、或請受試者重做；還沒定。
 3. 線上的校準題目數與層級和實驗室是否維持相同（擬合吃的是同樣的資料格式，這部分不用改模組）。

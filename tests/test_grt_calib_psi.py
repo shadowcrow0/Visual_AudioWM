@@ -255,7 +255,7 @@ def test_psi_js_carries_the_module_its_checksum_and_the_plan_name():
     wasm = base64.b64decode(re.search(r'const WASM_B64 = "([A-Za-z0-9+/=]+)";', src).group(1))
     assert hashlib.sha256(wasm).hexdigest() == sha and wasm[:4] == b"\0asm"
     plan = json.load(open(os.path.join(ROOT, "online", "grt_calib", "conditions.json"), encoding="utf-8"))
-    assert plan["psi"]["wasm_sha256"] == sha and plan["version"] == 5
+    assert plan["psi"]["wasm_sha256"] == sha and plan["version"] >= 5
     page = open(os.path.join(ROOT, "online", "grt_calib", "experiment.js"), encoding="utf-8").read()
     assert "GrtPsi.ready.then(() => cond" in page and "GrtPsi.WASM_SHA256 !== cond.psi.wasm_sha256" in page
     if shutil.which("node") is None:

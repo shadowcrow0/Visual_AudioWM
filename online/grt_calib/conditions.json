@@ -1,6 +1,6 @@
 {
  "design": "grt_calib",
- "version": 5,
+ "version": 6,
  "built": "2026-12-17",
  "plan_seed": 20261206,
  "built_from": {
@@ -4278,6 +4278,8 @@
   "fb_void": "This trial was interrupted (full screen or zoom) and does not count.",
   "saving": "Saving the data. Please do not close this window.",
   "ask_wired": "Are you wearing wired headphones (connected by a cable, not Bluetooth or wireless)?",
-  "sorry_wired": "This study needs wired headphones. Please come back to this page when you have a pair."
+  "sorry_wired": "This study needs wired headphones. Please come back to this page when you have a pair.",
+  "ask_night": "Colours matter in this study. Please switch OFF any night-light or blue-light filter now, and leave it off until the end (Windows: Night light; Mac: Night Shift and True Tone; also apps such as f.lux). Is every such filter switched off?",
+  "sorry_night": "This study needs the screen's normal colours. Please switch the filter off and open this page again."
  }
 }

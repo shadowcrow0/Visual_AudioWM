@@ -61,10 +61,11 @@ LAB_SCRIPT = os.path.join(ROOT, "GRTv3_ada_EN.py")
 LUT_JSON = os.path.join(ROOT, "agrt_colour_lut.json")
 
 DESIGN = "grt_calib"
-VERSION = 5                     # 1: 6 samples per level in rotation, no answer limit, no questions. 2: 3 at random, 2 s limit, two yes/no questions.
+VERSION = 6                     # 1: 6 samples per level in rotation, no answer limit, no questions. 2: 3 at random, 2 s limit, two yes/no questions.
                                 # 3: the answer is given with the mouse (start circle, trajectory recorded, 2.5 s limit), mouse required
                                 # 4: mouse practice trials first, full screen and 100 % zoom required, every trial sent to Pavlovia at once
                                 # 5: the Psi arithmetic of psi.js runs in WebAssembly (same procedure, same numbers to 1e-13; the same bits in every browser)
+                                # 6: one more yes/no question before the session: night-light / blue-light filters switched off
 BUILT = "2026-12-17"            # a fixed date keeps conditions.json reproducible
 PLAN_SEED = 20261206            # headphone-check order only; the trial order is drawn in the browser and logged
 N_PER_LEVEL = 3
@@ -399,7 +400,10 @@ def plan_static(ns):
                   fb_void="This trial was interrupted (full screen or zoom) and does not count.",
                   saving="Saving the data. Please do not close this window.",
                   ask_wired="Are you wearing wired headphones (connected by a cable, not Bluetooth or wireless)?",
-                  sorry_wired="This study needs wired headphones. Please come back to this page when you have a pair."))
+                  sorry_wired="This study needs wired headphones. Please come back to this page when you have a pair.",
+                  # night-light filters (researcher 2026-12-17, DECISIONS 42): no page can see them, so the participant is asked
+                  ask_night="Colours matter in this study. Please switch OFF any night-light or blue-light filter now, and leave it off until the end (Windows: Night light; Mac: Night Shift and True Tone; also apps such as f.lux). Is every such filter switched off?",
+                  sorry_night="This study needs the screen's normal colours. Please switch the filter off and open this page again."))
 
 
 def main():
