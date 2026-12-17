@@ -17,6 +17,15 @@
  * start circle 1.5 s late, so that the cue item has to wait (all default 0).
  * The start circle: the driver presses the left button on it when it appears, holds it while it moves to the option, lets
  * go there, and clicks the option to confirm. "earlyrelease": the proportion of trials on which it lets go 30 % of the way.
+ * Version 4: the driver clicks the full-screen button, does the practice trials (always the right colour), and
+ *   "fsexit": [3, 9]     leaves full screen when the start circle of the 3rd and 9th working-memory trial appears, then
+ *                        clicks the cover's button to go back (the trial must come out void);
+ *   "zoom": [5]          changes the device pixel ratio (what a browser zoom does) at the 5th trial for 1.5 s;
+ *   "pavlovia": "running" | "pilot"   loads Pavlovia's real plugin (tests/fixtures/, a copy of the file the page takes from
+ *                        lib.pavlovia.org) and answers its requests with a stand-in server: config.json, open session,
+ *                        results, close session. Every upload is kept: <out>.uploads.json lists key, bytes and rows of
+ *                        each, <out without .csv>_trials.csv is the last per-trial upload, <out> the complete file the plugin sends at
+ *                        the end. "failuploads": [2, 3] makes the stand-in refuse the 2nd and 3rd upload.
  * It serves the folder itself on a free localhost port (a fixed port once turned out to be another study's test server:
  * the driver then ran that study's page), answers the headphone check from the plan, presses space on every text page, and
  * checks that a placeholder id in the link is replaced. With a screenshot dir it also saves pictures of the first
@@ -35,17 +44,17 @@ const fs = require("fs"), path = require("path");
 const Psi = require("./grt_calib/psi.js");
 const out = process.argv[2] || "grt_calib_browser_test.csv";
 const extra = process.argv[3] ? "&" + process.argv[3] : "";
-const OBS = Object.assign({ col: [2.0, 4.0], snd: [-1.5, 3.0], lapse: 0.04, seed: 1, rt: 350, miss: 0, move: 300, detour: 0, pause: 0, letgo: 0, latepress: 0, earlyrelease: 0 }, process.argv[4] ? JSON.parse(process.argv[4]) : {});
+const OBS = Object.assign({ col: [2.0, 4.0], snd: [-1.5, 3.0], lapse: 0.04, seed: 1, rt: 350, miss: 0, move: 300, detour: 0, pause: 0, letgo: 0, latepress: 0, earlyrelease: 0, fsexit: [], zoom: [], pavlovia: null, failuploads: [] }, process.argv[4] ? JSON.parse(process.argv[4]) : {});
 const SHOTS = process.argv[5] || null;
 const dir = path.join(__dirname, "grt_calib");
 const speed = (/speed=([0-9.]+)/.exec(extra) || [0, 1])[1];
 
 let a = OBS.seed >>> 0;                                                      // mulberry32, so a run can be repeated
 const rnd = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-const SLOT_KEY = ["o", "i", "k", "l"];                                       // slots in the page's order UR, UL, BL, BR (KEY_TO_SLOT, GRTv3_ada_EN.py:2379)
+const SLOT_KEY = ["o", "i", "k", "l"];                                       // slots in the page's order UR, UL, BL, BR (KEY_TO_SLOT, GRTv3_ada_EN.py:2443)
 
 function answer(task) {
-  const col = task.phase === "adapt_col", [alpha, beta] = col ? OBS.col : OBS.snd;
+  const col = task.phase !== "adapt_snd", [alpha, beta] = col ? OBS.col : OBS.snd;     // practice trials are colour trials
   const r = rnd() < OBS.lapse / 2 + (1 - OBS.lapse) * (1 - Psi.normCdf((alpha - task.adapt_x) / beta)) ? 1 : 0;
   // r = 1 is "pink" (colour bit 1) in the colour block and "[bi]" (sound bit 0) in the sound block
   const fits = it => col ? (it & 1) === r : (it >> 1) === (r === 1 ? 0 : 1);
@@ -105,12 +114,48 @@ async function failures() {
 if (process.argv[2] === "--failures") failures().catch(e => { console.error(e); process.exit(1); });
 else (async () => {
   const server = await serve(), PORT = server.address().port;
-  const browser = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
-  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  // A real window size, not an emulated viewport: in full screen an emulated viewport keeps its size while the window's
+  // outer size becomes the headless default (800 x 600), which the page would rightly read as a zoom of 78 %.
+  const browser = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required", "--window-size=1366,768"] });
+  const ctx = await browser.newContext({ viewport: null });
   const page = await ctx.newPage();
   const errors = [];
   page.on("pageerror", e => { errors.push(e.message); console.log("PAGE ERROR:", e.message); });
-  await page.route("**/lib.pavlovia.org/**", r => r.abort());                // no Pavlovia here: the page falls back to local mode
+  const PAV = OBS.pavlovia ? { uploads: [], opened: 0, closed: null, last: {} } : null;
+  if (!PAV) await page.route("**/lib.pavlovia.org/**", r => r.abort());     // no Pavlovia here: the page falls back to local mode
+  else {
+    // Pavlovia's own plugin, talking to a stand-in for the server. The shapes are the plugin's: it reads config.json,
+    // POSTs .../sessions (answer: token and the experiment's status), POSTs .../sessions/<token>/results with a form
+    // (key, value), and DELETEs .../sessions/<token> to close.
+    const cors = { "access-control-allow-origin": "*", "access-control-allow-methods": "GET,POST,DELETE,OPTIONS", "access-control-allow-headers": "*" };
+    const json = (r, obj, status) => r.fulfill({ status: status || 200, headers: cors, contentType: "application/json", body: JSON.stringify(obj) });
+    const field = (buf, ctype, name) => {                                    // one field of a multipart form
+      const b = /boundary=(.+)$/.exec(ctype)[1], parts = buf.toString("utf8").split("--" + b);
+      const part = parts.find(x => x.includes(`name="${name}"`));
+      return part === undefined ? null : part.slice(part.indexOf("\r\n\r\n") + 4).replace(/\r\n$/, "");
+    };
+    await page.route("**/lib.pavlovia.org/**", r => r.fulfill({ contentType: "text/javascript", body: fs.readFileSync(path.join(__dirname, "..", "tests", "fixtures", "jspsych-7-pavlovia-2022.1.1.js")) }));
+    await page.route("**/config.json", r => r.fulfill({ contentType: "application/json", body: JSON.stringify({ experiment: { name: "grt_calib", fullpath: "LoraC/grt_calib" }, pavlovia: { URL: "https://pavlovia.org/" }, gitlab: { projectId: 547881 } }) }));
+    await page.route("https://pavlovia.org/**", async r => {
+      const q = r.request(), m = q.method(), u = q.url();
+      if (m === "OPTIONS") return r.fulfill({ status: 204, headers: cors });
+      if (m === "POST" && /\/experiments\/547881\/sessions$/.test(u)) { PAV.opened++; return json(r, { token: "TESTTOKEN", experiment: { status2: OBS.pavlovia === "pilot" ? "PILOTING" : "RUNNING", saveFormat: "CSV", saveIncompleteResults: false, license: "", runMode: "" } }); }
+      if (m === "POST" && /\/sessions\/TESTTOKEN\/results$/.test(u)) {
+        const n = PAV.uploads.length + 1, ct = q.headers()["content-type"] || "", buf = q.postDataBuffer();
+        const key = field(buf, ct, "key"), value = field(buf, ct, "value") || "";
+        const refused = OBS.failuploads.includes(n);
+        PAV.uploads.push({ n, key, bytes: value.length, rows: value.split("\n").length - 1, refused, at_s: Math.round((Date.now() - t0) / 100) / 10 });
+        if (refused) return json(r, { error: "stand-in server: refused on purpose" }, 500);
+        PAV.last[key] = value;
+        return json(r, {});
+      }
+      if (m === "DELETE" && /\/sessions\/TESTTOKEN$/.test(u)) { PAV.closed = true; return json(r, {}); }
+      console.log("UNEXPECTED REQUEST to pavlovia.org:", m, u); return r.abort();
+    });
+    page.on("dialog", d => d.accept().catch(() => {}));                      // the plugin asks before the page is left
+    // in a pilot run the plugin does not upload: it offers the complete file as a download
+    page.on("download", d => { PAV.download = { name: d.suggestedFilename(), path: d.path() }; });
+  }
   const t0 = Date.now();
   // a placeholder id in the link must be replaced by a generated one, and nothing may be asked before the session
   const probe = await ctx.newPage(); await probe.route("**/lib.pavlovia.org/**", r => r.abort());
@@ -121,17 +166,21 @@ else (async () => {
   await probe.close();
   await page.goto(`http://127.0.0.1:${PORT}/index.html?participant=BROWSERTEST${extra}`);
 
-  let last = -1, lastTrial = -1, lastGate = -1, checked = false, held = false, wm = 0, shotBlock = null, missed = 0, detours = 0, pauses = 0, letgos = 0, latepresses = 0, earlies = 0;
+  const cdp = await ctx.newCDPSession(page);
+  let fsExits = 0, zooms = 0, holds = 0, gated = false, covers = 0;
+  let last = -1, lastTrial = null, lastGate = null, checked = false, held = false, wm = 0, shotBlock = null, missed = 0, detours = 0, pauses = 0, letgos = 0, latepresses = 0, earlies = 0;
   const shot = async (name) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, name + ".png") }); } };
   for (;;) {
     if (await page.$("#jspsych-data")) break;
+    if (PAV && PAV.closed) { await page.waitForTimeout(300); break; }        // with Pavlovia the plugin sends the file and closes the session
+    if (await page.$("#fs-back")) { covers++; await page.click("#fs-back"); await page.waitForTimeout(400); continue; }   // the cover: back to full screen
     if (await page.$(".fatal")) { console.log("FATAL SCREEN:", await page.textContent(".fatal")); break; }
     const st = await page.evaluate(() => {
       const j = window.jsPsychInstance; if (!j) return null;
       const cur = j.getCurrentTrial(); if (!cur) return null;
       return { i: j.getProgress().current_trial_global, choices: Array.isArray(cur.choices) ? cur.choices : null, data: cur.data || {},
                phase: cur.phase || null, n: cur.n === undefined ? null : cur.n, task: window.__task || null, stage: !!document.querySelector("#stage"),
-               hold: window.__hold || null, mousecheck: window.__mousecheck || null };
+               hold: window.__hold || null, mousecheck: window.__mousecheck || null, fsgate: window.__fsgate || null };
     }).catch(() => null);
     if (st && st.phase && st.stage && SHOTS && st.n === 0 && shotBlock !== st.phase) {        // first trial of a block: pictures at fixed delays
       shotBlock = st.phase;
@@ -140,12 +189,30 @@ else (async () => {
       for (const [nm, ms] of at) { await page.waitForTimeout((ms - prev) / speed); prev = ms; await shot(`${st.phase}_${nm}`); }
       continue;
     }
-    if (st && st.mousecheck && !checked) {                                    // the one click that shows the pointer is a mouse
+    if (st && st.fsgate && !gated) {                                          // the full-screen button
+      gated = true;
+      if (SHOTS) await shot("page_fullscreen_gate");
+      await page.mouse.click(st.fsgate.x, st.fsgate.y);
+    } else if (st && st.mousecheck && !checked) {                                    // the one click that shows the pointer is a mouse
       checked = true;
       await page.mouse.move(st.mousecheck.x - 80, st.mousecheck.y + 40); await page.mouse.move(st.mousecheck.x, st.mousecheck.y);
       await page.mouse.click(st.mousecheck.x, st.mousecheck.y);
     } else if (st && st.hold && st.hold.trial_i !== lastGate) {               // the start circle: press and hold
-      lastGate = st.hold.trial_i; held = true;
+      lastGate = st.hold.trial_i; held = true; holds++;
+      if (OBS.fsexit.includes(holds)) {                                      // leaves full screen; the cover's button is clicked by the loop above
+        fsExits++; await page.evaluate(() => document.exitFullscreen()); await page.waitForTimeout(700);
+        if (SHOTS) await shot("cover_fullscreen_lost");
+        await page.click("#fs-back"); covers++; await page.waitForTimeout(700);
+      }
+      if (OBS.zoom.includes(holds)) {                                        // what a browser zoom does to the page: another device pixel ratio
+        zooms++;
+        const vp = await page.evaluate(() => [window.innerWidth, window.innerHeight]);
+        await cdp.send("Emulation.setDeviceMetricsOverride", { width: vp[0], height: vp[1], deviceScaleFactor: 1.25, mobile: false });
+        await page.waitForTimeout(1500);
+        if (SHOTS) await shot("cover_zoomed");
+        await cdp.send("Emulation.clearDeviceMetricsOverride");
+        await page.waitForTimeout(700);
+      }
       const hw = [rnd(), rnd()];
       const late = hw[1] < OBS.latepress;
       if (late) { await page.waitForTimeout(2500 / speed); latepresses++; }
@@ -192,7 +259,17 @@ else (async () => {
     }
     await page.waitForTimeout(40);
   }
-  const csv = (await page.$("#jspsych-data")) ? await page.textContent("#jspsych-data") : "";
+  let csv = (await page.$("#jspsych-data")) ? await page.textContent("#jspsych-data") : "";
+  if (PAV) {
+    const keys = Object.keys(PAV.last), trialsKey = keys.find(k => /_trials\.csv$/.test(k)), finalKey = keys.find(k => !/_trials\.csv$/.test(k));
+    csv = finalKey ? PAV.last[finalKey] : csv;
+    if (!finalKey && PAV.download) { csv = fs.readFileSync(await PAV.download.path, "utf8"); console.log("offered for download:", PAV.download.name); }
+    fs.writeFileSync(out + ".uploads.json", JSON.stringify({ opened: PAV.opened, closed: PAV.closed, download: PAV.download ? PAV.download.name : null, trials_key: trialsKey || null, final_key: finalKey || null, uploads: PAV.uploads }, null, 1));
+    if (trialsKey) fs.writeFileSync(out.replace(/\.csv$/, "") + "_trials.csv", PAV.last[trialsKey]);   // named as on the server: ..._trials.csv
+    const tr = PAV.uploads.filter(u => /_trials\.csv$/.test(u.key));
+    console.log(`pavlovia stand-in (${OBS.pavlovia}): session opened ${PAV.opened}x, closed ${PAV.closed}; ${tr.length} per-trial uploads under ${new Set(tr.map(u => u.key)).size} name(s)` +
+                ` (${tr.filter(u => u.refused).length} refused on purpose), largest ${Math.max(0, ...tr.map(u => u.bytes))} bytes; complete file: ${finalKey || "none (pilot: offered for download)"}`);
+  }
   fs.writeFileSync(out, csv);
   const fin = await page.evaluate(() => {
     const d = window.jsPsychInstance.data.get().filter({ task: "wm" }).values();
@@ -200,7 +277,8 @@ else (async () => {
     const f = d[d.length - 1] || {};
     return { n: d.length, col: [lastOf("adapt_col").psi_alpha, lastOf("adapt_col").psi_beta], snd: [lastOf("adapt_snd").psi_alpha, lastOf("adapt_snd").psi_beta],
              final: [f.final_colour_arc_lo, f.final_colour_arc_hi, f.final_snr_lo, f.final_snr_hi], late: Math.max(...d.map(r => r.late_max_ms)), gap: Math.max(...d.map(r => r.frame_gap_max_ms)),
-             noresp: d.filter(r => r.outcome === "noresp").length, screen: [f.native_english, f.wired_headphones], ppd: f.px_per_deg, acc: [d.filter(r => r.phase === "adapt_col" && r.is_correct).length, d.filter(r => r.phase === "adapt_snd" && r.is_correct).length] };
+             noresp: d.filter(r => r.outcome === "noresp").length, voids: d.filter(r => r.outcome === "void").length, prac: d.filter(r => r.phase === "practice_mouse").length,
+             fs: [f.fs_exits, f.zoom_events, d.filter(r => r.fullscreen === 1).length, f.viewport_w, f.viewport_h, f.device_pixel_ratio], save: [f.save_ok, f.save_fail], screen: [f.native_english, f.wired_headphones], ppd: f.px_per_deg, acc: [d.filter(r => r.phase === "adapt_col" && r.is_correct).length, d.filter(r => r.phase === "adapt_snd" && r.is_correct).length] };
   }).catch(() => null);
   const f2 = v => (typeof v === "number" ? v.toFixed(2) : String(v));
   console.log(`done: ${wm} working-memory trials (${missed} left unanswered on purpose, ${detours} with a detour, ${pauses} with a pause, ${letgos} button let go early, ${latepresses} pressed late, ${earlies} let go half-way), ${((Date.now() - t0) / 60000).toFixed(1)} min, ${csv.length} bytes -> ${out}; page errors: ${errors.length}`);
@@ -209,6 +287,8 @@ else (async () => {
     console.log(`Psi (page) colour alpha ${f2(fin.col[0])} beta ${f2(fin.col[1])} | sound alpha ${f2(fin.snd[0])} beta ${f2(fin.snd[1])}`);
     console.log(`final levels: colour arc ${f2(fin.final[0])} / ${f2(fin.final[1])} dE00, SNR ${f2(fin.final[2])} / ${f2(fin.final[3])} dB; correct ${fin.acc[0]} + ${fin.acc[1]} of ${fin.n}`);
     console.log(`no response: ${fin.noresp} trials | native_english ${fin.screen[0]}, wired_headphones ${fin.screen[1]}`);
+    console.log(`practice trials ${fin.prac} | full screen left ${fin.fs[0]}x (driver: ${fsExits}), zoom seen ${fin.fs[1]}x (driver: ${zooms}), void trials ${fin.voids}, covers clicked ${covers} | ` +
+                `${fin.fs[2]} of ${fin.n} trials in full screen, viewport ${fin.fs[3]}x${fin.fs[4]}, pixel ratio ${fin.fs[5]} | uploads before the last trial: ${fin.save[0]} ok, ${fin.save[1]} failed`);
     console.log(`timing: latest visual onset ${f2(fin.late)} ms after plan, longest frame gap ${f2(fin.gap)} ms, ${f2(fin.ppd)} px/deg`);
   }
   await browser.close(); server.close();

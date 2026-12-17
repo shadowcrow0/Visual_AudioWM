@@ -37,11 +37,14 @@ cue     2.0s   0-1s  empty white frame at one corner
 task     ---   four options (colour + label), one per corner, reshuffled
                keys:  i = upper left    o = upper right
                       k = lower left    l = lower right
-               GRTv3_ada_EN.py since 2026-12-17 (RESPONSE_MODE = 'mouse', DECISIONS 39):
-               the pointer is put on the screen centre when the options appear, the
-               participant moves to an option and clicks; the path is recorded every
-               frame (mt_x / mt_y / mt_t) and summarised by mouse_measures.py.
-               'keys' is kept as a fallback switch. GRTv3_EN.py still uses the keys.
+               GRTv3_ada_EN.py since 2026-12-17 (RESPONSE_MODE = 'mouse', DECISIONS 39, 40):
+               a start circle appears on the centre WITH THE EMPTY CUE FRAME; the left
+               button is pressed on it and kept down (the cue item waits for that);
+               when the options appear the pointer is dragged onto one, the button is
+               let go there and the option is clicked once to confirm = the answer.
+               The path is recorded every frame (mt_x / mt_y / mt_t) and summarised by
+               mouse_measures.py. Same procedure as the online page. 'keys' is kept
+               as a fallback switch. GRTv3_EN.py still uses the keys.
 
 rest     ---   only after practice and after each block; skipped otherwise
 ```
@@ -57,6 +60,8 @@ matters for any write-up.
 
 Counts: 24 practice + 576 main (4 blocks × 144) = 600 trials, valid:invalid
 held at 2:1 within every block. Practice deliberately uses the same ratio.
+(`GRTv3_ada_EN.py` differs: 6 mouse-practice trials with `trial_i` −6 … −1, not
+given to Psi → 72 + 72 calibration → 15 practice → main; see below.)
 
 ## The experiment scripts
 
@@ -168,7 +173,10 @@ mouse_measures.py  trial measures of one mouse trajectory (numpy only): time to
                    MAD / AD / AUC against the straight path, direction flips,
                    where the hand first headed. ONE implementation for the lab
                    GRT program and the online converter; thresholds are in its
-                   header. DECISIONS 39.
+                   header. DECISIONS 39. Also the lab's per-frame answer logic
+                   (HoldTracker: the held start circle; DragAnswer: drag, release,
+                   confirming click; measures_to_release), kept here so it can be
+                   tested without PsychoPy. DECISIONS 40.
 
 push_data.py       run after every session: commits the files of data/ BY NAME
                    and pushes them to the private repository. Refuses any
@@ -206,10 +214,22 @@ sft_noise.py       SFT counterpart of snr_runtime: mixes the consonant
   grid, the α grid and the β grid. It is 9 for the b/p continuum because only
   9 audio files exist, which leaves α and β on a 9-point search grid too.
 - **The GRT mouse answer has never run under PsychoPy.** It was written and
-  compiled in the dev container; its click logic is tested by executing that
-  block of the script with stand-ins (`tests/test_grt_mouse_lab.py`). Whether
-  `event.Mouse.setPos` moves the pointer on the lab machine is unknown until
-  someone runs it; `RESPONSE_MODE = 'keys'` restores the key answer.
+  compiled in the dev container; its logic is tested without PsychoPy
+  (`tests/test_grt_mouse_lab.py`: the classes in `mouse_measures.py`, and the
+  cue routine's wait-for-the-held-circle block run from the source with
+  stand-ins). Unknown until someone runs it: how `event.Mouse.getPressed`
+  behaves on the lab machine, and that `routineTimer.addTime(-wait)` takes the
+  wait off the routine clock as the Builder's own non-slip line does.
+  `RESPONSE_MODE = 'keys'` restores the key answer (and drops the 6 mouse
+  practice trials).
+- **`data/<name>_partial.csv` means a session did not end normally.**
+  `GRTv3_ada_EN.py` writes every finished trial there after each trial
+  (`savePartial`) and deletes it once the complete file is saved.
+- **The online GRT page sends data after every trial, under one file name**
+  (`..._trials.csv`, replaced each time), then the complete file at the end.
+  What Pavlovia's server does with repeated uploads of one name, and how many
+  credits a session then costs, has NOT been verified (DECISIONS 40): run one
+  short RUNNING session (`?maxtrials=2`) and look before collecting data.
 - **PsychoPy is not installed in the dev container.** Scripts can be
   `py_compile`d and the pure-numpy modules can be exercised, but nothing
   visual or audio-related can be run here. Say so rather than implying a

@@ -53,19 +53,28 @@ def test_plan_is_what_the_lab_program_says_now(ns):
     assert COND["timing"] == dict(fix_dur=0.3, start=[0.3, 1.3, 2.3, 3.3], dur=1.0, mask_dur=0.3, cue_frame=1.0, cue_item=1.0, resp_limit=3.0, feedback=1.5, feedback_blank=0.3)
     assert G.RESP_LIMIT_S == 3.0 and "3 seconds to answer" in COND["text"]["instructions"] and "speed is not important" not in COND["text"]["instructions"]
     assert "wired headphones" in COND["text"]["welcome"] and "first language is English" in COND["text"]["welcome"]
-    # version 3: the answer is given with the mouse. The wording is the lab's own (its MOUSE_INSTRUCTION), with the one
-    # sentence that differs online (a start circle to click; the lab puts the pointer on the centre itself).
+    # version 3: the answer is given with the mouse. The wording is the lab's own (its MOUSE_INSTRUCTION) as it stands:
+    # since 2026-12-17 the lab holds a start circle and drags to the option too.
     import mouse_measures
     instr = COND["text"]["instructions"]
-    assert COND["version"] == 3 and C["RESPONSE_MODE"] == "mouse" and "a mouse" in COND["text"]["welcome"]
+    assert COND["version"] == 4 and C["RESPONSE_MODE"] == "mouse" and "a mouse" in COND["text"]["welcome"]
+    assert ns["MOUSE_INSTRUCTION"] in instr                                                   # character for character
     assert "press the left mouse button on it and keep it pressed" in instr                 # the start circle is held ...
     assert "Keep the button pressed and move the pointer onto the option" in instr and "click that option once with the left mouse button to confirm" in instr   # ... dragged, let go, confirmed
     assert "pressing the key" not in instr and "i = upper left" not in instr and "the mouse pointer appears in the middle" not in instr
     assert "Start moving as soon as the options appear" in instr and "above it" in instr
-    assert COND["mouse"] == dict(start_radius=G.MOUSE_START_RADIUS, hit=[7.0, 9.5], init_dist=mouse_measures.INIT_DIST, init_limit=1.0, min_interval_ms=4,
+    assert COND["mouse"] == dict(start_radius=ns["MOUSE_START_RADIUS"], hit=[7.0, 9.5], init_dist=mouse_measures.INIT_DIST, init_limit=1.0, min_interval_ms=4,
                                  hold_hint_after_ms=3000)
     assert COND["mouse"]["hit"] == COND["geometry"]["fb_frame"]               # a click counts inside the frame the feedback draws
     assert COND["text"]["fb_init_late"] == C["MOUSE_LATE_TEXT"] and list(COND["images"]) == ["box"]
+    T = COND["text"]
+    assert (T["fb_hold"], T["fb_drag"], T["hold_hint"], T["practice_done"]) == (ns["MOUSE_HOLD_TEXT"], ns["MOUSE_DRAG_TEXT"], ns["MOUSE_HOLD_HINT"], ns["MOUSE_PRACTICE_DONE"])
+    # version 4: practice for the mouse (the lab's number, at the two ends of the colour grid), full screen and zoom, per-trial uploads
+    assert COND["practice"] == dict(n=ns["N_MOUSE_PRACTICE"], k_lo=0, k_hi=99) and ns["N_MOUSE_PRACTICE"] == 6 and "The first six trials are practice" in instr
+    x = COND["psi"]["colour"]["x"]
+    assert x[0] == -x[99] == -max(abs(v) for v in x) and COND["colour"]["lo_hex"][0] == COND["colour"]["lo_hex"][99] != COND["colour"]["hi_hex"][0]
+    assert COND["display"] == dict(require_fullscreen=True, zoom_tolerance=0.02, poll_ms=400) and COND["save"] == dict(every_trial=True)
+    assert "Ctrl and 0" in T["fs_gate"] and "full screen" in T["fs_gate"] and "Ctrl and 0" in T["zoom_lost"] and "full screen" in T["fs_lost"]
 
 
 @pytest.mark.parametrize("line", [

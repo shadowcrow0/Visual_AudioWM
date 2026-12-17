@@ -1,11 +1,11 @@
 # grt_calib: the files to upload. `sha256sum -c MANIFEST.sha256` checks them; sizes in bytes are in the comment column.
 # Rewrite with: python online/check_pavlovia_deploy.py --write-manifest
-99af08e93f2743ff6f14b6e91232d22e73f23bf5e2859e916ba41b06c6175fb2  index.html
-# size 3716  index.html
-962d10f689a10a4f6ff0c2c6334911e11a1272dd56ff80f0dba21b9e9fadca80  experiment.js
-# size 48048  experiment.js
-2c6c72ef024fcd28b9bc92f3f531666659c62e5bba7c5a06dcecc2aee7f8c52f  conditions.json
-# size 90796  conditions.json
+d13081fe220c2422164a9efb9ffbed878ac8da37a92c9a0c22e875ebead8dd9c  index.html
+# size 4368  index.html
+ebf8db1acf7d33e73bdb59b171bd7336b425ef7686b6a23cbbb4b05910470b3b  experiment.js
+# size 63177  experiment.js
+d2943888dfae9a67a96e6b5ad7cd73f9ae4644e7804a506792d76c39a510084b  conditions.json
+# size 92361  conditions.json
 2b5a14d24b4d34eae6fcdfa13fe5f16df4ec05751c1f69b6e88e063270fff664  js/jspsych.js
 # size 98520  js/jspsych.js
 fa82c872674d17a559d9a8930b4ad23dfaa51bbc8f51c3261c119b2eb164ec09  js/jspsych.css

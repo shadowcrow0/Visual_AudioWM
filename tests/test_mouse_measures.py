@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import mouse_measures as M  # noqa: E402
 
 D = 10.0 / math.sqrt(2)
-T = {"UR": (D, D), "UL": (-D, D), "BL": (-D, -D), "BR": (D, -D)}                 # the lab's POS (GRTv3_ada_EN.py:2029)
+T = {"UR": (D, D), "UL": (-D, D), "BL": (-D, -D), "BR": (D, -D)}                 # the lab's POS (GRTv3_ada_EN.py:2098)
 
 
 def straight(to, wait=0.4, dur=0.6, hz=100.0):

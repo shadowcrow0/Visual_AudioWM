@@ -472,9 +472,14 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
     N_PRACTICE        = 15
     FEEDBACK_PRE_MAIN = True
     FEEDBACK_SEC      = 1.5
-    # ---- how the answer is given (2026-12-17, DECISIONS 39) ----
-    # 'mouse': when the four options appear the pointer is put on the screen centre (0, 0); its position is recorded on
-    #          every frame until the left button is pressed inside one option's frame; that option is the answer.
+    # ---- how the answer is given (2026-12-17, DECISIONS 39; the held start circle and the practice: DECISIONS 40) ----
+    # 'mouse': with the empty cue frame a start circle appears on the screen centre. The left button is pressed on it and
+    #          KEPT DOWN; the cue item appears only while it is held. When the four options appear the pointer is dragged
+    #          onto one of them with the button still down, the button is let go there, and that option is clicked once
+    #          to confirm: the click is the answer. The pointer's position is recorded on every frame from the options'
+    #          onset to the click. This is the procedure of the online page (a browser cannot place the pointer), taken
+    #          over here so that the two sets of trajectories are made the same way; the program no longer moves the
+    #          pointer itself. The per-frame logic is mouse_measures.HoldTracker / DragAnswer.
     # 'keys' : the earlier answer with the keys i / o / k / l. Kept as a switch because the mouse code below could only be
     #          compiled where it was written (no PsychoPy there); if it fails on the lab machine, set 'keys'.
     RESPONSE_MODE     = 'mouse'
@@ -484,8 +489,18 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
                                 # options whose places were known; here four options change places every trial, hence longer.
     MOUSE_LATE_TEXT   = 'Please start moving sooner.'
     MOUSE_HIT_W, MOUSE_HIT_H = 7.0, 9.5   # deg: a click counts for an option inside this box around its position = fb_frame, the frame the feedback draws
+    MOUSE_START_RADIUS  = 0.6   # deg: the start circle on the screen centre
+    MOUSE_HOLD_HINT_SEC = 3.0   # the cue item is due but the button is not held on the circle: after this long a line says what to do
+    MOUSE_HOLD_HINT   = 'Press and hold the left mouse button on the circle.'
+    MOUSE_HOLD_TEXT   = 'Keep the button pressed on the circle until the options appear.'
+    MOUSE_DRAG_TEXT   = 'Keep the button pressed until the pointer is on your option; let go there, then click it.'
+    N_MOUSE_PRACTICE  = 6       # trials for handling the mouse, run before the colour calibration: the task of the colour
+                                # calibration at the largest colour difference of its grid, with feedback; they are not
+                                # given to Psi and not scored (phase 'practice_mouse', trial_i -6 .. -1). Mathur &
+                                # Reichling (2019) ran 6 practice trials before their online mouse-tracking task.
+    MOUSE_PRACTICE_DONE = 'Practice with the mouse finished.\n\nPart 1 (colour calibration) starts now: the same task, and from here on every answer counts.\n\nPress the space bar when you are ready to continue.'
     KEYS_INSTRUCTION  = 'On the final screen four options are shown, one in each corner - Each option is a colour with a syllable label, [bi] or [pi], underneath - choose the one you have in mind by pressing the key for its position:\n\n        i = upper left            o = upper right\n        k = lower left            l = lower right\n\nThe picture below shows how the four keys point to the four corners.'
-    MOUSE_INSTRUCTION = 'On the final screen four options are shown, one in each corner, and the mouse pointer appears in the middle of the screen. Each option is a colour with a syllable label, [bi] or [pi], above it. Move the pointer to the option you have in mind and click it with the left mouse button. Start moving as soon as the options appear: do not wait in the middle until you have decided.'
+    MOUSE_INSTRUCTION = 'Together with the frame a small circle appears in the middle of the screen: press the left mouse button on it and keep it pressed. While you hold it, the item appears in the frame. Then four options appear, one in each corner. Each option is a colour with a syllable label, [bi] or [pi], above it. Keep the button pressed and move the pointer onto the option you have in mind. Let the button go there, then click that option once with the left mouse button to confirm. Start moving as soon as the options appear: do not wait in the middle until you have decided.\n\nThe first six trials are practice for handling the mouse; they do not count.'
     if RESPONSE_MODE == 'mouse':
         instruction_normal_text.text = instruction_normal_text.text.replace(KEYS_INSTRUCTION, MOUSE_INSTRUCTION)
     _n_valid   = round(N_PRACTICE * 2 / 3)      # 10 valid
@@ -499,10 +514,15 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
     trial_plan = adapt_plan + practice_plan + main_plan
     N_PRE      = N_ADAPT + N_PRACTICE
     N_TRIALS   = len(trial_plan)
-    trial_i    = -1
+    # The mouse practice runs first and carries trial_i = -N_MP .. -1, so that every count that follows (N_ADAPT_COL,
+    # N_PRE, the blocks, the mask file numbers) stays what it was. Its plan is a list of its own: trial_plan[-1] would
+    # be the LAST main trial.
+    N_MP       = N_MOUSE_PRACTICE if RESPONSE_MODE == 'mouse' else 0
+    mouse_practice_plan = [(1, None, 0, int(i % 4)) for i in rng.permutation(N_MP)]
+    trial_i    = -1 - N_MP
     practice_correct = 0
     
-    print(f"[plan] calibration colour {N_ADAPT_COL} + sound {N_ADAPT_SND} + practice {N_PRACTICE}"
+    print(f"[plan] mouse practice {N_MP} (not scored) + calibration colour {N_ADAPT_COL} + sound {N_ADAPT_SND} + practice {N_PRACTICE}"
           f"(all with feedback) + main {N_MAIN} = {N_TRIALS} trials;"
           f" main {n_blocks} blocks x {BLOCK_SIZE}")
     
@@ -684,7 +704,7 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
         colorSpace='hex', lineColor=None, fillColor='white',
         opacity=None, depth=-9.0, interpolate=True)
     key_resp_2 = keyboard.Keyboard(deviceName='defaultKeyboard')
-    resp_mouse = event.Mouse(win=win, visible=False)      # RESPONSE_MODE 'mouse': shown only while the four options are on
+    resp_mouse = event.Mouse(win=win, visible=False)      # RESPONSE_MODE 'mouse': shown from the cue frame until the answer
     
     # --- Initialize components for Routine "rest" ---
     rest_text = visual.TextStim(win=win, name='rest_text',
@@ -965,6 +985,11 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
         win=win, name='fb_frame', width=7.0, height=9.5,
         ori=0.0, pos=(0, 0), anchor='center', lineWidth=4.0,
         lineColor='white', fillColor=None, interpolate=True)
+    # the start circle of the mouse answer and the line shown when it is not being held (RESPONSE_MODE 'mouse')
+    start_circle = visual.Circle(win=win, name='start_circle', radius=MOUSE_START_RADIUS, units='deg', pos=(0, 0),
+                                 lineWidth=2.0, lineColor=[-0.73, -0.73, -0.73], fillColor='white', interpolate=True)
+    hold_hint = visual.TextStim(win=win, name='hold_hint', text=MOUSE_HOLD_HINT, height=0.7, color='white',
+                                pos=(0, -2.2), wrapWidth=30)
 
     agrt = AGRTHandler(nTrials=N_ADAPT_COL + N_ADAPT_SND, lapse=LAPSE,
                        dim1range=[-_ARC_LIM, _ARC_LIM],
@@ -1119,7 +1144,7 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
     # set up handler to look after randomisation of conditions etc
     trials = data.TrialHandler2(
         name='trials',
-        nReps=N_TRIALS, 
+        nReps=N_TRIALS + N_MP, 
         method='random', 
         extraInfo=expInfo, 
         originPath=-1, 
@@ -1156,15 +1181,26 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
         # update component parameters for each repeat
         # Run 'Begin Routine' code from pattern
         trial_i += 1
-        cue_valid, target_item, relation, target_serial = trial_plan[trial_i]
-        phase = ('adapt_col' if trial_i < N_ADAPT_COL else
+        cue_valid, target_item, relation, target_serial = (mouse_practice_plan[trial_i + N_MP] if trial_i < 0 else trial_plan[trial_i])
+        phase = ('practice_mouse' if trial_i < 0        else
+                 'adapt_col' if trial_i < N_ADAPT_COL else
                  'adapt_snd' if trial_i < N_ADAPT     else
                  'practice'  if trial_i < N_PRE       else 'main')
         is_practice = (phase == 'practice')
+        is_mouse_practice = (phase == 'practice_mouse')
         is_adapt    = phase.startswith('adapt')
 
         adapt_x = None
-        if phase == 'adapt_col':
+        if phase == 'practice_mouse':
+            # a colour-calibration trial at the largest colour difference of the calibration grid; Psi is not asked and not told
+            _mp_x = float(_ARC_LIM) * (1 if int(rng.integers(2)) else -1)
+            COLOUR_ARC = [-abs(_mp_x), abs(_mp_x)]
+            COLOUR_HEX = [colour_for(COLOUR_ARC[0]), colour_for(COLOUR_ARC[1])]
+            AUDIO_HI, AUDIO_LO = ADAPT_FIX_SNR, ADAPT_FIX_SNR
+            _cb = 1 if _mp_x > 0 else 0
+            _sb = int(rng.integers(2))
+            target_item = _cb + 2 * _sb
+        elif phase == 'adapt_col':
             adapt_x = float(agrt._psi1.nextIntensity)
             COLOUR_ARC = [-abs(adapt_x), abs(adapt_x)]
             COLOUR_HEX = [colour_for(COLOUR_ARC[0]), colour_for(COLOUR_ARC[1])]
@@ -1612,7 +1648,7 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
         thisExp.addData('study.stopped', study.tStop)
         # Run 'End Routine' code from pattern
         thisExp.addData('phase',         phase)
-        thisExp.addData('is_practice',   bool(is_practice))
+        thisExp.addData('is_practice',   bool(is_practice or is_mouse_practice))
         thisExp.addData('trial_i',       trial_i)
         thisExp.addData('colour_arc_lo', COLOUR_ARC[0])
         thisExp.addData('colour_arc_hi', COLOUR_ARC[1])
@@ -1819,6 +1855,13 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
         targetAudi.setSound(cue_audi, secs=1.0, hamming=True)
         targetAudi.setVolume(1.0, log=False)
         targetAudi.seek(0)
+        # the start circle: shown with the empty frame; the cue item waits until the left button is held on it
+        _hold_on = (RESPONSE_MODE == 'mouse')
+        _hold = mouse_measures.HoldTracker(MOUSE_START_RADIUS)
+        _hold_gate, _hold_wait = False, 0.0              # the cue item has been let through / how long it had to wait (s)
+        _hold_clock = core.Clock()                       # 0 = the routine's start = the circle's onset
+        if _hold_on:
+            resp_mouse.setVisible(True)
         # store start times for cue
         cue.tStartRefresh = win.getFutureFlipTime(clock=globalClock)
         cue.tStart = globalClock.getTime(format='float')
@@ -1851,6 +1894,32 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
             tThisFlip = win.getFutureFlipTime(clock=routineTimer)
             tThisFlipGlobal = win.getFutureFlipTime(clock=None)
             frameN = frameN + 1  # number of completed frames (so 0 is the first frame)
+            # ---- the start circle (RESPONSE_MODE 'mouse') ----
+            if _hold_on:
+                _mp = resp_mouse.getPos()
+                _hold.update(float(_mp[0]), float(_mp[1]), bool(resp_mouse.getPressed()[0]), _hold_gate, _hold_clock.getTime())
+                if not _hold_gate and tThisFlip >= 1.0-frameTolerance:
+                    # The cue item is due. While the button is not held on the circle the routine's clock stands still,
+                    # with the empty frame (still drawn: its component is stopped only below) and the circle on the
+                    # screen; after MOUSE_HOLD_HINT_SEC a line says what to do.
+                    _w0 = _hold_clock.getTime()
+                    while not _hold.ready:
+                        if _hold_clock.getTime() - _w0 > MOUSE_HOLD_HINT_SEC:
+                            hold_hint.draw()
+                        start_circle.draw()
+                        win.flip()
+                        if defaultKeyboard.getKeys(keyList=["escape"]):
+                            endExperiment(thisExp, win=win)
+                            return
+                        _mp = resp_mouse.getPos()
+                        _hold.update(float(_mp[0]), float(_mp[1]), bool(resp_mouse.getPressed()[0]), False, _hold_clock.getTime())
+                    _hold_wait = _hold_clock.getTime() - _w0
+                    routineTimer.addTime(-_hold_wait)    # take the wait off the routine's clock (the call and sign of the non-slip correction below)
+                    _hold_gate = True
+                    t = routineTimer.getTime()
+                    tThisFlip = win.getFutureFlipTime(clock=routineTimer)
+                    tThisFlipGlobal = win.getFutureFlipTime(clock=None)
+                start_circle.draw()
             # update/draw components on each frame
             
             # *Cue* updates
@@ -2069,9 +2138,12 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
         key_resp_2.keys = []
         key_resp_2.rt = []
         _key_resp_2_allKeys = []
-        # mouse answer: the trajectory (deg, s from the options' onset), the option clicked, clicks that hit no option.
-        # _mouse_prev starts True so that a button already held down when the options appear is not taken as an answer.
-        _mt_x, _mt_y, _mt_t, _mouse_slot, _mt_out, _mouse_prev = [], [], [], None, 0, True
+        # mouse answer: the trajectory (deg, s from the options' onset) and the option clicked. _drag follows the button:
+        # the one held since the start circle is not an answer; where it is let go is recorded; a new press on an option is.
+        _mt_x, _mt_y, _mt_t, _mouse_slot = [], [], [], None
+        _hold_ok = bool(_hold_on and _hold.ok)           # on the circle, button down, the whole time the cue item was on
+        _drag = mouse_measures.DragAnswer(dict(zip(NAMES, POS)), MOUSE_HIT_W, MOUSE_HIT_H, held=_hold_on and _hold.ready,
+                                          down=_hold_on and _hold.prev_down)
         # store start times for task
         task.tStartRefresh = win.getFutureFlipTime(clock=globalClock)
         task.tStart = globalClock.getTime(format='float')
@@ -2304,25 +2376,17 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
                 waitOnFlip = True
                 win.callOnFlip(key_resp_2.clock.reset)  # t=0 on next screen flip
                 win.callOnFlip(key_resp_2.clearEvents, eventType='keyboard')  # clear events on next screen flip
-                if RESPONSE_MODE == 'mouse':             # the pointer starts on the centre, on the flip that shows the options
-                    win.callOnFlip(resp_mouse.setPos, (0, 0))
+                if RESPONSE_MODE == 'mouse':             # the pointer is already on the centre: the participant holds it on the start circle
                     win.callOnFlip(resp_mouse.setVisible, True)
             if key_resp_2.status == STARTED and not waitOnFlip and RESPONSE_MODE == 'mouse':
                 _mp = resp_mouse.getPos()
                 _mt_x.append(float(_mp[0])); _mt_y.append(float(_mp[1])); _mt_t.append(float(key_resp_2.clock.getTime()))
-                _down = bool(resp_mouse.getPressed()[0])
-                if _down and not _mouse_prev:            # a new press of the left button
-                    _hit = [NAMES[_q] for _q in range(4)
-                            if abs(_mp[0] - POS[_q][0]) <= MOUSE_HIT_W / 2 and abs(_mp[1] - POS[_q][1]) <= MOUSE_HIT_H / 2]
-                    if _hit:                             # inside one option's frame (the frame the feedback draws)
-                        _mouse_slot = _hit[0]
-                        key_resp_2.keys = 'mouse'
-                        key_resp_2.rt = _mt_t[-1]
-                        key_resp_2.duration = None       # stored with the response after the trial (a key's hold time; none for a click)
-                        continueRoutine = False          # a response ends the routine
-                    else:
-                        _mt_out += 1
-                _mouse_prev = _down
+                _mouse_slot = _drag.update(_mt_x[-1], _mt_y[-1], _mt_t[-1], bool(resp_mouse.getPressed()[0]))
+                if _mouse_slot is not None:              # the confirming click on an option (inside the frame the feedback draws)
+                    key_resp_2.keys = 'mouse'
+                    key_resp_2.rt = _mt_t[-1]
+                    key_resp_2.duration = None           # stored with the response after the trial (a key's hold time; none for a click)
+                    continueRoutine = False              # a response ends the routine
             elif key_resp_2.status == STARTED and not waitOnFlip:
                 theseKeys = key_resp_2.getKeys(keyList=['i','o','k','l'], ignoreKeys=["escape"], waitRelease=False)
                 _key_resp_2_allKeys.extend(theseKeys)
@@ -2412,6 +2476,10 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
         thisExp.addData('pressed_key',  pressed_key)
         thisExp.addData('chosen_slot',  chosen_slot)
         thisExp.addData('chosen_item',  chosen_item)
+        # the same answer in words: the colour and the syllable label of the option that was chosen, and the label of the probe
+        thisExp.addData('chosen_color', None if chosen_item is None else final_value[chosen_item])
+        thisExp.addData('chosen_label', None if chosen_item is None else TXT[chosen_item])
+        thisExp.addData('target_label', TXT[target_item])
         thisExp.addData('outcome',      outcome)
         thisExp.addData('err_rel',      err_rel)
         thisExp.addData('err_rel_name', REL_NAME[err_rel] if err_rel else '')
@@ -2421,14 +2489,29 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
         _init_late = False
         if RESPONSE_MODE == 'mouse':
             # the raw trajectory, and the measures mouse_measures.py computes from it (the online converter uses the same function)
-            _mm = mouse_measures.measures(_mt_x, _mt_y, _mt_t, dict(zip(NAMES, POS)), chosen_slot)
+            # The measures describe the MOVEMENT: they end where the button was let go on an option (mt_end 'release');
+            # the time from there to the confirming click is mt_confirm_time.
+            _mm, _mt_end, _mt_confirm = mouse_measures.measures_to_release(_mt_x, _mt_y, _mt_t, dict(zip(NAMES, POS)), chosen_slot,
+                                                                           _drag.release_t, _drag.release_slot)
             _init_late = MOUSE_INIT_LIMIT is not None and (_mm['init_time'] is None or _mm['init_time'] > MOUSE_INIT_LIMIT)
+            _drag_ok = _drag.drag_ok(_hold_ok)
             thisExp.addData('mt_x', json.dumps([round(_v, 3) for _v in _mt_x]))      # deg, 0 = screen centre
             thisExp.addData('mt_y', json.dumps([round(_v, 3) for _v in _mt_y]))      # deg, upwards
             thisExp.addData('mt_t', json.dumps([round(_v, 4) for _v in _mt_t]))      # s from the options' onset, one per frame
-            thisExp.addData('mt_clicks_outside', _mt_out)
+            thisExp.addData('mt_clicks_outside', _drag.clicks_outside)
             thisExp.addData('init_limit_s', MOUSE_INIT_LIMIT)
             thisExp.addData('init_late', int(_init_late))
+            thisExp.addData('mt_end', _mt_end)
+            thisExp.addData('mt_confirm_time', _mt_confirm)                           # s: button let go on the option -> confirming click
+            thisExp.addData('drag_ok', int(_drag_ok))                                 # held from the circle until the pointer was on an option
+            thisExp.addData('mt_release_ms', None if _drag.release_t is None else round(1000.0 * _drag.release_t, 1))
+            thisExp.addData('mt_release_slot', _drag.release_slot)
+            thisExp.addData('mt_releases', _drag.releases)
+            thisExp.addData('hold_ok', int(_hold_ok))
+            thisExp.addData('hold_broken', _hold.broken)
+            thisExp.addData('hold_press_ms', None if _hold.press_t is None else round(1000.0 * _hold.press_t, 1))   # circle shown -> first press on it
+            thisExp.addData('hold_wait_ms', round(1000.0 * _hold_wait, 1))            # how much later than its schedule the cue item came (0 = on time)
+            thisExp.addData('hold_ignored', _hold.ignored)
             for _k in mouse_measures.columns(dict(zip(NAMES, POS))):
                 thisExp.addData(_k if _k.startswith('mt_') else 'mt_' + _k, _mm[_k])
 
@@ -2437,6 +2520,12 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
         
         if is_practice and outcome == 'correct':
             practice_correct += 1
+        if is_mouse_practice and chosen_item is not None:
+            # as in the colour calibration: only the colour counts (two options are identical in content)
+            is_correct = (chosen_item & 1) == (target_item & 1)
+            outcome    = 'correct' if is_correct else 'other'
+            thisExp.addData('outcome',    outcome)
+            thisExp.addData('is_correct', is_correct)
 
         if is_adapt and chosen_item is not None:
             if phase == 'adapt_col':
@@ -2482,8 +2571,17 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
             print(f"[AGRT] COLOUR_ARC={COLOUR_ARC} -> {COLOUR_HEX}; "
                   f"SNR hi([bi])={AUDIO_HI:+.2f} lo([pi])={AUDIO_LO:+.2f} dB")
 
+        # reminders about handling the mouse, shown after the answer (none with the key answer)
+        _mouse_notes = []
+        if RESPONSE_MODE == 'mouse':
+            if _init_late:
+                _mouse_notes.append(MOUSE_LATE_TEXT)
+            if not _hold_ok:
+                _mouse_notes.append(MOUSE_HOLD_TEXT)
+            elif chosen_slot is not None and not _drag_ok:
+                _mouse_notes.append(MOUSE_DRAG_TEXT)
         if phase != 'main' and FEEDBACK_PRE_MAIN:
-            if phase == 'adapt_col':
+            if phase in ('adapt_col', 'practice_mouse'):
                 _fb_ok = lambda _i: (_i & 1) == (target_item & 1)
             elif phase == 'adapt_snd':
                 _fb_ok = lambda _i: (_i >> 1) == (target_item >> 1)
@@ -2499,15 +2597,15 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
             adapt_text.text = ('Correct' if is_correct else
                                'No response' if chosen_item is None else 'Wrong')
             adapt_text.text += '\nThe correct option is framed.'
-            if _init_late:
-                adapt_text.text += '\n' + MOUSE_LATE_TEXT
+            if _mouse_notes:
+                adapt_text.text += '\n' + '\n'.join(_mouse_notes)
             adapt_text.draw()
             win.flip()
             core.wait(FEEDBACK_SEC)
             win.flip()
             core.wait(0.3)
-        elif _init_late:                                 # main blocks have no feedback: only the reminder
-            adapt_text.text = MOUSE_LATE_TEXT
+        elif _mouse_notes:                               # main blocks have no feedback: only the reminders
+            adapt_text.text = '\n'.join(_mouse_notes)
             adapt_text.draw()
             win.flip()
             core.wait(1.0)
@@ -2534,8 +2632,13 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
         # update component parameters for each repeat
         # Run 'Begin Routine' code from rest_code
         n_done = trial_i + 1
+        # the reminder of the four keys belongs to the key answer only
+        _key_lines = ("        i = upper left            o = upper right\n"
+                      "        k = lower left            l = lower right\n\n") if RESPONSE_MODE != 'mouse' else ""
         
-        if n_done == N_ADAPT_COL:
+        if n_done == 0 and N_MP > 0:
+            rest_msg = MOUSE_PRACTICE_DONE
+        elif n_done == N_ADAPT_COL:
             rest_msg = (
                 "Part 1 (colour calibration) finished.\n\n"
                 "Part 2 is the same task; this time the sounds are adjusted "
@@ -2557,16 +2660,14 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
                 "If that felt like guessing, tell the experimenter now.\n\n"
                 "The main experiment starts next. There is no more feedback. "
                 f"It is divided into {n_blocks} blocks with a rest after each one.\n\n"
-                "        i = upper left            o = upper right\n"
-                "        k = lower left            l = lower right\n\n"
+                + _key_lines +
                 "Press the space bar to begin.")
         elif n_done > N_PRE and (n_done - N_PRE) % BLOCK_SIZE == 0 and n_done < N_TRIALS:
             done_blocks = (n_done - N_PRE) // BLOCK_SIZE
             rest_msg = (
                 f"Block {done_blocks} of {n_blocks} finished.\n\n"
                 "Take a rest. Look away from the screen for a moment.\n\n"
-                "        i = upper left            o = upper right\n"
-                "        k = lower left            l = lower right\n\n"
+                + _key_lines +
                 "Press the space bar when you are ready to continue.")
         else:
             continueRoutine = False
@@ -2717,12 +2818,43 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
             # once done pausing, restore running status
             trials.status = STARTED
         thisExp.nextEntry()
+        savePartial(thisExp)     # every finished trial is on disk before the next one starts
     # completed N_TRIALS repeats of 'trials'
     trials.status = FINISHED
     
     
     # mark experiment as finished
     endExperiment(thisExp, win=win)
+
+
+def savePartial(thisExp):
+    """
+    Write every finished trial to '<data file>_partial.csv', after each trial (DECISIONS 40).
+
+    PsychoPy writes the data file when the session ends. If the machine or the program dies before that, this file is
+    what is left: all trials finished so far, one row each, the session's info (participant, date, ...) in every row.
+    It is written to a temporary name and then moved over the old one, so a crash while writing cannot leave half a
+    file. saveData() removes it once the complete file exists. A failure here is printed and never stops the session.
+    """
+    try:
+        import csv
+        rows = [dict(r) for r in thisExp.entries]
+        info = dict(getattr(thisExp, 'extraInfo', None) or {})
+        cols = []
+        for r in rows:
+            for k in r:
+                if k not in cols:
+                    cols.append(k)
+        cols += [k for k in info if k not in cols]
+        tmp = thisExp.dataFileName + '_partial.csv.tmp'
+        with open(tmp, 'w', newline='', encoding='utf-8-sig') as f:
+            w = csv.DictWriter(f, fieldnames=cols)
+            w.writeheader()
+            for r in rows:
+                w.writerow({**info, **r})
+        os.replace(tmp, thisExp.dataFileName + '_partial.csv')
+    except Exception as e:
+        print(f"[partial save] could not write the partial data file: {e!r}")
 
 
 def saveData(thisExp):
@@ -2739,6 +2871,9 @@ def saveData(thisExp):
     # these shouldn't be strictly necessary (should auto-save)
     thisExp.saveAsWideText(filename + '.csv', delim='auto')
     thisExp.saveAsPickle(filename)
+    # the complete file exists: the per-trial copy (savePartial) is no longer needed
+    if os.path.exists(filename + '.csv') and os.path.exists(filename + '_partial.csv'):
+        os.remove(filename + '_partial.csv')
 
 
 def endExperiment(thisExp, win=None):

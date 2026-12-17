@@ -13,13 +13,13 @@ fails until that is done.
 
 What is pre-mixed, and why these numbers
 ----------------------------------------
-Psi proposes a signed value x from a 100-point grid (AGRT.py:86, dim2steps=100 at GRTv3_ada_EN.py:972); the two sound
-levels of the trial are +|x| and -|x| dB (GRTv3_ada_EN.py:1177). The grid is symmetric, so there are 50 magnitudes
+Psi proposes a signed value x from a 100-point grid (AGRT.py:86, dim2steps=100 at GRTv3_ada_EN.py:997); the two sound
+levels of the trial are +|x| and -|x| dB (GRTv3_ada_EN.py:1213). The grid is symmetric, so there are 50 magnitudes
 and 100 signed levels (-18 ... +18 dB in steps of 0.364 dB). All of them are generated; the grid is NOT coarsened.
 
 N_PER_LEVEL = 3 noise samples per signed level (researcher, 2026-12-07; version 1 had 6, taken in rotation). A trial
 plays, at one signed level, at most three sounds: the two studied items that carry that level and, if the target is
-one of them, the cue item (GRTv3_ada_EN.py:1185, :1814). The lab mixes a fresh noise sample for every one of them, so
+one of them, the cue item (GRTv3_ada_EN.py:1221, :1850). The lab mixes a fresh noise sample for every one of them, so
 that no two presentations share a waveform (snr_runtime.py:19-21: a shared sample would be a cue one can match by
 ear). Three is the smallest number that keeps "never twice within a trial": the page draws the samples of a level at
 random, without replacement within a trial. What three does not give: Psi keeps returning to a few levels (in
@@ -61,8 +61,9 @@ LAB_SCRIPT = os.path.join(ROOT, "GRTv3_ada_EN.py")
 LUT_JSON = os.path.join(ROOT, "agrt_colour_lut.json")
 
 DESIGN = "grt_calib"
-VERSION = 3                     # 1: 6 samples per level in rotation, no answer limit, no questions. 2: 3 at random, 2 s limit, two yes/no questions.
+VERSION = 4                     # 1: 6 samples per level in rotation, no answer limit, no questions. 2: 3 at random, 2 s limit, two yes/no questions.
                                 # 3: the answer is given with the mouse (start circle, trajectory recorded, 2.5 s limit), mouse required
+                                # 4: mouse practice trials first, full screen and 100 % zoom required, every trial sent to Pavlovia at once
 BUILT = "2026-12-17"            # a fixed date keeps conditions.json reproducible
 PLAN_SEED = 20261206            # headphone-check order only; the trial order is drawn in the browser and logged
 N_PER_LEVEL = 3
@@ -76,10 +77,15 @@ RESP_LIMIT_S = 3.0              # online only; see the docstring. 2.0 with the k
 # presses the left button on a start circle on the screen centre, when the empty frame appears, and keeps it pressed while
 # the cue item is shown (researcher, 2026-12-17: a click AFTER the cue item would let them decide first and click then).
 # The options follow the cue item at the lab's interval and the trajectory is recorded from their onset.
-# (The lab program puts the pointer on the centre itself.)
-MOUSE_START_RADIUS = 0.6        # deg: the start circle
-MOUSE_HOLD_HINT_AFTER_MS = 3000 # the cue item is due but the button is not held on the circle: after this long, a line says what to do
+# Since 2026-12-17 (DECISIONS 40) the lab program answers the same way, and the circle's size, the hint's delay, the
+# reminders and the number of practice trials are ITS constants (MOUSE_START_RADIUS, MOUSE_HOLD_HINT_SEC, MOUSE_HOLD_HINT,
+# MOUSE_HOLD_TEXT, MOUSE_DRAG_TEXT, N_MOUSE_PRACTICE, MOUSE_PRACTICE_DONE), read from it below.
 MOUSE_MIN_INTERVAL_MS = 4       # samples closer in time than this are dropped (at most 250 per second are kept)
+# Version 4 (researcher, 2026-12-17), online only:
+REQUIRE_FULLSCREEN = True       # the session does not go on outside full screen: a cover with a button comes up until it is back
+ZOOM_TOLERANCE = 0.02           # the page counts as zoomed when its size differs from 100 % by more than this (where the browser lets the page see it)
+GUARD_POLL_MS = 400             # how often full screen and zoom are looked at, besides the browser's own events
+SAVE_EVERY_TRIAL = True         # after every working-memory trial the data so far are sent to Pavlovia (one file per session, replaced each time)
 # Pixels per degree in the lab window. The program uses units='deg' with monitor 'testMonitor' (GRTv3_ada_EN.py:220-223).
 # PsychoPy converts with the monitor's stored width, distance and pixel count; for an untouched testMonitor those are
 # 30 cm, 57 cm and 1024 px, and 1 deg = distance * 0.017455 cm (PsychoPy's flat-screen constant). ASSUMED: the lab
@@ -93,7 +99,9 @@ CONSTANTS = ["REL_NAME", "N_ADAPT_COL", "N_ADAPT_SND", "N_ADAPT", "FEEDBACK_PRE_
              "ADAPT_FIX_ARC", "ADAPT_FIX_SNR", "SND_FEEDBACK",
              "MASK_DUR", "MASK_VISUAL", "MASK_AUDIO", "MASK_NOISE_DB", "MASK_TEX_N", "MASK_SIZE",
              "Fix_Dur", "d", "POS", "NAMES", "START", "DUR", "GAP", "KEY_TO_SLOT",
-             "RESPONSE_MODE", "MOUSE_INIT_LIMIT", "MOUSE_LATE_TEXT", "MOUSE_HIT_W", "MOUSE_HIT_H", "KEYS_INSTRUCTION", "MOUSE_INSTRUCTION"]
+             "RESPONSE_MODE", "MOUSE_INIT_LIMIT", "MOUSE_LATE_TEXT", "MOUSE_HIT_W", "MOUSE_HIT_H",
+             "MOUSE_START_RADIUS", "MOUSE_HOLD_HINT_SEC", "MOUSE_HOLD_HINT", "MOUSE_HOLD_TEXT", "MOUSE_DRAG_TEXT", "N_MOUSE_PRACTICE", "MOUSE_PRACTICE_DONE",
+             "KEYS_INSTRUCTION", "MOUSE_INSTRUCTION"]
 COLOUR = ["_LUT_HEX", "_LUT_ARC", "colour_for", "_ARC_LIM"]
 MASK = ["_mask_ref_rms", "MASK_SR", "MASK_REF_RMS", "MASK_N_SAMP", "make_mask_noise"]
 PSI = ["agrt"]
@@ -290,22 +298,18 @@ def adapt_text(strings, C):
     old_s = "Answer as accurately as you can - speed is not important."
     new_s = (f"You have {RESP_LIMIT_S:g} seconds to answer, counted from the moment the four options appear; after that the trial is counted as no response. "
              "Answer as accurately as you can within that time.")
-    # the answer: the lab's own mouse wording (it replaces its key wording with it when RESPONSE_MODE is 'mouse'), and in
-    # it the one sentence that differs online: there the pointer is put on the centre, here the participant clicks a circle
+    # the answer: the lab's own mouse wording (it replaces its key wording with it when RESPONSE_MODE is 'mouse'). Since
+    # 2026-12-17 the lab holds a start circle and drags to the option too, so its text is used as it stands.
     if C["RESPONSE_MODE"] != "mouse":
         raise SystemExit("the online page answers with the mouse; the lab program's RESPONSE_MODE is " + repr(C["RESPONSE_MODE"]))
-    old_m = "On the final screen four options are shown, one in each corner, and the mouse pointer appears in the middle of the screen."
-    new_m = ("Together with the frame a small circle appears in the middle of the screen: press the left mouse button on it and keep it pressed. "
-             "While you hold it, the item appears in the frame. Then four options appear, one in each corner.")
-    # ... and how the answer is given: dragged there with the button down, let go, one click to confirm (researcher, 2026-12-17)
-    old_a = "Move the pointer to the option you have in mind and click it with the left mouse button."
-    new_a = ("Keep the button pressed and move the pointer onto the option you have in mind. Let the button go there, "
-             "then click that option once with the left mouse button to confirm.")
+    said = ("press the left mouse button on it and keep it pressed", "Let the button go there, then click that option once", "The first six trials are practice")
     for old, s in ((old_w, strings["text"]), (old_i, strings["instruction_normal_text"]), (old_s, strings["instruction_normal_text"]),
-                   (C["KEYS_INSTRUCTION"], strings["instruction_normal_text"]), (old_m, C["MOUSE_INSTRUCTION"]), (old_a, C["MOUSE_INSTRUCTION"])):
+                   (C["KEYS_INSTRUCTION"], strings["instruction_normal_text"])) + tuple((t, C["MOUSE_INSTRUCTION"]) for t in said):
         if old not in s:
             raise SystemExit("the lab program's instruction text has changed; adapt_text() must be looked at again")
-    instr = strings["instruction_normal_text"].replace(C["KEYS_INSTRUCTION"], C["MOUSE_INSTRUCTION"].replace(old_m, new_m).replace(old_a, new_a))
+    if C["N_MOUSE_PRACTICE"] != 6:
+        raise SystemExit("MOUSE_INSTRUCTION says 'six' practice trials; N_MOUSE_PRACTICE is " + repr(C["N_MOUSE_PRACTICE"]))
+    instr = strings["instruction_normal_text"].replace(C["KEYS_INSTRUCTION"], C["MOUSE_INSTRUCTION"])
     return strings["text"].replace(old_w, new_w), instr.replace(old_i, new_i).replace(old_s, new_s)
 
 
@@ -317,7 +321,7 @@ def plan_static(ns):
     # colours: what colour_for gives for every grid point, and for the fixed colour of the sound block
     cf = ns["colour_for"]
     colour = dict(lut=dict((k, ns["_LUT"][k]) for k in ("anchor_h", "lstar", "cstar", "arc_min", "arc_max", "step")),
-                  arc_range=[float(ns["_LUT_ARC"][0]), float(ns["_LUT_ARC"][-1])],      # what the final levels are clipped to (GRTv3_ada_EN.py:2463)
+                  arc_range=[float(ns["_LUT_ARC"][0]), float(ns["_LUT_ARC"][-1])],      # what the final levels are clipped to (GRTv3_ada_EN.py:2552)
                   fixed_arc=C["ADAPT_FIX_ARC"], fixed_hex=cf(C["ADAPT_FIX_ARC"]),
                   lo_hex=[cf(-abs(float(x))) for x in col.x], hi_hex=[cf(abs(float(x))) for x in col.x])
 
@@ -338,14 +342,19 @@ def plan_static(ns):
     strings = lab_strings()
     welcome, instructions = adapt_text(strings, C)
     timing = dict(fix_dur=C["Fix_Dur"], start=C["START"], dur=C["DUR"], mask_dur=C["MASK_DUR"],
-                  cue_frame=1.0, cue_item=1.0,      # GRTv3_ada_EN.py:1879, :1893/:1913, :1927 (Builder-generated comparisons, checked by the plan test)
+                  cue_frame=1.0, cue_item=1.0,      # GRTv3_ada_EN.py:1948, :1962/:1982, :1996 (Builder-generated comparisons, checked by the plan test)
                   resp_limit=RESP_LIMIT_S,          # online only (the lab has none)
-                  feedback=C["FEEDBACK_SEC"], feedback_blank=0.3)   # :2506, :2515
+                  feedback=C["FEEDBACK_SEC"], feedback_blank=0.3)   # :2604, :2613
     return dict(
-        constants={k: C[k] for k in CONSTANTS if k not in ("d", "POS", "NAMES", "REL_NAME", "KEYS_INSTRUCTION", "MOUSE_INSTRUCTION")}
+        constants={k: C[k] for k in CONSTANTS if k not in ("d", "POS", "NAMES", "REL_NAME", "KEYS_INSTRUCTION", "MOUSE_INSTRUCTION", "MOUSE_HOLD_HINT",
+                                                           "MOUSE_HOLD_TEXT", "MOUSE_DRAG_TEXT", "MOUSE_PRACTICE_DONE")}
         | {"REL_NAME": {str(k): v for k, v in C["REL_NAME"].items()}},
-        mouse=dict(start_radius=MOUSE_START_RADIUS, hit=[C["MOUSE_HIT_W"], C["MOUSE_HIT_H"]], init_dist=mouse_measures.INIT_DIST,
-                   init_limit=C["MOUSE_INIT_LIMIT"], min_interval_ms=MOUSE_MIN_INTERVAL_MS, hold_hint_after_ms=MOUSE_HOLD_HINT_AFTER_MS),
+        mouse=dict(start_radius=C["MOUSE_START_RADIUS"], hit=[C["MOUSE_HIT_W"], C["MOUSE_HIT_H"]], init_dist=mouse_measures.INIT_DIST,
+                   init_limit=C["MOUSE_INIT_LIMIT"], min_interval_ms=MOUSE_MIN_INTERVAL_MS, hold_hint_after_ms=int(round(1000 * C["MOUSE_HOLD_HINT_SEC"]))),
+        # practice for handling the mouse (the lab's N_MOUSE_PRACTICE): colour-block trials at the two ends of the colour grid
+        practice=dict(n=C["N_MOUSE_PRACTICE"], k_lo=0, k_hi=len(col.x) - 1),
+        display=dict(require_fullscreen=REQUIRE_FULLSCREEN, zoom_tolerance=ZOOM_TOLERANCE, poll_ms=GUARD_POLL_MS),
+        save=dict(every_trial=SAVE_EVERY_TRIAL),
         timing=timing, geometry=geometry,
         psi=dict(lapse=C["LAPSE"], delta=float(col.delta), overall_acc=C["OVERALL_ACC"],
                  colour=dim(col, [-ns["_ARC_LIM"], ns["_ARC_LIM"]]), sound=dim(snd, [-C["SNR_LIM"], C["SNR_LIM"]])),
@@ -361,9 +370,20 @@ def plan_static(ns):
                   mouse_check_bad="That click did not come from a mouse (the browser reports: {type}). This study can only be done with a mouse.",
                   no_pointer="This device does not report a mouse (no pointer that can hover). This study can only be done on a computer with a mouse.",
                   fb_init_late=C["MOUSE_LATE_TEXT"],
-                  fb_hold="Keep the button pressed on the circle until the options appear.",
-                  fb_drag="Keep the button pressed until the pointer is on your option; let go there, then click it.",
-                  hold_hint="Press and hold the left mouse button on the circle.",
+                  fb_hold=C["MOUSE_HOLD_TEXT"], fb_drag=C["MOUSE_DRAG_TEXT"], hold_hint=C["MOUSE_HOLD_HINT"],
+                  practice_done=C["MOUSE_PRACTICE_DONE"],
+                  # full screen and zoom (online only, version 4)
+                  fs_gate=("This task runs in full screen, with the browser's zoom at 100 %.\n\n"
+                           "1. Press Ctrl and 0 together (on a Mac: Command and 0). That sets the zoom to 100 %.\n"
+                           "2. Click the button below to switch to full screen.\n\n"
+                           "Please stay in full screen until the task says it is finished: do not press Esc, do not zoom, and do not switch to another window."),
+                  fs_button="Go to full screen",
+                  fs_lost="The task is no longer in full screen.\n\nClick the button to go back to full screen. The task continues from there.",
+                  zoom_lost=("The page is zoomed.\n\nPress Ctrl and 0 together (on a Mac: Command and 0) to set the zoom back to 100 %. "
+                             "The task continues as soon as the zoom is back."),
+                  fs_unsupported="This browser cannot show a page in full screen, which this task needs. Please use a current version of Chrome, Edge or Firefox on a computer.",
+                  fb_void="This trial was interrupted (full screen or zoom) and does not count.",
+                  saving="Saving the data. Please do not close this window.",
                   ask_wired="Are you wearing wired headphones (connected by a cable, not Bluetooth or wireless)?",
                   sorry_wired="This study needs wired headphones. Please come back to this page when you have a pair."))
 
