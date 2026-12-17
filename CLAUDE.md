@@ -178,6 +178,14 @@ mouse_measures.py  trial measures of one mouse trajectory (numpy only): time to
                    confirming click; measures_to_release), kept here so it can be
                    tested without PsychoPy. DECISIONS 40.
 
+online/build_wasm.py   builds the two WebAssembly modules of the online pages from Rust
+                   (DECISIONS 41): online/grt_calib_psi_wasm/ -> the Psi arithmetic, written
+                   INTO online/grt_calib/psi.js as base64; online/sft_fit_wasm/ -> the SFT
+                   calibration fit (the lab's lnrm model + the nuts-rs sampler under
+                   nutpie), sft_fit.wasm. The built modules are committed; --check
+                   rebuilds and compares. The SFT fit is NOT connected to the online
+                   SFT page yet (a design decision).
+
 push_data.py       run after every session: commits the files of data/ BY NAME
                    and pushes them to the private repository. Refuses any
                    checkout whose origin is not Visual_AudioWM (the run
@@ -230,6 +238,15 @@ sft_noise.py       SFT counterpart of snr_runtime: mixes the consonant
   What Pavlovia's server does with repeated uploads of one name, and how many
   credits a session then costs, has NOT been verified (DECISIONS 40): run one
   short RUNNING session (`?maxtrials=2`) and look before collecting data.
+- **Do not hand-edit the lines `WASM_SHA256` / `WASM_B64` of `online/grt_calib/psi.js`.**
+  They are the compiled Psi module, written by `online/build_wasm.py`. After
+  changing `online/grt_calib_psi_wasm/src/lib.rs`: rebuild, then re-run
+  `online/make_grt_calib_stimuli.py` (the plan records the module's checksum and
+  the page refuses a psi.js that carries another one), then the manifest.
+- **"JS floating point is bad" is not why the online maths is WebAssembly.**
+  JS, Python and WebAssembly all use IEEE doubles. The reasons are in
+  DECISIONS 41: the same bits in every browser for exp / log, and reusing the
+  lab's sampler library. Do not describe it as a precision fix.
 - **PsychoPy is not installed in the dev container.** Scripts can be
   `py_compile`d and the pure-numpy modules can be exercised, but nothing
   visual or audio-related can be run here. Say so rather than implying a

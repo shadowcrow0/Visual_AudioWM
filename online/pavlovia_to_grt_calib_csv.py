@@ -68,7 +68,8 @@ ONLINE_COLS = ["block_trial", "adapt_index", "colour_hex_lo", "colour_hex_hi",
                "mouse_check_ms", "mouse_check_refused",
                # version 4: full screen and zoom (void = what was lost during the trial), and the per-trial uploads before this trial
                "void", "fs_exits", "zoom_events", "zoom_seen", "fs_gate_ms", "dpr_start", "screen_w", "screen_h",
-               "save_ok", "save_fail", "save_last_ms", "save_last_rows"]
+               "save_ok", "save_fail", "save_last_ms", "save_last_rows",
+               "psi_engine"]                                                # version 5: "wasm:" + the first 12 digits of the module's checksum
 EXP_NAME = "GRTv3_ada"            # expName of the lab program (GRTv3_ada_EN.py:55); `source` says the row is from the online page
 SUFFIX = "_grt_calib_online"
 
