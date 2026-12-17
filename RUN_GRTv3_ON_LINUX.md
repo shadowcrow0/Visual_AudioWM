@@ -116,7 +116,14 @@ Nothing in `GRTv3_ada_EN.py` is testable without PsychoPy; the modular branch ex
 ## 5. Linux-specific notes
 
 - Wayland: run under XWayland; if the window does not appear, start with `QT_QPA_PLATFORM=xcb SDL_VIDEODRIVER=x11 python ...`.
-- Keys `i o k l` and `space` are read with PsychoPy's PTB keyboard; if presses are not registered, add the user to the
+- **The answer is given with the mouse** (since 2026-12-17; `RESPONSE_MODE = 'mouse'` near the top of the constants in
+  `GRTv3_ada_EN.py`, DECISIONS 39). When the four options appear the pointer is put on the screen centre; the participant
+  moves it to an option and clicks with the left button; the path is recorded on every frame (columns `mt_x`, `mt_y`,
+  `mt_t` and the measures `mt_*`). Use a real mouse on a mouse pad, not a trackpad, and write down the system's pointer
+  speed and whether pointer acceleration is on: both change the trajectories. This code has been compiled and its
+  click logic tested outside PsychoPy, but **it has not been run on a lab machine**: if the pointer does not jump to the
+  centre, or clicks are not taken, set `RESPONSE_MODE = 'keys'` to get the earlier `i o k l` answer back, and report it.
+- Keys `i o k l` (only with `RESPONSE_MODE = 'keys'`) and `space` are read with PsychoPy's PTB keyboard; if presses are not registered, add the user to the
   `input` group or set `prefs.hardware['keyboard'] = 'event'` at the top of the script.
 - The per-trial wavs are written to disk during the experiment; keep `data/` on a local drive, not a network mount.
 - Monitor: the scripts use `monitor='testMonitor'` with degrees of visual angle. Define `testMonitor` (width, distance,

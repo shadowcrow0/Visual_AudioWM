@@ -49,7 +49,7 @@ def test_both_blocks_ran_and_the_last_row_carries_the_final_levels(session):
     assert list(rows[0])[:len(CV.LAB_COLS)] == CV.LAB_COLS
     last = rows[-1]
     assert all(last[k] != "" for k in ("psi_col_alpha", "psi_col_beta", "psi_snd_alpha", "psi_snd_beta", "final_colour_arc_lo", "final_colour_arc_hi", "final_snr_hi", "final_snr_lo"))
-    assert all(r["psi_col_alpha"] == "" for r in rows[:-1])                                # only on the last calibration trial (GRTv3_ada_EN.py:2399)
+    assert all(r["psi_col_alpha"] == "" for r in rows[:-1])                                # only on the last calibration trial (GRTv3_ada_EN.py:2460)
     assert float(last["final_snr_hi"]) > float(last["final_snr_lo"]) and float(last["final_colour_arc_hi"]) > float(last["final_colour_arc_lo"])
     s = session["summary"]
     assert s["test_run"] and not s["complete"] and s["colour"]["n_trials"] == N and s["sound"]["n_trials"] == N
@@ -70,7 +70,7 @@ def test_an_unanswered_trial_gives_psi_nothing_and_the_level_is_proposed_again(t
         rows = list(csv.DictReader(f))
     missed = [i for i, r in enumerate(rows) if r["outcome"] == "noresp"]
     assert 0 < len(missed) < len(rows) == 10, run.stdout
-    assert f"({len(missed)} left unanswered on purpose)" in run.stdout                      # exactly the trials the driver left alone, no accidental ones
+    assert f"({len(missed)} left unanswered on purpose," in run.stdout                      # exactly the trials the driver left alone, no accidental ones
     for i in missed:
         r = rows[i]
         assert (r["pressed_key"], r["chosen_slot"], r["chosen_item"], r["rt"], r["adapt_resp"], r["adapt_corr"]) == ("",) * 6 and r["is_correct"] == "False"
@@ -79,14 +79,19 @@ def test_an_unanswered_trial_gives_psi_nothing_and_the_level_is_proposed_again(t
             assert rows[i + 1]["adapt_index"] == r["adapt_index"]
         if i > 0 and rows[i - 1]["phase"] == r["phase"]:
             assert (r["psi_alpha"], r["psi_beta"]) == (rows[i - 1]["psi_alpha"], rows[i - 1]["psi_beta"])
-    assert all(float(r["rt"]) < float(r["resp_limit_s"]) == 2.0 for r in rows if r["outcome"] != "noresp")
+    assert all(float(r["rt"]) < float(r["resp_limit_s"]) == 2.5 for r in rows if r["outcome"] != "noresp")
+    for i in missed:                                                                        # the pointer stayed on the start circle until the limit
+        r = rows[i]
+        assert json.loads(r["mt_t"])[-1] == 2.5 and r["mt_init_time"] == "" and float(r["mt_hesitation"]) == 2.5 and r["init_late"] == "1"
     assert summary["replay"]["agrees_with_agrt_py"] and summary["replay"]["n_trials"] == 10
     assert summary["colour"]["n_no_response"] + summary["sound"]["n_no_response"] == len(missed)
 
 
 def test_the_two_requirements_are_asked_and_recorded(session):
     assert all((r["native_english"], r["wired_headphones"]) == ("1", "1") for r in session["rows"])
-    assert session["summary"]["screening"] == dict(native_english="1", wired_headphones="1", resp_limit_s="2")
+    assert session["summary"]["screening"] == dict(native_english="1", wired_headphones="1", resp_limit_s="2.5", uses_mouse="1", pointer_fine="1",
+                                                   mouse_check_refused="0")
+    assert all((r["uses_mouse"], r["pointer_type"], r["response_mode"], r["pressed_key"]) == ("1", "mouse", "mouse", "mouse") for r in session["rows"])
 
 
 def test_every_trial_follows_the_lab_programs_rules(session):
@@ -116,7 +121,16 @@ def test_every_trial_follows_the_lab_programs_rules(session):
             assert f == r[f"item{quad[q]}_file"] and t == f"t={COND['timing']['start'][tperm[q]]}"
             assert hexc == (r["colour_hex_hi"] if quad[q] & 1 else r["colour_hex_lo"])
         # the answer: key -> slot -> item, then the calibration's scoring of its own dimension only (:2337-2391)
-        assert r["chosen_slot"] == C["KEY_TO_SLOT"][r["pressed_key"]]
+        # the answer: the option whose frame the click was in (the last sample of the trajectory is the click)
+        P = dict(zip(slots, COND["geometry"]["pos"])); W, H = COND["mouse"]["hit"]
+        mx, my, mt = (json.loads(r[k]) for k in ("mt_x", "mt_y", "mt_t"))
+        assert len(mx) == len(my) == len(mt) == int(r["mt_n"]) >= 3 and mt[0] == 0 and mt == sorted(mt) and abs(mt[-1] - float(r["rt"])) < 1e-3
+        assert abs(mx[-1] - P[r["chosen_slot"]][0]) <= W / 2 and abs(my[-1] - P[r["chosen_slot"]][1]) <= H / 2
+        assert (mx[0] ** 2 + my[0] ** 2) ** 0.5 <= COND["mouse"]["start_radius"]            # it starts inside the start circle
+        if len(mt) > 4:                                                                     # samples are thinned (the two clicks are always kept)
+            assert min(b - a for a, b in zip(mt[1:-2], mt[2:-1])) * 1000 >= COND["mouse"]["min_interval_ms"] - 0.2
+        assert 0 < float(r["mt_init_time"]) <= float(r["rt"]) and float(r["mt_hesitation"]) >= float(r["mt_init_time"])
+        assert abs(float(r["mt_init_time"]) * 1000 - float(r["mt_init_ms"])) < 2 and r["init_limit_s"] == "1" and r["init_late"] == "0"
         chosen = opt[slots.index(r["chosen_slot"])]
         assert int(r["chosen_item"]) == chosen
         resp = (chosen & 1) if col else int((chosen >> 1) == 0)
@@ -155,3 +169,27 @@ def test_a_generated_id_needs_a_code_and_a_session_is_never_overwritten(session,
 def test_a_damaged_upload_stops_the_page_with_a_message_naming_the_file(session):
     run = subprocess.run(["node", os.path.join(ROOT, "online", "grt_calib_browser_test.js"), "--failures"], cwd=ROOT, capture_output=True, text=True, timeout=600)
     assert run.returncode == 0 and run.stdout.count("\nok ") + run.stdout.startswith("ok ") == 5, run.stdout + run.stderr
+
+
+def test_detours_and_pauses_show_in_the_measures(tmp_path):
+    """The driver makes, on some trials, a detour towards another option and, on some, a 250 ms stop half-way. The measures
+    computed from the recorded samples (by mouse_measures, the function the lab program uses) must show exactly those."""
+    if shutil.which("node") is None or subprocess.run(["node", "-e", "require('playwright')"], cwd=ROOT, capture_output=True).returncode != 0:
+        pytest.skip("node with Playwright is not installed: the page cannot be run here")
+    raw = tmp_path / "BROWSERTEST_grt_calib.csv"
+    run = subprocess.run(["node", os.path.join(ROOT, "online", "grt_calib_browser_test.js"), str(raw), "maxtrials=6&speed=8&skipcheck=1&order_seed=5",
+                          '{"seed": 9, "rt": 200, "detour": 0.4, "pause": 0.4}'], cwd=ROOT, capture_output=True, text=True, timeout=600)
+    assert run.returncode == 0, run.stdout + run.stderr
+    import re
+    n_det, n_pause = (int(v) for v in re.search(r"(\d+) with a detour, (\d+) with a pause", run.stdout).groups())
+    CV.convert(str(raw), outdir=str(tmp_path))
+    with open(tmp_path / "BROWSERTEST_grt_calib_online.csv", encoding="utf-8", newline="") as f:
+        rows = list(csv.DictReader(f))
+    assert len(rows) == 12 and 0 < n_det < 12 and 0 < n_pause < 12
+    det = [r for r in rows if r["mt_changed_mind"] == "1"]
+    assert len(det) == n_det and all(3.5 < float(r["mt_MAD"]) < 4.5 for r in det)          # 40 % of the 10 deg to another option
+    assert all(float(r["mt_MAD"]) < 0.1 for r in rows if r["mt_changed_mind"] == "0")       # the others go straight
+    paused = [r for r in rows if int(r["mt_n_pauses"]) > 0]
+    assert len(paused) == n_pause and all(0.2 < float(r["mt_pause_time"]) < 0.35 for r in paused)
+    assert all(abs(float(r["mt_hesitation"]) - float(r["mt_init_time"]) - float(r["mt_pause_time"])) < 1e-9 for r in rows)
+    assert all(r["mt_init_slot"] == r["chosen_slot"] for r in rows if r["mt_changed_mind"] == "0")

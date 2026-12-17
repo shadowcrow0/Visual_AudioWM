@@ -37,6 +37,11 @@ cue     2.0s   0-1s  empty white frame at one corner
 task     ---   four options (colour + label), one per corner, reshuffled
                keys:  i = upper left    o = upper right
                       k = lower left    l = lower right
+               GRTv3_ada_EN.py since 2026-12-17 (RESPONSE_MODE = 'mouse', DECISIONS 39):
+               the pointer is put on the screen centre when the options appear, the
+               participant moves to an option and clicks; the path is recorded every
+               frame (mt_x / mt_y / mt_t) and summarised by mouse_measures.py.
+               'keys' is kept as a fallback switch. GRTv3_EN.py still uses the keys.
 
 rest     ---   only after practice and after each block; skipped otherwise
 ```
@@ -158,6 +163,13 @@ snr_runtime.py     the thin layer between snr_audio and the experiment:
 audio_device.py    resolves the output device BY NAME, never by index
                    (indices shift between machines and across replugging).
 
+mouse_measures.py  trial measures of one mouse trajectory (numpy only): time to
+                   the first movement, pauses on the way, hesitation = both,
+                   MAD / AD / AUC against the straight path, direction flips,
+                   where the hand first headed. ONE implementation for the lab
+                   GRT program and the online converter; thresholds are in its
+                   header. DECISIONS 39.
+
 push_data.py       run after every session: commits the files of data/ BY NAME
                    and pushes them to the private repository. Refuses any
                    checkout whose origin is not Visual_AudioWM (the run
@@ -193,6 +205,11 @@ sft_noise.py       SFT counterpart of snr_runtime: mixes the consonant
 - **`dim2steps` in `AGRTHandler` sets three grids at once** — the stimulus
   grid, the α grid and the β grid. It is 9 for the b/p continuum because only
   9 audio files exist, which leaves α and β on a 9-point search grid too.
+- **The GRT mouse answer has never run under PsychoPy.** It was written and
+  compiled in the dev container; its click logic is tested by executing that
+  block of the script with stand-ins (`tests/test_grt_mouse_lab.py`). Whether
+  `event.Mouse.setPos` moves the pointer on the lab machine is unknown until
+  someone runs it; `RESPONSE_MODE = 'keys'` restores the key answer.
 - **PsychoPy is not installed in the dev container.** Scripts can be
   `py_compile`d and the pure-numpy modules can be exercised, but nothing
   visual or audio-related can be run here. Say so rather than implying a

@@ -13,13 +13,13 @@ fails until that is done.
 
 What is pre-mixed, and why these numbers
 ----------------------------------------
-Psi proposes a signed value x from a 100-point grid (AGRT.py:86, dim2steps=100 at GRTv3_ada_EN.py:953); the two sound
-levels of the trial are +|x| and -|x| dB (GRTv3_ada_EN.py:1157). The grid is symmetric, so there are 50 magnitudes
+Psi proposes a signed value x from a 100-point grid (AGRT.py:86, dim2steps=100 at GRTv3_ada_EN.py:972); the two sound
+levels of the trial are +|x| and -|x| dB (GRTv3_ada_EN.py:1177). The grid is symmetric, so there are 50 magnitudes
 and 100 signed levels (-18 ... +18 dB in steps of 0.364 dB). All of them are generated; the grid is NOT coarsened.
 
 N_PER_LEVEL = 3 noise samples per signed level (researcher, 2026-12-07; version 1 had 6, taken in rotation). A trial
 plays, at one signed level, at most three sounds: the two studied items that carry that level and, if the target is
-one of them, the cue item (GRTv3_ada_EN.py:1165, :1794). The lab mixes a fresh noise sample for every one of them, so
+one of them, the cue item (GRTv3_ada_EN.py:1185, :1814). The lab mixes a fresh noise sample for every one of them, so
 that no two presentations share a waveform (snr_runtime.py:19-21: a shared sample would be a cue one can match by
 ear). Three is the smallest number that keeps "never twice within a trial": the page draws the samples of a level at
 random, without replacement within a trial. What three does not give: Psi keeps returning to a few levels (in
@@ -31,9 +31,9 @@ N_FIXED = 30 samples of the clear level (ADAPT_FIX_SNR, +12 dB) for the colour b
 trial are that level: five of the 30 are drawn at random per trial.
 N_MASK = 48 audio masks (0.3 s of speech-shaped noise, the lab makes a new one per trial): one drawn at random per trial.
 
-RESP_LIMIT_S = 2.0: the four options accept a key for two seconds from the moment they appear (researcher,
-2026-12-07). Online only: the lab program waits without a limit (GRTv3_ada_EN.py:2285). It bounds a trial at
-8.4 + 2.0 s and so the two blocks at about 25 minutes.
+RESP_LIMIT_S: the four options accept an answer for this long from the moment they appear (researcher, 2026-12-07:
+2 s for the key answer; 2.5 s since the answer is given with the mouse, see below). Online only: the lab program
+waits without a limit. It bounds a trial and so the two blocks.
 
 Seeds are deterministic (sft_noise.seed_for, 63 bits) and are written as STRINGS: a browser stores large integers as
 doubles and rounds them. Every file can be rebuilt bit for bit from the token, its dB and its seed:
@@ -52,23 +52,34 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+import mouse_measures  # noqa: E402   (the distance that counts as "started moving": the page uses the same one for its reminder)
 OUT = os.path.join(HERE, "grt_calib")
 STIM = os.path.join(OUT, "stim")
 LAB_SCRIPT = os.path.join(ROOT, "GRTv3_ada_EN.py")
 LUT_JSON = os.path.join(ROOT, "agrt_colour_lut.json")
 
 DESIGN = "grt_calib"
-VERSION = 2                     # 1: 6 samples per level in rotation, no answer limit, no questions. 2: 3 at random, 2 s limit, two yes/no questions
-BUILT = "2026-12-07"            # a fixed date keeps conditions.json reproducible
+VERSION = 3                     # 1: 6 samples per level in rotation, no answer limit, no questions. 2: 3 at random, 2 s limit, two yes/no questions.
+                                # 3: the answer is given with the mouse (start circle, trajectory recorded, 2.5 s limit), mouse required
+BUILT = "2026-12-17"            # a fixed date keeps conditions.json reproducible
 PLAN_SEED = 20261206            # headphone-check order only; the trial order is drawn in the browser and logged
 N_PER_LEVEL = 3
 N_FIXED = 30
 N_MASK = 48
-RESP_LIMIT_S = 2.0              # online only; see the docstring
-# Pixels per degree in the lab window. The program uses units='deg' with monitor 'testMonitor' (GRTv3_ada_EN.py:218-221).
+RESP_LIMIT_S = 2.5              # online only; see the docstring. 2.0 with the key answer (versions 1-2); 2.5 with the mouse (version 3):
+                                # a movement to a corner and a click take longer than a key press. 2.5 s is the "rtmax"
+                                # condition of Kieslich et al. (2020, Exp. 3). The clock starts at the click on the start circle.
+# The mouse answer (version 3, 2026-12-17, DECISIONS 39). A browser cannot move the pointer, so every trial the participant
+# clicks a start circle on the screen centre; the four options appear at that click and the trajectory is recorded from it.
+# (The lab program puts the pointer on the centre itself.)
+MOUSE_START_RADIUS = 0.6        # deg: the start circle
+MOUSE_MIN_INTERVAL_MS = 4       # samples closer in time than this are dropped (at most 250 per second are kept)
+# Pixels per degree in the lab window. The program uses units='deg' with monitor 'testMonitor' (GRTv3_ada_EN.py:220-223).
 # PsychoPy converts with the monitor's stored width, distance and pixel count; for an untouched testMonitor those are
 # 30 cm, 57 cm and 1024 px, and 1 deg = distance * 0.017455 cm (PsychoPy's flat-screen constant). ASSUMED: the lab
-# machine's testMonitor may have been edited (the program prints its values at start, :396-399); see README.
+# machine's testMonitor may have been edited (the program prints its values at start, :398-401); see README.
 PX_PER_DEG_LAB = 1024 / 30.0 * 57.0 * 0.017455
 LEVELS_PER_BUNDLE = 5           # 5 magnitudes x 2 signs x 6 samples = 60 files, about 4.3 MB of base64 per bundle
 
@@ -77,7 +88,8 @@ CONSTANTS = ["REL_NAME", "N_ADAPT_COL", "N_ADAPT_SND", "N_ADAPT", "FEEDBACK_PRE_
              "OVERALL_ACC", "LAPSE", "SND_TOKEN", "SNR_LIM", "SNR_NAMES", "SND_LABELS", "ITEM_SNR",
              "ADAPT_FIX_ARC", "ADAPT_FIX_SNR", "SND_FEEDBACK",
              "MASK_DUR", "MASK_VISUAL", "MASK_AUDIO", "MASK_NOISE_DB", "MASK_TEX_N", "MASK_SIZE",
-             "Fix_Dur", "d", "POS", "NAMES", "START", "DUR", "GAP", "KEY_TO_SLOT"]
+             "Fix_Dur", "d", "POS", "NAMES", "START", "DUR", "GAP", "KEY_TO_SLOT",
+             "RESPONSE_MODE", "MOUSE_INIT_LIMIT", "MOUSE_LATE_TEXT", "MOUSE_HIT_W", "MOUSE_HIT_H", "KEYS_INSTRUCTION", "MOUSE_INSTRUCTION"]
 COLOUR = ["_LUT_HEX", "_LUT_ARC", "colour_for", "_ARC_LIM"]
 MASK = ["_mask_ref_rms", "MASK_SR", "MASK_REF_RMS", "MASK_N_SAMP", "make_mask_noise"]
 PSI = ["agrt"]
@@ -264,6 +276,7 @@ def adapt_text(strings, C):
     new_w = ("This session is the calibration of a memory task. It has two parts, colour and then sound, and takes about 30 minutes. "
              "It is for people whose first language is English. "
              "Please use wired headphones (not Bluetooth or other wireless ones, which delay the sound) and sit somewhere quiet. "
+             "You answer with a mouse: a laptop trackpad or a touch screen will not do. "
              "Set the volume to a comfortable level during the headphone check that follows, and do not change it afterwards.")
     old_i = ("The session has four parts: colour calibration, sound calibration, a short practice, then the main experiment in four blocks with a rest after each one. "
              "During calibration and practice the correct option is framed after each answer.")
@@ -273,10 +286,19 @@ def adapt_text(strings, C):
     old_s = "Answer as accurately as you can - speed is not important."
     new_s = (f"You have {RESP_LIMIT_S:g} seconds to answer, counted from the moment the four options appear; after that the trial is counted as no response. "
              "Answer as accurately as you can within that time.")
-    for old, s in ((old_w, strings["text"]), (old_i, strings["instruction_normal_text"]), (old_s, strings["instruction_normal_text"])):
+    # the answer: the lab's own mouse wording (it replaces its key wording with it when RESPONSE_MODE is 'mouse'), and in
+    # it the one sentence that differs online: there the pointer is put on the centre, here the participant clicks a circle
+    if C["RESPONSE_MODE"] != "mouse":
+        raise SystemExit("the online page answers with the mouse; the lab program's RESPONSE_MODE is " + repr(C["RESPONSE_MODE"]))
+    old_m = "On the final screen four options are shown, one in each corner, and the mouse pointer appears in the middle of the screen."
+    new_m = ("A small circle then appears in the middle of the screen: click it with the left mouse button. "
+             "The four options appear at that moment, one in each corner.")
+    for old, s in ((old_w, strings["text"]), (old_i, strings["instruction_normal_text"]), (old_s, strings["instruction_normal_text"]),
+                   (C["KEYS_INSTRUCTION"], strings["instruction_normal_text"]), (old_m, C["MOUSE_INSTRUCTION"])):
         if old not in s:
             raise SystemExit("the lab program's instruction text has changed; adapt_text() must be looked at again")
-    return strings["text"].replace(old_w, new_w), strings["instruction_normal_text"].replace(old_i, new_i).replace(old_s, new_s)
+    instr = strings["instruction_normal_text"].replace(C["KEYS_INSTRUCTION"], C["MOUSE_INSTRUCTION"].replace(old_m, new_m))
+    return strings["text"].replace(old_w, new_w), instr.replace(old_i, new_i).replace(old_s, new_s)
 
 
 def plan_static(ns):
@@ -287,7 +309,7 @@ def plan_static(ns):
     # colours: what colour_for gives for every grid point, and for the fixed colour of the sound block
     cf = ns["colour_for"]
     colour = dict(lut=dict((k, ns["_LUT"][k]) for k in ("anchor_h", "lstar", "cstar", "arc_min", "arc_max", "step")),
-                  arc_range=[float(ns["_LUT_ARC"][0]), float(ns["_LUT_ARC"][-1])],      # what the final levels are clipped to (GRTv3_ada_EN.py:2402)
+                  arc_range=[float(ns["_LUT_ARC"][0]), float(ns["_LUT_ARC"][-1])],      # what the final levels are clipped to (GRTv3_ada_EN.py:2463)
                   fixed_arc=C["ADAPT_FIX_ARC"], fixed_hex=cf(C["ADAPT_FIX_ARC"]),
                   lo_hex=[cf(-abs(float(x))) for x in col.x], hi_hex=[cf(abs(float(x))) for x in col.x])
 
@@ -303,16 +325,19 @@ def plan_static(ns):
         fb_frame=[component_kwargs("fb_frame")["width"], component_kwargs("fb_frame")["height"]], fb_frame_line=component_kwargs("fb_frame")["lineWidth"],
         fb_text_height=component_kwargs("adapt_text")["height"], text_height=component_kwargs("instruction_normal_text")["height"],
         text_wrap=component_kwargs("instruction_normal_text")["wrapWidth"], keys_image=list(component_kwargs("instruction_key_img")["size"]),
-        background="#808080",   # Window color=[0,0,0] in PsychoPy's rgb space (-1..1) is mid grey (GRTv3_ada_EN.py:218)
+        background="#808080",   # Window color=[0,0,0] in PsychoPy's rgb space (-1..1) is mid grey (GRTv3_ada_EN.py:220)
         px_per_deg_lab=PX_PER_DEG_LAB)
     strings = lab_strings()
     welcome, instructions = adapt_text(strings, C)
     timing = dict(fix_dur=C["Fix_Dur"], start=C["START"], dur=C["DUR"], mask_dur=C["MASK_DUR"],
-                  cue_frame=1.0, cue_item=1.0,      # GRTv3_ada_EN.py:1859, :1873/:1893, :1907 (Builder-generated comparisons, checked by the plan test)
+                  cue_frame=1.0, cue_item=1.0,      # GRTv3_ada_EN.py:1879, :1893/:1913, :1927 (Builder-generated comparisons, checked by the plan test)
                   resp_limit=RESP_LIMIT_S,          # online only (the lab has none)
-                  feedback=C["FEEDBACK_SEC"], feedback_blank=0.3)   # :2443, :2445
+                  feedback=C["FEEDBACK_SEC"], feedback_blank=0.3)   # :2506, :2515
     return dict(
-        constants={k: C[k] for k in CONSTANTS if k not in ("d", "POS", "NAMES", "REL_NAME")} | {"REL_NAME": {str(k): v for k, v in C["REL_NAME"].items()}},
+        constants={k: C[k] for k in CONSTANTS if k not in ("d", "POS", "NAMES", "REL_NAME", "KEYS_INSTRUCTION", "MOUSE_INSTRUCTION")}
+        | {"REL_NAME": {str(k): v for k, v in C["REL_NAME"].items()}},
+        mouse=dict(start_radius=MOUSE_START_RADIUS, hit=[C["MOUSE_HIT_W"], C["MOUSE_HIT_H"]], init_dist=mouse_measures.INIT_DIST,
+                   init_limit=C["MOUSE_INIT_LIMIT"], min_interval_ms=MOUSE_MIN_INTERVAL_MS),
         timing=timing, geometry=geometry,
         psi=dict(lapse=C["LAPSE"], delta=float(col.delta), overall_acc=C["OVERALL_ACC"],
                  colour=dim(col, [-ns["_ARC_LIM"], ns["_ARC_LIM"]]), sound=dim(snd, [-C["SNR_LIM"], C["SNR_LIM"]])),
@@ -322,6 +347,12 @@ def plan_static(ns):
                   # the two requirements, asked before anything else (online only)
                   ask_native="Is English your first language?",
                   sorry_native="This study is only for people whose first language is English, so the session ends here.",
+                  ask_mouse="Are you using a mouse (not a laptop trackpad, not a touch screen)?",
+                  sorry_mouse="This study needs a mouse. Please come back to this page when you have one connected.",
+                  mouse_check="Mouse check. Move the mouse until the pointer is on the circle, then click the circle with the left mouse button.",
+                  mouse_check_bad="That click did not come from a mouse (the browser reports: {type}). This study can only be done with a mouse.",
+                  no_pointer="This device does not report a mouse (no pointer that can hover). This study can only be done on a computer with a mouse.",
+                  fb_init_late=C["MOUSE_LATE_TEXT"],
                   ask_wired="Are you wearing wired headphones (connected by a cable, not Bluetooth or wireless)?",
                   sorry_wired="This study needs wired headphones. Please come back to this page when you have a pair."))
 
@@ -376,7 +407,7 @@ def main():
         masks.append(dict(file=name, db=db, seed=str(seed), rms=rms, scale=scale))
 
     # ---- pictures the lab shows (the key picture on the instruction page, the box on the response screen) ----
-    images = {"box": "box.png", "keys": "box_keys_iokl.png"}
+    images = {"box": "box.png"}                    # the picture of the four keys is not shown online since version 3 (mouse answer)
     for f in images.values():
         shutil.copyfile(os.path.join(ROOT, "stimuli", f), os.path.join(STIM, f))
 
@@ -423,12 +454,15 @@ def timeline_figure(cond, path):
     import matplotlib.pyplot as plt
     plt.rcParams.update({"font.family": ["DejaVu Sans"], "figure.dpi": 160, "axes.unicode_minus": False})
     T = cond["timing"]
-    t_mask = max(T["start"]) + T["dur"]; t_cue = t_mask + T["mask_dur"]; t_item = t_cue + T["cue_frame"]; t_task = t_item + T["cue_item"]
+    t_mask = max(T["start"]) + T["dur"]; t_cue = t_mask + T["mask_dur"]; t_item = t_cue + T["cue_frame"]; t_gate = t_item + T["cue_item"]
+    gate = 0.7                                                  # the start circle stays until it is clicked: drawn as 0.7 s
+    t_task = t_gate + gate
     rt = T["resp_limit"]                                        # drawn at the answer limit: the longest a trial can be
     t_fb = t_task + rt; t_blank = t_fb + T["feedback"]; t_end = t_blank + T["feedback_blank"]
     rows = [("picture", [(0, T["fix_dur"], "+", "#b0b0b0")] + [(s0, T["dur"], f"item {i + 1}", "#8e7cc3") for i, s0 in enumerate(T["start"])]
              + [(t_mask, T["mask_dur"], "mask", "#555555"), (t_cue, T["cue_frame"], "empty frame", "#dddddd"), (t_item, T["cue_item"], "cue item", "#8e7cc3"),
-                (t_task, rt, f"four options: answer within {rt:g} s", "#f1c232"), (t_fb, T["feedback"], "correct framed", "#93c47d"), (t_blank, T["feedback_blank"], "", "#b0b0b0")]),
+                (t_gate, gate, "start circle", "#e69138"),
+                (t_task, rt, f"four options: mouse to one, click, within {rt:g} s", "#f1c232"), (t_fb, T["feedback"], "correct framed", "#93c47d"), (t_blank, T["feedback_blank"], "", "#b0b0b0")]),
             ("sound", [(s0, 0.609, "[bi] + noise", "#6fa8dc") for s0 in T["start"]] + [(t_mask, T["mask_dur"], "noise", "#555555"), (t_item, 0.609, "[bi] + noise", "#6fa8dc")])]
     fig, ax = plt.subplots(figsize=(11, 2.6))
     for y, (name, bars) in enumerate(rows):
@@ -436,12 +470,12 @@ def timeline_figure(cond, path):
             ax.barh(1 - y, w, left=x0, height=0.62, color=colr, edgecolor="white", lw=0.8)
             if lab and w >= 0.55:
                 ax.text(x0 + w / 2, 1 - y, lab, ha="center", va="center", fontsize=6.6, color="white" if colr in ("#555555", "#8e7cc3", "#6fa8dc") else "black")
-    for x0, lab, ha in ((0, "study", "left"), (t_mask, "mask", "right"), (t_cue, "cue", "left"), (t_task, "answer", "left"), (t_fb, "feedback", "left")):
+    for x0, lab, ha in ((0, "study", "left"), (t_mask, "mask", "right"), (t_cue, "cue", "left"), (t_gate, "click to start", "left"), (t_task, "answer", "left"), (t_fb, "feedback", "left")):
         ax.axvline(x0, color="#999999", lw=0.6, ls=":", ymin=0.02, ymax=0.9)
         ax.text(x0 + (0.04 if ha == "left" else -0.04), 1.52, lab, fontsize=7.8, color="#333333", ha=ha)       # "mask" sits left of its line: the two lines are 0.3 s apart
     ax.set_yticks([1, 0]); ax.set_yticklabels(["picture", "sound"]); ax.set_ylim(-0.5, 1.75); ax.set_xlim(0, t_end + 0.1)
-    ax.set_xticks([0, T["fix_dur"]] + [s0 + T["dur"] for s0 in T["start"]] + [t_cue, t_item, t_task, t_fb, t_blank, t_end]); ax.tick_params(axis="x", labelsize=7.5)
-    ax.set_xlabel(f"seconds from the start of the trial (longest case: {t_task + T['feedback'] + T['feedback_blank']:.1f} s + up to {rt:g} s to answer; feedback follows the key press at once)")
+    ax.set_xticks([0, T["fix_dur"]] + [s0 + T["dur"] for s0 in T["start"]] + [t_cue, t_item, t_gate, t_fb, t_end]); ax.tick_params(axis="x", labelsize=7.5)
+    ax.set_xlabel(f"seconds from the start of the trial ({t_gate:.1f} s, then the wait for the click on the start circle, drawn as {gate:g} s, then up to {rt:g} s to answer; feedback follows the click at once)")
     for s_ in ("top", "right", "left"): ax.spines[s_].set_visible(False)
     fig.tight_layout(); fig.savefig(path); plt.close(fig)
 
