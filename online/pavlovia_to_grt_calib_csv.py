@@ -292,6 +292,8 @@ def convert(path, new_id=None, force=False, do_replay=True, outdir=None, plot_pa
                 uploads_before_last_trial=dict(ok=val(last.get("save_ok")), failed=val(last.get("save_fail"))),
                 final={k: fnum(k) for k in ("psi_col_alpha", "psi_col_beta", "psi_snd_alpha", "psi_snd_beta", "final_colour_arc_lo", "final_colour_arc_hi", "final_snr_hi", "final_snr_lo")},
                 final_colour_hex=None if rep is None else [rep["agrt_py"]["final_colour_hex_lo"], rep["agrt_py"]["final_colour_hex_hi"]],
+                # version 7: where the participant came from (empty when the link had no Prolific parameters)
+                prolific={k: val(first.get(k)) for k in ("prolific_pid", "prolific_study_id", "prolific_session_id")},
                 screening=dict(native_english=val(first.get("native_english")), wired_headphones=val(first.get("wired_headphones")), night_light_off=val(first.get("night_light_off")),
                                uses_mouse=val(first.get("uses_mouse")), pointer_fine=val(first.get("pointer_fine")), mouse_check_refused=val(first.get("mouse_check_refused")),
                                resp_limit_s=val(first.get("resp_limit_s"))),

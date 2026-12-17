@@ -246,6 +246,8 @@ sft_noise.py       SFT counterpart of snr_runtime: mixes the consonant
   What Pavlovia's server does with repeated uploads of one name, and how many
   credits a session then costs, has NOT been verified (DECISIONS 40): run one
   short RUNNING session (`?maxtrials=2`) and look before collecting data.
+  The online SFT pages do the same since plan version 6 (after every probe; their
+  per-trial file holds only the rows that have a `task`), with the same unverified points.
 - **Do not hand-edit the lines `WASM_SHA256` / `WASM_B64` of `online/grt_calib/psi.js`.**
   They are the compiled Psi module, written by `online/build_wasm.py`. After
   changing `online/grt_calib_psi_wasm/src/lib.rs`: rebuild, then re-run
@@ -261,6 +263,16 @@ sft_noise.py       SFT counterpart of snr_runtime: mixes the consonant
 - **A page cannot detect a night-light filter** (Night Shift, Night light, f.lux):
   the system applies it after the page is drawn. The online pages ASK the
   participant to switch it off (`night_light_off`, self-report). DECISIONS 42.
+- **The online pages can be reached from Prolific** (`online/PROLIFIC.md`, DECISIONS 43):
+  a link with `PROLIFIC_PID` / `STUDY_ID` / `SESSION_ID` has them recorded and a
+  finished, saved session is sent back with the completion code of the plan. The
+  codes are EMPTY in the repository (`PROLIFIC_COMPLETION_CODE` in the two
+  generators) until the researcher gives them; never invent one. Never run with a
+  real Prolific account from here, and nothing here has been checked against
+  Prolific itself.
+- **Online SFT trials can be `void`** (full screen or zoom lost during the trial,
+  plan version 6). The page's fit, `online/fit_sft_calib.py` and
+  `analyze/_common.py` all skip them; any new analysis of online files must too.
 - **"JS floating point is bad" is not why the online maths is WebAssembly.**
   JS, Python and WebAssembly all use IEEE doubles. The reasons are in
   DECISIONS 41: the same bits in every browser for exp / log, and reusing the

@@ -1,10 +1,21 @@
 {
  "design": "sft_calib",
  "minutes": 25,
- "version": 5,
+ "prolific": {
+  "completion_code": ""
+ },
+ "version": 6,
  "built": "2026-12-17",
  "plan_seed": 20261206,
  "snr_db": 0.0,
+ "display": {
+  "require_fullscreen": true,
+  "zoom_tolerance": 0.02,
+  "poll_ms": 400
+ },
+ "save": {
+  "every_trial": true
+ },
  "n_warmup": 30,
  "n_warmup_lab": 10,
  "n_per_level": 8,

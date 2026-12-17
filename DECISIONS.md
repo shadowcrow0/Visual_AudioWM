@@ -439,28 +439,51 @@
 ## 42. 線上 SFT：頁面自己擬合、每人用自己的 H / L；「只有校準」與「正式」分成兩個專案；請受試者關夜光；SFT 的顏色是 ΔE76（2026-12-17）
 - **決定**（使用者 12-17 的四句話）：「把擬合接到線上 SFT 頁面」；「加關掉夜光」；「把正式跟只有 adaptive procedure 在 pavlovia 分開實驗專案，在 Gitlab 也是」；以及問 ΔE76 與 ΔE00 哪個準（「lab 是一開始預定」）。
 - **擬合接上頁面**（題目表第 5 版）：
-  - 每一段校準題做完，頁面用第 41 條的模組擬合（`online/sft_calib/experiment.js:273` `runFit`）。用哪些題和實驗室同一個篩選（`SFT_WM_nochange_EN.py:349-350`）；設定是實驗室的 `FIT_KW`，由產生器讀出來寫進題目表（`online/make_sft_calib_stimuli.py:361`）；種子固定 42（`fit_lnrm_v2` 的預設），所有人相同。結果每個維度一列 `task = sft_fit`。
-  - 主作業的聲音要事先混好、學的項目所有人相同，但每個人的 H / L 不同。做法是題目表替每一組帶著任何 H / L 都選得到的材料：顏色是每個學過的顏色一張表（6–70 ΔE、每 0.5 一格、129 格；`make_sft_calib_stimuli.py:202` `study_set`），頁面取最近的一格；聲音照實驗室的規則取 d′ 最近的干擾子音（`adaptive_vawm_EN.py:228` `foil_for`），所以每個出現聲音干擾的探測對 14 個可能的子音各混一個檔（同一個噪音種子）。主作業的聲音檔從 90 個變成 610 個（約 23 MB）。
-  - 「層級 → 刺激」的規則寫在三處並互相核對：頁面 `experiment.js:322` `resolveSet`；轉檔 `online/pavlovia_to_sft_calib_csv.py:57` `resolve_set`，資料的每一列都用它重算，不符就拒絕；產生器 `make_sft_calib_stimuli.py:224` `check_resolve` 拿它和 `foil_for` 比。
-  - **算不了**（可用的題少於 6、全部答一樣、模組載不進來）→ 那個維度用實驗室的暫定值，資料寫 `provisional: 原因`（`experiment.js:282`）。**算得了但不好**（警告、超出範圍）→ 照實驗室：用夾過的值繼續，警告記在資料裡。後面這條是照搬實驗室，不是另外決定的；要不要改（換種子重算、請受試者重做、直接結束）**還沒定**。
+  - 每一段校準題做完，頁面用第 41 條的模組擬合（`online/sft_calib/experiment.js:488` `runFit`）。用哪些題和實驗室同一個篩選（`SFT_WM_nochange_EN.py:349-350`）；設定是實驗室的 `FIT_KW`，由產生器讀出來寫進題目表（`online/make_sft_calib_stimuli.py:372`）；種子固定 42（`fit_lnrm_v2` 的預設），所有人相同。結果每個維度一列 `task = sft_fit`。
+  - 主作業的聲音要事先混好、學的項目所有人相同，但每個人的 H / L 不同。做法是題目表替每一組帶著任何 H / L 都選得到的材料：顏色是每個學過的顏色一張表（6–70 ΔE、每 0.5 一格、129 格；`make_sft_calib_stimuli.py:213` `study_set`），頁面取最近的一格；聲音照實驗室的規則取 d′ 最近的干擾子音（`adaptive_vawm_EN.py:228` `foil_for`），所以每個出現聲音干擾的探測對 14 個可能的子音各混一個檔（同一個噪音種子）。主作業的聲音檔從 90 個變成 610 個（約 23 MB）。
+  - 「層級 → 刺激」的規則寫在三處並互相核對：頁面 `experiment.js:537` `resolveSet`；轉檔 `online/pavlovia_to_sft_calib_csv.py:60` `resolve_set`，資料的每一列都用它重算，不符就拒絕；產生器 `make_sft_calib_stimuli.py:235` `check_resolve` 拿它和 `foil_for` 比。
+  - **算不了**（可用的題少於 6、全部答一樣、模組載不進來）→ 那個維度用實驗室的暫定值，資料寫 `provisional: 原因`（`experiment.js:497`）。**算得了但不好**（警告、超出範圍）→ 照實驗室：用夾過的值繼續，警告記在資料裡。後面這條是照搬實驗室，不是另外決定的；要不要改（換種子重算、請受試者重做、直接結束）**還沒定**。
 - **分成兩個專案**：
   - `LoraC/sft_calib`（`online/sft_calib/`）：只有 adaptive procedure。兩段校準，各自做完就擬合並記下 L / H，然後結束，約 25 分鐘。`LoraC/sft_main`（`online/sft_main/`）：正式。同樣的兩段校準與擬合，再接主作業，用這個人自己的 L / H。
-  - 網頁程式只有一份。原始檔在 `online/sft_calib/`，產生器複製到 `online/sft_main/`（`make_sft_calib_stimuli.py:103` `PAGE_FILES`、`:350`）。兩邊的差別只在題目表：`sft_main` 的有 `dfp`（主作業），`sft_calib` 的沒有，頁面看到沒有就不做第 3 段（`experiment.js:169`）。校準的題目、聲音檔、噪音兩邊逐位相同。為什麼不寫兩份程式：兩份會各自改、慢慢不一樣，而「正式」的校準必須就是「只有校準」那個專案量的那個東西。
-  - 資料的 `design` 欄（`sft_calib` / `sft_main`）分辨兩者，轉檔依它讀對應的題目表（`pavlovia_to_sft_calib_csv.py:176`）。
+  - 網頁程式只有一份。原始檔在 `online/sft_calib/`，產生器複製到 `online/sft_main/`（`make_sft_calib_stimuli.py:103` `PAGE_FILES`、`:361`）。兩邊的差別只在題目表：`sft_main` 的有 `dfp`（主作業），`sft_calib` 的沒有，頁面看到沒有就不做第 3 段（`experiment.js:207`）。校準的題目、聲音檔、噪音兩邊逐位相同。為什麼不寫兩份程式：兩份會各自改、慢慢不一樣，而「正式」的校準必須就是「只有校準」那個專案量的那個東西。
+  - 資料的 `design` 欄（`sft_calib` / `sft_main`）分辨兩者，轉檔依它讀對應的題目表（`pavlovia_to_sft_calib_csv.py:185`）。
   - **主作業的組數沒有因為叫「正式」而改**：仍是 12-09 定的 1 組練習 + 4 組（`make_sft_calib_stimuli.py:95-96`），只夠看作業與資料對不對，不夠算 SIC / MIC（實驗室是 2 組練習 + 6 × 14 組）。要改成正式的題數得先定兩件事：聲音每組約 4.5 MB，84 組約 380 MB，不能再開始前一次載完；時間約一小時再加校準 25 分鐘。**還沒定。**
   - 線上的 GRT 只有校準（`LoraC/grt_calib`），沒有正式作業的線上版，所以沒有東西可分。
 - **夜光**：
   - 夜光濾鏡（Windows 的 Night light、Mac 的 Night Shift 與 True Tone、f.lux）是作業系統在網頁畫好之後才套上的，**網頁偵測不到**。
-  - 做法：線上頁面在「有線耳機」那一題之後多問一題，請受試者關掉並回答，答 N 就結束（SFT 兩個專案：`online/sft_calib/experiment.js:224`；GRT 校準第 6 版：`online/grt_calib/experiment.js:714`）。答案記在 `night_light_off`。自我報告，無法查證。
-  - SFT 頁面另外記下它看得到的東西，不因此擋人（`experiment.js:188-195`）：當地時間、高對比／反相模式、深色偏好、色域、頁面設的顏色讀回來有沒有被改。
+  - 做法：線上頁面在「有線耳機」那一題之後多問一題，請受試者關掉並回答，答 N 就結束（SFT 兩個專案：`online/sft_calib/experiment.js:436`；GRT 校準第 6 版：`online/grt_calib/experiment.js:743`）。答案記在 `night_light_off`。自我報告，無法查證。
+  - SFT 頁面另外記下它看得到的東西，不因此擋人（`experiment.js:227-234`）：當地時間、高對比／反相模式、深色偏好、色域、頁面設的顏色讀回來有沒有被改。
   - 為什麼值得問（**模擬，不是量測**；通道增益模型，色溫 3400 K）：名目 ΔE 20 的一對顏色，套上夜光後平均仍約 19.6，但第 10–90 百分位從 20–20 變成 13.8–25.4。也就是平均差不多、每一對的差距變得不齊。
 - **SFT 的顏色距離是 ΔE76，不是 ΔE00**：
   - 程式一直是 ΔE76（CIELAB 裡的直線距離，`adaptive_vawm_EN.py:164` `delta_e`）；`:109` 的註解原本寫 ΔE00，是註解錯，這次只改註解，程式沒動。GRT 的顏色軸才是 ΔE00（`agrt_setup.py`）。
   - ΔE76 不是比較準。ΔE00 是後來為了讓「數字一樣、看起來差一樣多」而修正的公式。模擬這個作業的顏色：ΔE00 平均約是 ΔE76 的 0.65 倍，而且同一個 ΔE76 依方向不同差到兩倍（ΔE76 = 20 → ΔE00 的第 10–90 百分位 8.7–17.2）。
   - 要不要把 SFT 的干擾色改成用 ΔE00 選：會讓同一個層級看起來比較一致，但改的是實驗室的設計，已收的 pilot 是 ΔE76，新舊不能直接比。**還沒定**，程式沒有改。
-- **驗證**：整套測試 173 項通過。無頭 Chromium 裡：兩個專案的短場次都走完（`sft_calib` 在兩次擬合後結束、沒有主作業；`sft_main` 的主作業每一列都是擬合結果對應的刺激）；頁面的擬合和 node 裡同一個模組逐位相同。`sft_main` 完整一場（模擬受試者，284 個探測，24.7 分鐘，沒有頁面錯誤）：頁面算的顏色 L / H 9.89 / 18.10、聲音 1.32 / 3.59，離線 PyMC 對同一批資料 9.93 / 18.04、1.32 / 3.60；每次擬合約 2.3 秒。同一批按鍵再跑一場，頁面記到的反應時間每題差幾毫秒，結果差約 0.1 ΔE、0.09 d′。GRT 第 6 版只跑了測試裡的短場次，沒有重跑完整一場（改動只有多一題是非題）。上線：`LoraC/grt_calib`（第 6 版）`23 of 23 files identical.`、`LoraC/sft_calib` `17 of 17 files identical.`；`LoraC/sft_main` 的 GitLab 專案已用推檔建立，執行網址在研究者於後台設狀態之前是 404。
+- **驗證**：整套測試 173 項通過。無頭 Chromium 裡：兩個專案的短場次都走完（`sft_calib` 在兩次擬合後結束、沒有主作業；`sft_main` 的主作業每一列都是擬合結果對應的刺激）；頁面的擬合和 node 裡同一個模組逐位相同。`sft_main` 完整一場（模擬受試者，284 個探測，24.7 分鐘，沒有頁面錯誤）：頁面算的顏色 L / H 9.89 / 18.10、聲音 1.32 / 3.59，離線 PyMC 對同一批資料 9.93 / 18.04、1.32 / 3.60；每次擬合約 2.3 秒。同一批按鍵再跑一場，頁面記到的反應時間每題差幾毫秒，結果差約 0.1 ΔE、0.09 d′。（→ 第 43 條：第三場顏色 H 差到 0.56 ΔE，是取樣的隨機誤差，H 的標準差約 0.14–0.34。）GRT 第 6 版只跑了測試裡的短場次，沒有重跑完整一場（改動只有多一題是非題）。上線：`LoraC/grt_calib`（第 6 版）`23 of 23 files identical.`、`LoraC/sft_calib` `17 of 17 files identical.`；`LoraC/sft_main` 的 GitLab 專案已用推檔建立，執行網址在研究者於後台設狀態之前是 404。
 - **沒驗證的**：真人；Firefox、Safari；受試者機器上擬合要多久；Pavlovia 上的執行與存檔；夜光與 ΔE 的數字是模型算的，沒有用色度計量過螢幕。
 - **在哪**：`online/sft_calib/`、`online/sft_main/`、`online/make_sft_calib_stimuli.py`、`online/pavlovia_to_sft_calib_csv.py`、`online/pack_stimuli.py`、`online/check_pavlovia_deploy.py`、`online/sft_calib_browser_test.js`、`tests/test_sft_calib_online.py`、`tests/test_sft_calib_browser.py`；GRT：`online/grt_calib/experiment.js`、`online/make_grt_calib_stimuli.py`、`online/pavlovia_to_grt_calib_csv.py`。
+
+## 43. 線上 SFT 也要全螢幕、禁止縮放、每題上傳；三個線上專案接上 Prolific（2026-12-17）
+- **決定**（使用者 12-17）：「線上 SFT 也加全螢幕、禁止縮放、每題上傳」，接著「你可以加上整合到 prolific 嗎」。前者是第 40 條替 GRT 做的那三件事搬到 SFT（題目表第 6 版，兩個專案都有，因為是同一份程式）；後者 SFT 兩個專案與 GRT 校準（第 7 版）都加。
+- **全螢幕與縮放**（`online/sft_calib/experiment.js:248` 起；做法與限制和第 40 條相同，不重寫）：歡迎頁之後有全螢幕頁（`:399`）；離開全螢幕或看到縮放就出現蓋板，按鍵到不了作業。網頁關不掉縮放，只能擋快捷鍵與「看」；Firefox 一開始就縮放著進來的人偵測不到。
+- **SFT 和 GRT 不一樣的地方：一題是好幾個畫面串起來的**（凝視點、兩個顏色、兩個聲音、探測，各是 jsPsych 的一個項目，時間由 jsPsych 排）。所以：
+  - 被打斷的那一題不停下來，在蓋板底下照時間跑完，記進資料並標 `void`（`:320`）；下一題開頭有一個等待點，蓋板消失才開始（`:321`、`:143` `SftWaitPlugin`）。
+  - **作廢的校準題不進擬合**：頁面的擬合（`:490`）、離線的 `online/fit_sft_calib.py:64`、分析的 `analyze/_common.py:76` 都跳過。這是 GRT「作廢的題不給 Psi」的對應。
+  - 主作業：探測進行中被打斷 → 那個探測作廢；一組的學習階段被打斷 → 那一組 16 個探測全部作廢（`:564`，`void_study`）。
+  - 作廢的不補做（題目與聲音是事先排好的）。作廢太多、可用的題少於 6 題時，那個維度退回暫定值（第 42 條的規則）。
+- **每題上傳**（`:337`–`:357`）：每答完一個探測、每次擬合之後，把到目前為止的資料用同一個檔名送出；條件與請求和 Pavlovia 外掛自己的相同（第 40 條）。
+  - 和 GRT 不同：**每題上傳的檔只放有 `task` 的列**（`:348`）。SFT 一題有七、八列（每個畫面一列），整場約 1700 列、1.1 MB；全部都送的話 284 次上傳合計約 160 MB。只送有 `task` 的列（約 300 列）就剩六分之一。完整檔不變。
+  - 完整檔的檔名改成帶頁面編號（`command: "finish", participantId: PID`，`:611`），和 GRT 一致。
+- **Prolific**（SFT `:74`、`:372`、`:377`；GRT `online/grt_calib/experiment.js:42`、`:297`、`:302`；步驟在 `online/PROLIFIC.md`）：
+  - 連結帶 `PROLIFIC_PID`、`STUDY_ID`、`SESSION_ID` 時記進每一列。做完、資料存好（外掛送出完整檔並關閉場次）之後才顯示結束頁，3 秒後導到 `https://app.prolific.com/submissions/complete?cc=<完成碼>`。
+  - 中途結束（是非題答 N、耳機檢查沒過、不能全螢幕、GRT 沒有滑鼠）：多一行請他回 Prolific 退回這次參加，不給完成碼。要不要改用 Prolific 的「篩掉（screen-out）」付一小筆錢，是研究者的決定，沒有做。
+  - **完成碼目前是空的**（`online/make_sft_calib_stimuli.py:116`、`online/make_grt_calib_stimuli.py:93`）：每個 Prolific 研究有自己的碼，要研究者建了研究才有。空的時候做完只顯示「Prolific ID 已記錄」，不導去任何地方。
+  - 受試者編號仍然不用 Prolific ID（頁面自己產生、轉檔時給研究編號）；Prolific ID 只多記三欄，轉檔時印出並寫進摘要。
+  - Pavlovia 外掛在離開頁面時會讓瀏覽器問「要離開嗎」，結束後沒有收回（它移除的是一個沒存起來的函式）。頁面在自己要導走時把這個詢問關掉（SFT `:81`）。拿掉這一行重跑，瀏覽器問了 1 次；有這一行 0 次。
+  - 母語篩選：Prolific 的預篩有 First language，研究者在後台選；頁面的母語題留著當第二道。用程式（API）建研究沒有做：這個環境連不到 Prolific，而且發佈會扣款。
+- **驗證**：整套測試 181 項通過（無頭 Chromium；Pavlovia 用它真的外掛對一個假的伺服器，Prolific 用假的參數與假的網頁）。`sft_main` 第 6 版完整一場（模擬受試者，284 個探測，24.7 分鐘，沒有頁面錯誤）：故意離開全螢幕 3 次、縮放 1 次，作廢 19 題（校準 2、主作業 17，其中 16 題是學習階段被打斷的那一組）；每題上傳 286 次都在同一個檔名下，單次 8–285 kB，合計 37.6 MB，故意拒絕的 2 次由下一次補上；最後一次每題上傳的檔與完整檔轉出來的校準 144 題、主作業 80 題逐欄相同；場次關閉後導到 Prolific 並帶測試用的完成碼，瀏覽器沒有詢問。GRT 第 7 版只跑了測試裡的短場次。上線：`LoraC/grt_calib`（第 7 版）`23 of 23 files identical.`、`LoraC/sft_calib`（第 6 版）`17 of 17 files identical.`；`LoraC/sft_main` 已推到 GitLab，執行網址仍是 404（等後台設狀態）。
+- **順帶量到的：頁面算的 H 有取樣的隨機誤差**。這一場頁面的顏色 H 是 18.66，離線 PyMC 是 18.04；同一批按鍵的前兩場（第 42 條）是 18.10、18.20。用 8 個種子重算同一批資料：H 的標準差 0.14–0.34 ΔE，L 的標準差 0.02–0.03。所以第 42 條寫的「同一批按鍵再跑一場差約 0.1 ΔE」低估了 H 的變動；L 沒有問題。要縮小可以加取樣數，會和實驗室的 `FIT_KW` 不同，**還沒定**。
+- **沒驗證的**：真的 Prolific（後台步驟是憑記憶寫的，沒有對照它現在的說明文件）；真的 Pavlovia 伺服器怎麼處理同名重複上傳、一場扣幾個額度；真人；Firefox、Safari 的全螢幕與縮放行為（只跑了 Chromium）。
+- **在哪**：`online/sft_calib/experiment.js`、`online/sft_calib/index.html`（蓋板的樣式）、`online/make_sft_calib_stimuli.py`、`online/pavlovia_to_sft_calib_csv.py`、`online/fit_sft_calib.py`、`analyze/_common.py`、`online/sft_calib_browser_test.js`、`tests/test_sft_calib_browser.py`、`tests/test_sft_calib_online.py`；GRT：`online/grt_calib/experiment.js`、`online/make_grt_calib_stimuli.py`、`online/pavlovia_to_grt_calib_csv.py`、`online/grt_calib_browser_test.js`、`tests/test_grt_calib_browser.py`；`online/PROLIFIC.md`。
 
 ## 還沒決定的
 - ~~反解負根與 clip 規則~~ → 第 25 條定案（中位數、50% 點、L ≥ H 時推 H）。
@@ -485,5 +508,5 @@
 2. 想改任何數字：先讀對應那一條的「為什麼」，再照最後那張表先跑測試、再改、再跑測試。
 3. 改了遮蔽（第 13 條）或作業形式（第 10 條）之後，之前校過的受試者要重校。
 4. 行號對不上時，用 grep 搜「在哪」裡的名字（例如 `grep -n alpha2_rule adaptive_vawm_EN.py`），不要猜。
-5. 「還沒決定的」如果有一天要定案，接著第 42 條往下加，格式照舊。
+5. 「還沒決定的」如果有一天要定案，接著第 43 條往下加，格式照舊。
 6. 改檔案結構、搬檔案、加常數之前先讀 `ARCHITECTURE.md`。

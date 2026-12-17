@@ -35,14 +35,17 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 DESIGNS = ("sft_calib", "sft_main")      # the two projects: one page program, two plans
 COLS = ["dim", "trial", "is_match", "x_planned", "x", "other", "probe_col", "probe_snd", "key", "rt", "correct",
-        "snd_snr_db", "snd_seed_s1", "snd_seed_s2", "snd_seed_probe", "row"]
+        "snd_snr_db", "snd_seed_s1", "snd_seed_s2", "snd_seed_probe", "row",
+        "void"]       # plan version 6: "" or what was lost during the trial ("fullscreen" / "zoom"); a void trial is not used by the fit (online/fit_sft_calib.py skips it too)
 # part 3 (the double-factorial sets): the columns of the lab's data/<id>_simple_main.csv (SFT_WM_nochange_EN.py:436-442), then the online-only ones
 SET_KEYS = ["color1_target", "color1_H", "color1_L", "color2_target", "color2_H", "color2_L", "audio1_target_file", "audio1_H_file", "audio1_L_file",
             "audio2_target_file", "audio2_H_file", "audio2_L_file"]
 MAIN_COLS = (["participant", "block", "set", "probe", "condition", "cond_name", "targetCol", "targetAud", "correct", "ResponseBox.keys", "ResponseBox.rt",
               "snd_seed_probe"] + SET_KEYS + ["snd_seed_s1", "snd_seed_s2", "snd_snr_db", "plan_probe", "col_level", "snd_level", "levels",
                                               # plan version 5: the levels asked for, where they came from, and the difference this probe actually showed
-                                              "dfp_de_h", "dfp_de_l", "dfp_dp_h", "dfp_dp_l", "levels_source", "col_de", "snd_dprime", "probe_file"])
+                                              "dfp_de_h", "dfp_de_l", "dfp_dp_h", "dfp_dp_l", "levels_source", "col_de", "snd_dprime", "probe_file",
+                                              # plan version 6: "" or what was lost during the probe or its set's study ("fullscreen" / "zoom"); void_study = 1 when it was the study
+                                              "void", "void_study"])
 
 
 def nearest(values, x):
@@ -79,12 +82,15 @@ def convert_fits(path, pid, force=False):
     calib = dict(info=dict(participant=pid, fitted=f"in the browser, online/{rows[0].get('design')} (WebAssembly)", design=rows[0].get("design"), page_id=rows[0].get("participant"), plan_version=val(rows[0].get("version")),
                            # what the participant said and what the page could see of the display (DECISIONS 42)
                            screening={k: val(rows[0].get(k)) for k in ("native_english", "wired_headphones", "night_light_off")},
-                           display={k: val(rows[0].get(k)) for k in ("local_hour", "tz_offset_min", "forced_colors", "inverted_colors", "prefers_dark", "color_gamut", "style_changed")}))
+                           display={k: val(rows[0].get(k)) for k in ("local_hour", "tz_offset_min", "forced_colors", "inverted_colors", "prefers_dark", "color_gamut", "style_changed",
+                                                                     "screen_w", "screen_h", "dpr_start", "fs_gate_ms")},
+                           # plan version 6: where the participant came from (empty when the link had no Prolific parameters)
+                           prolific={k: val(rows[0].get(k)) for k in ("prolific_pid", "prolific_study_id", "prolific_session_id")}))
     for r in rows:
         extra = json.loads(r["extra"])
         fa = val(r["false_alarm"])
         d = dict(dim=r["dim"], high=float(r["high"]), low=float(r["low"]), in_range=None if val(r["in_range"]) is None else bool(int(float(r["in_range"]))),
-                 false_alarm=None if fa is None else float(fa), n_used=int(float(r["n_used"])), fit_seconds=round(float(r["fit_ms"]) / 1000.0, 2),
+                 false_alarm=None if fa is None else float(fa), n_used=int(float(r["n_used"])), n_void=int(float(val(r.get("n_void")) or 0)), fit_seconds=round(float(r["fit_ms"]) / 1000.0, 2),
                  warnings=json.loads(r["warnings"]), source=r["source"], extra=extra)
         if r["dim"] == "audio":
             d["extra"]["dprime_high"], d["extra"]["dprime_low"] = d["high"], d["low"]
@@ -137,7 +143,8 @@ def convert_main(path, pid, plan, force=False):
                    snd_seed_probe=r["snd_seed_probe"], snd_seed_s1=r["snd_seed_s1"], snd_seed_s2=r["snd_seed_s2"], snd_snr_db=float(r["snr_db"]),
                    plan_probe=int(r["plan_probe"]), col_level=q["col_level"], snd_level=q["snd_level"], levels=levels,
                    dfp_de_h=lv["de_h"], dfp_de_l=lv["de_l"], dfp_dp_h=lv["dp_h"], dfp_dp_l=lv["dp_l"], levels_source=r["levels_source"],
-                   col_de=float(r["col_de"]), snd_dprime=float(r["snd_dprime"]), probe_file=r["probe_file"])
+                   col_de=float(r["col_de"]), snd_dprime=float(r["snd_dprime"]), probe_file=r["probe_file"],
+                   void=val(r.get("void")) or "", void_study=int(float(val(r.get("void_study")) or 0)))
         row["ResponseBox.keys"] = key
         row["ResponseBox.rt"] = None if rt is None else float(rt) / 1000.0
         row.update({k: r[k] for k in SET_KEYS})
@@ -153,8 +160,10 @@ def convert_main(path, pid, plan, force=False):
         raise SystemExit(f"{os.path.relpath(dst, ROOT)} already exists with different content. Use another --id, or --force to replace it.")
     with open(dst, "w", newline="", encoding="utf-8") as f:
         f.write(buf.getvalue())
-    main = [r for r in out if r["block"] > 0]
-    print(f"  double-factorial part ({levels}): {len(out) - len(main)} practice + {len(main)} probes -> {os.path.relpath(dst, ROOT)}")
+    nvoid = sum(bool(r["void"]) for r in out)
+    main = [r for r in out if r["block"] > 0 and not r["void"]]
+    print(f"  double-factorial part ({levels}): {sum(r['block'] == 0 for r in out)} practice + {sum(r['block'] > 0 for r in out)} probes -> {os.path.relpath(dst, ROOT)}"
+          + (f"; {nvoid} void (full screen or zoom lost), left out of the counts below" if nvoid else ""))
     pairs = [(c, s_) for c in "AHL" for s_ in "AHL"]
     cell = lambda c, s_: [r for r in main if (r["col_level"], r["snd_level"]) == (c, s_)]          # noqa: E731
     print("    correct / answered / shown per pairing, written colour-sound (A = studied, H = clearly different, L = slightly different):")
@@ -191,7 +200,7 @@ def convert(path, pid, force=False):
                         x=float(r["x"]), other=r["other"], probe_col=r["probe_col"], probe_snd=r["probe_snd"], key=key,
                         rt=None if rt is None else float(rt) / 1000.0, correct=None if corr is None else int(float(corr)),
                         snd_snr_db=float(r["snr_db"]), snd_seed_s1=r["seed_s1"], snd_seed_s2=r["seed_s2"], snd_seed_probe=r["seed_probe"],
-                        row=int(r["row"])))
+                        row=int(r["row"]), void=val(r.get("void")) or ""))
     if bad_seed:
         raise SystemExit(f"{path}: {bad_seed} trials do not match online/{design}/conditions.json (another version of the plan?). "
                          "Convert with the conditions.json the session was run with.")
@@ -209,14 +218,21 @@ def convert(path, pid, force=False):
         f.write(buf.getvalue())
 
     first = rows[0]
-    print(f"{pid} ({design}, page id {first['participant']}, order seed {first['order_seed']}, {first['snr_db']} dB): "
+    kind = "the per-trial file: what had been sent when the session stopped" if path.endswith("_trials.csv") else "the complete file"
+    print(f"{pid} ({design}, page id {first['participant']}, order seed {first['order_seed']}, {first['snr_db']} dB; {kind}): "
           f"{len(out)} calibration trials -> {os.path.relpath(dst, ROOT)}")
+    if val(first.get("prolific_pid")):
+        print(f"  from Prolific: participant {first['prolific_pid']}, study {first.get('prolific_study_id')}, session {first.get('prolific_session_id')}")
+    last = rows[-1]
+    if val(last.get("fs_exits")) is not None:
+        print(f"  full screen left {int(float(last['fs_exits']))}x, zoom seen {int(float(last['zoom_events']))}x, void calibration trials {sum(bool(r['void']) for r in out)}"
+              f" | uploads before the last calibration trial: {val(last.get('save_ok')) or 0} ok, {val(last.get('save_fail')) or 0} failed")
     for dim in ("colour", "audio"):
         warm = [r for r in rows if r["dim"] == dim and r["phase"] == "warmup"]
         wc = [int(float(r["correct"])) for r in warm if val(r["correct"]) is not None]
         cal = [r for r in out if r["dim"] == dim]
-        use = [r for r in cal if r["other"] == "T" and not r["is_match"] and r["key"] is not None]
-        same = [r for r in cal if r["other"] == "T" and r["is_match"] and r["key"] is not None]
+        use = [r for r in cal if not r["void"] and r["other"] == "T" and not r["is_match"] and r["key"] is not None]
+        same = [r for r in cal if not r["void"] and r["other"] == "T" and r["is_match"] and r["key"] is not None]
         levels = sorted({r["x_planned"] for r in use})
         hits = "  ".join(f"{lv:g}: {sum(r['correct'] for r in use if r['x_planned'] == lv)}/{sum(1 for r in use if r['x_planned'] == lv)}" for lv in levels)
         print(f"  {dim:6s} warm-up {sum(wc)}/{len(warm)} correct | calibration: no response {sum(r['key'] is None for r in cal)}/{len(cal)}, "

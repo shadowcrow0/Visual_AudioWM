@@ -36,6 +36,12 @@
     pre#jspsych-data { display: none; }
     .fatal { max-width: 760px; margin: 60px auto; font: 20px/1.5 sans-serif; }
     .fatal code { color: #fc9; }
+    /* full screen and zoom (plan version 6): the cover that comes up when either is lost, and the full-screen button */
+    #guard { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 2147483647; background: #000; color: #fff; display: none;
+             flex-direction: column; align-items: center; justify-content: center; text-align: center; cursor: default; font-size: 24px; }
+    #guard .covertext { max-width: 800px; }
+    .fsbtn { font: 22px Arial, Helvetica, sans-serif; padding: 12px 28px; border: 2px solid #222; border-radius: 6px; background: #fff; color: #111; cursor: pointer; }
+    html, body { touch-action: none; }
   </style>
 </head>
 <body>

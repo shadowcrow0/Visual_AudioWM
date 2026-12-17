@@ -15,8 +15,8 @@
 標記：**【碼】** 程式碼字面寫的；**【量】** 在開發容器裡實際跑出來的；**【推論】** 沒有直接量。
 
 **這個資料夾裡的 `experiment.js`、`index.html`、`js/` 是複製品，不要改。** 原始檔在 `../sft_calib/`，
-`online/make_sft_calib_stimuli.py:350` 每次產生時複製過來；`tests/test_sft_calib_online.py` 檢查兩邊逐位相同。
-這個專案和 `sft_calib` 的差別只在題目表：這裡的 `conditions.json` 多了 `dfp`（主作業），頁面看到有才做第 3 段（`../sft_calib/experiment.js:169`）。
+`online/make_sft_calib_stimuli.py:361` 每次產生時複製過來；`tests/test_sft_calib_online.py` 檢查兩邊逐位相同。
+這個專案和 `sft_calib` 的差別只在題目表：這裡的 `conditions.json` 多了 `dfp`（主作業），頁面看到有才做第 3 段（`../sft_calib/experiment.js:207`）。
 
 校準的部分（題數、一題的流程、和實驗室的異同、三個是非題、場中的擬合）和 `sft_calib` 完全相同，說明在 `../sft_calib/README.md`，這裡只寫主作業。
 
@@ -41,7 +41,7 @@
 | 差一點（L） | 2 題 | 1 題 | 1 題 |
 
 除了左上角，其餘都答 N。這個比例是實驗室的（Houpt 等 2014 表 3）。
-【碼】`make_sft_calib_stimuli.py:241` `set_probes`、`:202` `study_set`、`:249` `dfp_plan`；頁面 `../sft_calib/experiment.js:345` `pushSet`。
+【碼】`make_sft_calib_stimuli.py:252` `set_probes`、`:213` `study_set`、`:260` `dfp_plan`；頁面 `../sft_calib/experiment.js:560` `pushSet`。
 
 ### H 與 L 是每個人自己的（第 5 版，12-17）
 
@@ -50,11 +50,11 @@
 
 | | 題目表裡帶什麼 | 頁面怎麼選 |
 |---|---|---|
-| 顏色 | 每個學過的顏色一張表：從 6 到 70 ΔE、每 0.5 一格，共 129 個干擾色（`make_sft_calib_stimuli.py:195` `de_grid`、`:202` `study_set`） | 取離這個人的 L（或 H）最近的一格 |
+| 顏色 | 每個學過的顏色一張表：從 6 到 70 ΔE、每 0.5 一格，共 129 個干擾色（`make_sft_calib_stimuli.py:206` `de_grid`、`:213` `study_set`） | 取離這個人的 L（或 H）最近的一格 |
 | 聲音 | 每個會出現聲音干擾的探測（每組 8 個），對 14 個可能的干擾子音各混一個檔，用這個探測自己的噪音種子（`:340` 附近的 `q["files"]`） | 實驗室的規則：d′ 離這個人的 L（或 H）最近的那個子音（`adaptive_vawm_EN.py:228` `foil_for`） |
 
-同一條規則寫在三個地方，互相核對：頁面 `../sft_calib/experiment.js:322` `resolveSet`；轉檔 `pavlovia_to_sft_calib_csv.py:57` `resolve_set`（資料的**每一列**都用它重算，
-不符就拒絕轉檔）；產生器 `make_sft_calib_stimuli.py:224` `check_resolve` 產生時拿它和實驗室的 `foil_for` 比對一輪。
+同一條規則寫在三個地方，互相核對：頁面 `../sft_calib/experiment.js:537` `resolveSet`；轉檔 `pavlovia_to_sft_calib_csv.py:60` `resolve_set`（資料的**每一列**都用它重算，
+不符就拒絕轉檔）；產生器 `make_sft_calib_stimuli.py:235` `check_resolve` 產生時拿它和實驗室的 `foil_for` 比對一輪。
 
 - 顏色表是 ΔE76（CIELAB 直線距離，`adaptive_vawm_EN.py:164`），和實驗室的 SFT 相同；表上每一格實際的色差（與格值差 0.5 以內）記在 `color1_grid_de`，探測實際的色差記在資料的 `col_de`。
 - 擬合算不了的維度用實驗室的暫定值（顏色 30 / 6，聲音 4.3 / 1.0），資料的 `levels_source` 會寫明。
@@ -75,6 +75,15 @@
 - 測試參數：`maxsets=N`（第 3 段只做 N 組，0 = 不做）、`levels=deH,deL,dpH,dpL`（第 3 段用指定的層級，擬合照跑照記）、
   `maxtrials=N`、`skipcheck=1`、`order_seed=數字`、`speed=8`。給受試者的連結不帶任何參數。
 
+## 全螢幕、縮放、每題上傳、Prolific（第 6 版）
+
+和 `sft_calib` 完全相同（同一份程式），說明在 `../sft_calib/README.md`「第 6 版」與 `../PROLIFIC.md`。主作業多一條規則【碼】`../sft_calib/experiment.js:564`：
+
+- 全螢幕或縮放在**某個探測進行中**被打斷 → 那一個探測作廢（`void` = `fullscreen` / `zoom`）。
+- 在**一組的學習階段**被打斷 → 這一組的 16 個探測全部作廢（`void_study` = 1），因為要記的東西沒有好好看到／聽到。
+- 作廢的探測留在 `_simple_main_online.csv` 裡，`void` 欄有值；`analyze/_common.py:86` 讀檔時會略過。作廢的不補做。
+- 每答完一個探測就上傳；主作業 80 個探測就是 80 次。
+
 ## 檔案
 
 ```
@@ -89,6 +98,8 @@ online/sft_main/                   ← 要上傳到 Pavlovia（LoraC/sft_main）
 產生、打包、轉檔、測試的程式和 `sft_calib` 共用，列在 `../sft_calib/README.md` 的「檔案」與「重新產生」。
 
 ## 放上 Pavlovia
+
+**12-17（第 6 版：全螢幕、縮放、每題上傳、Prolific）**：已推到 GitLab 專案 `LoraC/sft_main`（`master`）。執行網址仍是 404，原因同下（等後台設狀態）。
 
 **12-17**：GitLab 專案 `LoraC/sft_main` 用 git 推檔的方式建立（24 個檔，分支 `master`，`git ls-remote` 看得到）。
 **執行網址 `https://run.pavlovia.org/LoraC/sft_main/` 目前是 404**：用推檔建立的專案要等研究者在 Pavlovia 後台把狀態設成 PILOTING 或 RUNNING 才會出現
@@ -114,9 +125,29 @@ python online/fit_sft_calib.py --id <編號>      # 離線用 PyMC 再算一次�
 python push_data.py
 ```
 
-轉檔依資料的 `design` 欄讀這個資料夾的題目表（`pavlovia_to_sft_calib_csv.py:176`）。
+轉檔依資料的 `design` 欄讀這個資料夾的題目表（`pavlovia_to_sft_calib_csv.py:185`）。
 
 ## 驗證
+
+【量】第 6 版（2026-12-17，開發容器，無頭 Chromium；Prolific 與 Pavlovia 的伺服器都是替身）。整套測試 181 項通過；瀏覽器測試的項目列在 `../sft_calib/README.md`「驗證」。
+
+- **`sft_main` 完整一場，第 6 版**（模擬受試者，原速；用 Pavlovia 真的外掛對一個假的伺服器、連結帶假的 Prolific 參數、題目表臨時給一個測試用的完成碼；
+  第 40、230 題離開全螢幕，第 100 題縮放，主作業第 3 組的學習階段離開全螢幕，第 50、51 次上傳故意被伺服器拒絕）：
+  - 284 個探測，24.7 分鐘，沒有頁面錯誤，每一題結束時都回到了全螢幕。
+  - **作廢 19 題**：校準 2 題（全螢幕 1、縮放 1）、主作業 17 題（學習階段被打斷的那一組 16 題 + 單獨 1 題）。顏色的擬合記 `n_void` = 2。
+  - **每題上傳 286 次**（284 個探測 + 2 次擬合），全部同一個檔名；被拒絕的 2 次由下一次補上。單次從 8 kB 長到 285 kB，整場合計 37.6 MB；最後外掛送出完整檔 1.62 MB。
+    最後一次每題上傳的檔和完整檔各自轉檔，校準 144 題與主作業 80 題的內容逐欄相同。
+  - 外掛關閉場次之後，頁面導到 `https://app.prolific.com/submissions/complete?cc=<測試碼>`，瀏覽器沒有問「要離開嗎」；三個 Prolific 參數記在每一列。
+  - 頁面算的 L / H：顏色 9.95 / 18.66、聲音 1.32 / 3.51；離線 PyMC 對同一批資料 9.96 / 18.04、1.32 / 3.55。
+- **頁面的 H 有取樣本身的隨機誤差，這一場剛好偏大**：同一批按鍵跑了三場（每場記到的反應時間差幾毫秒，最多 22 毫秒），頁面的顏色 H 是 18.10、18.20、18.66，L 是 9.89、9.97、9.95。
+  把每一場的資料用 8 個不同的亂數種子重算：H 的標準差 0.14–0.34 ΔE（這一場 8 個種子的平均是 18.15），L 的標準差 0.02–0.03。
+  也就是：L（50% 點）很穩；**H（高原）在同一批資料上會有約 ±0.3 ΔE 的隨機變動**，比主作業顏色表的一格（0.5 ΔE）小。實驗室的 PyMC 擬合也是只跑一個種子，原理上有同樣的變動，沒有另外量。
+  要縮小它可以把取樣數加倍（多約 2 秒），但那會和實驗室的設定不同，沒有改。
+
+![完整一場：哪些題算數、資料什麼時候送出](../sft_calib/session_v6.png)
+
+圖：上半是一場的 284 個探測，藍色算數、橘色與紫色是作廢的；下半是每一次上傳的大小（對數刻度），叉號是故意被拒絕的兩次，綠色方塊是最後的完整檔。
+
 
 【量】2026-12-17，開發容器，無頭 Chromium：
 
@@ -135,7 +166,7 @@ python push_data.py
 
   主作業 80 列用的層級就是上面頁面算的（ΔE 18.1 / 9.89，d′ 3.59 / 1.32），每一列的刺激經轉檔重算相符。
 - **同一批按鍵再跑一場**（分專案之前的頁面，題目與答案相同）：顏色 9.97 / 18.20，聲音 1.32 / 3.50。兩場的按鍵時間相同，但頁面記到的反應時間每題差幾毫秒，
-  擬合結果因此差約 0.1 ΔE、0.09 d′。這是「同一個人重做一次按得一模一樣」時結果會動的幅度的下限。
+  擬合結果因此差約 0.1 ΔE、0.09 d′。這是「同一個人重做一次按得一模一樣」時結果會動的幅度的下限。（第 6 版的第三場顯示 H 的變動比這大，見上面第 6 版的驗證。）
 - 以上是模擬的觀察者，只說明流程是通的、頁面算的和實驗室的算法一致，不代表真人校準得出來。
 
 **還沒做的**：真人；Firefox、Safari；受試者機器上擬合要多久、48 MB 的聲音要載多久；Pavlovia 上的執行與存檔；正式的組數（見上面「幾組」）。

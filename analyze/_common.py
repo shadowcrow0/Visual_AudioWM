@@ -73,6 +73,8 @@ def load_calib_trials(f):
     import pandas as pd
     d = pd.read_csv(path(f))
     t = d[d.other == "T"]
+    if "void" in t.columns:                # 線上場次（題目表第 6 版起）：全螢幕或縮放中斷的試次作廢，頁面與離線的擬合都不用它
+        t = t[t["void"].isna() | (t["void"] == "")]
     return d, t[(t.is_match == 0) & t.rt.between(*RT_WINDOW)], t[t.is_match == 1]
 
 
@@ -81,6 +83,8 @@ def load_main(f):
     import pandas as pd
     m = pd.read_csv(path(f))
     m = m[m.block >= 1].copy()
+    if "void" in m.columns:                # 線上場次（第 6 版起）：作廢的探測不算
+        m = m[m["void"].isna() | (m["void"] == "")].copy()
     m["rt"] = m["ResponseBox.rt"]
     m["col_level"], m["snd_level"] = probe_levels(m)
     return m, m[m["ResponseBox.keys"].notna()].copy()

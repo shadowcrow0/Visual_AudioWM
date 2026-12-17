@@ -13,8 +13,10 @@
 | 約多久 | 25 分鐘 | 30 分鐘 |
 
 兩個專案用**同一份網頁程式**：`experiment.js`、`index.html`、`js/` 的原始檔在這個資料夾，**只改這裡的**；產生器把它們複製到 `online/sft_main/`
-（`online/make_sft_calib_stimuli.py:103` `PAGE_FILES`、`:350`）。兩邊的差別只在題目表：`sft_main` 的 `conditions.json` 有 `dfp`（主作業），這裡的沒有，
-頁面看到沒有就不做第 3 段（`experiment.js:169`）。校準的題目、聲音檔、噪音兩邊逐位相同。主作業的說明在 `../sft_main/README.md`。
+（`online/make_sft_calib_stimuli.py:103` `PAGE_FILES`、`:361`）。兩邊的差別只在題目表：`sft_main` 的 `conditions.json` 有 `dfp`（主作業），這裡的沒有，
+頁面看到沒有就不做第 3 段（`experiment.js:207`）。校準的題目、聲音檔、噪音兩邊逐位相同。主作業的說明在 `../sft_main/README.md`。
+
+**第 6 版（12-17）**：必須全螢幕、不允許縮放、每答完一題就上傳、可以接 Prolific（見下面「第 6 版」）。
 
 **第 5 版（12-17）頁面自己擬合**：每一段校準題做完，頁面用編成 WebAssembly 的實驗室模型算出 L / H（見下面「場中的擬合」）。
 `online/fit_sft_calib.py`（PyMC，離線）仍然可以對同一批資料再算一次，當作核對。
@@ -28,16 +30,16 @@
 | 練習（有回饋） | 30 題 | 30 題 |
 | 校準（沒有回饋） | 72 題 = 六個層級 × 8 題 + 16 題相符 + 8 題填充 | 同左 |
 
-校準共 204 題，前面加三題是非題與 6 題耳機檢查；每一段校準題之後是一次擬合（畫面顯示「Calculating…」，約 1–2 秒）。【碼】`online/make_sft_calib_stimuli.py:273`（`dim_plan`）。
+校準共 204 題，前面加三題是非題與 6 題耳機檢查；每一段校準題之後是一次擬合（畫面顯示「Calculating…」，約 1–2 秒）。【碼】`online/make_sft_calib_stimuli.py:284`（`dim_plan`）。
 
-一題的流程和實驗室相同【碼】（`experiment.js:248` `pushTrial`；實驗室是 `SFT_WM_nochange_EN.py:124` `study`、`:139` `probe_trial`）：
+一題的流程和實驗室相同【碼】（`experiment.js:460` `pushTrial`；實驗室是 `SFT_WM_nochange_EN.py:124` `study`、`:139` `probe_trial`）：
 
 ```
 + 0.3 秒 → 左邊色塊 1 秒 → 右邊色塊 1 秒 → 第一個音 1 秒 → 第二個音 1 秒
 + 0.3 秒 → 中間出現一個顏色，同時播一個音，1 秒；從這一刻起 3 秒內按 Y（兩個都出現過）或 N（至少一個不一樣）
 ```
 
-探測一定顯示滿 1 秒，即使更早按鍵；之後按了鍵就結束，沒按就等到 3 秒（`experiment.js:93` 自己寫的 `SftProbePlugin`，因為 jsPsych 內建的聲音元件做不到這個規則）。
+探測一定顯示滿 1 秒，即使更早按鍵；之後按了鍵就結束，沒按就等到 3 秒（`experiment.js:118` 自己寫的 `SftProbePlugin`，因為 jsPsych 內建的聲音元件做不到這個規則）。
 
 **一場多久**【量 + 推論】：無頭瀏覽器裡、每題 0.3 秒就按鍵時，相鄰兩題間隔 6.4 秒（練習，含 0.8 秒回饋）。
 照真人的反應時間（約 1–1.3 秒）估，204 題約 20–22 分鐘（練習 60 題 × 約 6.6 秒 + 校準 144 題 × 約 5.9 秒），加耳機檢查、說明、載入，**大約 24–27 分鐘**。沒有真人做過。
@@ -50,27 +52,73 @@
 ## 場中的擬合（第 5 版，2026-12-17）
 
 實驗室在每一段校準題之後當場擬合（`SFT_WM_nochange_EN.py:349-361`，`adaptive_vawm_EN.py:345` `fit_points`），得到 L（50% 點）與 H（高原）。
-線上從第 5 版起做同一件事【碼】`experiment.js:273` `runFit`、`:293` `pushFit`：
+線上從第 5 版起做同一件事【碼】`experiment.js:488` `runFit`、`:508` `pushFit`：
 
 - **用哪些題**：和實驗室同一個篩選（`SFT_WM_nochange_EN.py:349-350`）：另一個維度是學過的、不是相符題、有作答、反應時間在 0.15–3 秒之間。
 - **用什麼算**：`js/sft_fit.js` + `js/sft_fit_wasm.js`（實驗室的模型用 Rust 寫、編成 WebAssembly，取樣器是實驗室 `nutpie` 底層的函式庫；
   原始碼與和 PyMC 的比對在 `../sft_fit_wasm/README.md`）。設定是實驗室的 `FIT_KW`（暖身 1000、取樣 1000、4 條鏈、target_accept 0.95），
-  由產生器從實驗室檔頭讀出來寫進題目表（`make_sft_calib_stimuli.py:361`）。亂數種子固定 42（`fit_lnrm_v2` 的預設值），所有人相同。
+  由產生器從實驗室檔頭讀出來寫進題目表（`make_sft_calib_stimuli.py:372`）。亂數種子固定 42（`fit_lnrm_v2` 的預設值），所有人相同。
 - **記下什麼**：每個維度一列 `task = sft_fit`：`high`、`low`、`in_range`、`n_used`、`false_alarm`、`warnings`、`extra`（含 `rhat_max`、`divergences`）、`source`、`fit_ms`。
   轉檔寫成 `data/<編號>_simple_calib_browser.json`，格式同實驗室的 `_simple_calib.json`。
 - **算不了的時候**：可用的題少於 6 題、全部答對或全部答錯、或模組載不進來，那個維度記實驗室的暫定值（顏色 ΔE 30 / 6，聲音 d′ 4.3 / 1.0），
-  `source` 寫 `provisional: 原因`（`experiment.js:282`）。**算得了但結果不好（有警告、超出範圍）時，照實驗室的做法：記下夾過的值與警告，繼續。**
+  `source` 寫 `provisional: 原因`（`experiment.js:497`）。**算得了但結果不好（有警告、超出範圍）時，照實驗室的做法：記下夾過的值與警告，繼續。**
   這一條要不要改（例如請受試者重做、或直接結束）是研究者的決定，目前沒有改。
-- 頁面一開始就先把模組載入並核對檢查碼（`experiment.js:150`），瀏覽器跑不了的話在開始前就知道，不會做到一半才發現。
+- 頁面一開始就先把模組載入並核對檢查碼（`experiment.js:188`），瀏覽器跑不了的話在開始前就知道，不會做到一半才發現。
 
 **怎麼看「模型找到了」**：`in_range` 是 1、`warnings` 是 `[]`、`low` < `high`。
+
+## 第 6 版：全螢幕、禁止縮放、每題上傳、Prolific（2026-12-17，`DECISIONS.md` 第 43 條）
+
+研究者指定「線上 SFT 也加全螢幕、禁止縮放、每題上傳」與「加上整合到 Prolific」。做法和線上 GRT 校準頁（`online/grt_calib/`）相同，兩個 SFT 專案都有（同一份程式）。
+
+### 場次的順序
+
+歡迎頁 → **全螢幕頁** → 三個是非題 → 耳機檢查 → 第 1 段 … →（Pavlovia 上）「Saving」→ 結束頁 →（從 Prolific 來的人）導回 Prolific。
+
+### 全螢幕【碼】`experiment.js:399`（進入）、`:285`（檢查）
+
+- 瀏覽器只允許在按鍵或點擊時進全螢幕，受試者也隨時可以按 Esc 離開，所以：歡迎頁之後有一頁請受試者先按 Ctrl+0（把縮放設回 100%）再點「Go to full screen」；
+  之後只要離開全螢幕，畫面就被一張蓋板蓋住，上面有同一個按鈕，點了回到全螢幕才繼續。
+- 瀏覽器不支援全螢幕 → 說明後結束，一題都不做。
+
+### 縮放【碼】`experiment.js:266`（怎麼看）、`:310` 起（擋快捷鍵）
+
+- 網頁**關不掉**瀏覽器的縮放。能做的兩件事：擋掉可以擋的快捷鍵（Ctrl／Cmd 加 `+` `-`、Ctrl 加滾輪、觸控板捏合；Ctrl+0 不擋），以及**看**：
+  捏合縮放要是 1；`devicePixelRatio` 與全螢幕時的視窗大小要和進全螢幕那一刻相同；Chrome／Edge／Safari 另外看視窗外框與內框的比例要是 100%（容許 ±2%，題目表的 `display.zoom_tolerance`）。
+- Firefox 不讓網頁知道目前的縮放倍率，只看得到「開始之後有沒有變」，所以開始前請受試者先按 Ctrl+0。**一開始就縮放著進來的 Firefox 使用者偵測不到。**
+- 看到縮放 → 同一張蓋板，請受試者按 Ctrl+0；縮放回來就自動繼續。
+
+### 被打斷的那一題作廢【碼】`experiment.js:320`（記在哪一題）、`:321`（下一題等蓋板消失）、`:490`（擬合不用）
+
+- 蓋板出現時按鍵到不了作業。當時正在進行的那一題會在蓋板底下照原本的時間跑完，記進資料，`void` 欄寫 `fullscreen` 或 `zoom`。
+  **作廢的校準題不進擬合**（頁面的擬合與離線的 `online/fit_sft_calib.py:64` 都跳過），每個維度作廢幾題記在擬合那一列的 `n_void`。練習題作廢時回饋顯示「Interrupted: this trial does not count」。
+- 下一題要等蓋板消失才開始（每一題、第 3 段的每一個探測開頭各有一個等待點）。
+- 題目表是固定的，作廢的題**不會補做**。作廢多了，可用的題少於 6 題時擬合算不了，那個維度退回暫定值（見「場中的擬合」）。
+- 每個探測的列多了：`void`、`fs_exits`、`zoom_events`（整場累計）、`zoom_seen`、`fullscreen`、`device_pixel_ratio`、`viewport_w`、`viewport_h`；整場另有 `fs_gate_ms`、`fs_gate_clicks`、`dpr_start`、`screen_w`、`screen_h`。
+
+### 每題上傳【碼】`experiment.js:337`（條件）、`:342`（上傳）、`:357`（何時）、`:609`–`:611`（結束）
+
+- 第 5 版以前整場做完才送一次資料，中途關掉頁面的人什麼都沒留下。現在每答完一個探測（以及每次擬合之後）就把到目前為止的資料送到 Pavlovia，
+  **永遠用同一個檔名** `<專案>_<頁面編號>_SESSION_<開始時間>_trials.csv`，每次蓋掉上一次的。整場結束時 Pavlovia 的外掛照舊送出完整的檔。
+- **每題上傳的檔只放有 `task` 的列**（全螢幕頁、是非題、耳機檢查、探測、擬合）：jsPsych 把每個凝視點、每個學習畫面也記成一列，全部都送的話每次上傳是六倍大（`experiment.js:348`）。完整檔裡什麼都有。
+- 條件和 Pavlovia 外掛自己的一樣：專案是 RUNNING、不是試跑（pilot）。PILOTING 或本機開啟時不逐題上傳。
+- 一次只送一個；送的時候又有新的一題答完，就在送完後再送一次最新的。上傳失敗只計數，下一題連同之前的一起重送，不會中斷場次。每列的 `save_ok`、`save_fail`、`save_last_ms`、`save_last_rows`、`save_last_error` 記的是**這一題之前**的上傳情況。
+- 完整檔的檔名從這一版起帶頁面編號（`<專案>_P年月日_時分秒_SESSION_…csv`，原本是 `…_PARTICIPANT_SESSION_…`），和每題上傳的檔對得起來。
+- 轉檔對兩種檔都能用；只有 `_trials.csv` 的場次就是沒做完的，轉出來的是離開前的每一題。
+
+**還沒驗證（和 GRT 第 4 版同一件事）**：Pavlovia 的伺服器怎麼處理「同一個檔名重複上傳」（蓋掉、還是各存一份）、一場扣幾個額度。收資料前請用 RUNNING 狀態跑一場 `?maxtrials=2` 看後台。
+
+### Prolific【碼】`experiment.js:74`（讀參數）、`:372`（導回）、`:377`（中途結束）
+
+連結帶 `PROLIFIC_PID`、`STUDY_ID`、`SESSION_ID` 時記下這三個值，做完且資料存好之後導回 Prolific 並帶完成碼；中途結束的人請他回 Prolific 退回這次參加，不給完成碼。
+完成碼放在產生器（`make_sft_calib_stimuli.py:116`），**目前是空的**，所以現在做完只會顯示「Prolific ID 已記錄」。設定步驟、連結怎麼寫、怎麼核對，見 `../PROLIFIC.md`。
 
 ## 和實驗室版一樣的
 
 【碼】層級（`adaptive_vawm_EN.LEVELS_COLOUR` / `LEVELS_AUDIO`）、相符題的比例、填充題、另一個維度用的暫定 H / L、
-一題怎麼由層級產生（`make_sft_calib_stimuli.py:146` `calib_trial` 逐行對照 `SFT_WM_nochange_EN.py:248` `run_calib_trial`，用同一批函式）、
+一題怎麼由層級產生（`make_sft_calib_stimuli.py:157` `calib_trial` 逐行對照 `SFT_WM_nochange_EN.py:248` `run_calib_trial`，用同一批函式）、
 整場的 SNR（讀 `SND_SNR_DB`，2026-12-09 起 0 dB，之前 +3 dB；題目表第 4 版）、噪音種子（`sft_noise.seed_for(phase, dim, 題號, 位置)`，探測和學過的音用不同的噪音）。
-實驗室程式一載入就會開視窗，不能 import，所以它檔頭的常數是**從檔案讀出來的**（`make_sft_calib_stimuli.py:111` `lab_constants`），不是抄一份。
+實驗室程式一載入就會開視窗，不能 import，所以它檔頭的常數是**從檔案讀出來的**（`make_sft_calib_stimuli.py:122` `lab_constants`），不是抄一份。
 
 ## 和實驗室版不一樣的
 
@@ -87,7 +135,7 @@
    每個層級 8 題的資料可以再抽成每層 5 題，回頭問「實驗室那個題數在同一個人身上會算出什麼」。
    練習比實驗室多，可能讓校準出來的層級比較低（比較會分了）。線上和實驗室的數值在比對過之前不要當成同一個東西。
 2. **所有人用同一份題目。**【碼】`PLAN_SEED`。實驗室每個人各自抽目標顏色和子音；線上的聲音要事先混好，所以大家看到的是同一組目標，
-   只有校準題的順序每人不同（`experiment.js:164`，`order_seed` 記在資料裡）。十個人都在同一組目標上做，校準失敗時分不出是人還是這組目標的問題。
+   只有校準題的順序每人不同（`experiment.js:202`，`order_seed` 記在資料裡）。十個人都在同一組目標上做，校準失敗時分不出是人還是這組目標的問題。
 3. **顏色沒有校正。** 瀏覽器在不明的螢幕上顯示不出 hex 色碼代表的 Lab 值。線上得到的顏色**數值**不是實驗室的；能回答的是「模型找不找得到」。
 4. **反應時間比實驗室粗。**【推論】鍵盤時間用瀏覽器的 `performance.now()`，聲音用 `Audio.play()` 啟動，兩者之間有幾毫秒到幾十毫秒不固定的延遲；
    實驗室用的是 PsychToolbox。校準模型同時用正確率和反應時間，這個差別會不會影響結果沒有量過。
@@ -96,12 +144,12 @@
 6. **不顯示「超出範圍」的提示。** 第 5 版起場中會擬合（見上），結果只記在資料裡，不給受試者看。
 7. **不帶受試者編號**：頁面自己產生 `P年月日_時分秒`，轉檔時用 `--id` 給編號。
 8. **三個是非題**（前兩題研究者 12-07 指定，第三題 12-17）：歡迎頁之後、耳機檢查之前問「Is English your first language?」、
-   「Are you wearing wired headphones (connected by a cable, not Bluetooth or wireless)?」與「請關掉夜光／藍光濾鏡，都關了嗎？」，按 Y / N（`experiment.js:216-224`）。
+   「Are you wearing wired headphones (connected by a cable, not Bluetooth or wireless)?」與「請關掉夜光／藍光濾鏡，都關了嗎？」，按 Y / N（`experiment.js:428-436`）。
    任何一題答 N，頁面說明原因後結束，一題都不做、不送資料。
    答案記在每一列的 `native_english`、`wired_headphones`、`night_light_off`（1 = 是）；自我報告，頁面無法查證。歡迎頁也寫明前兩個條件。
    要有線耳機的理由：無線耳機的聲音會晚一段頁面量不到的時間，而這一段的模型用到反應時間。
 9. **夜光與螢幕狀態**（12-17，`DECISIONS.md` 第 42 條）：夜光濾鏡（Windows 的 Night light、Mac 的 Night Shift 與 True Tone、f.lux 等）是作業系統在網頁畫好之後才套上的，
-   **網頁偵測不到**，所以只能請受試者關掉並回答。頁面另外記下它看得到的東西，不因此擋人（`experiment.js:188-195`）：當地時間 `local_hour`（這類濾鏡多半日落後自動開）、
+   **網頁偵測不到**，所以只能請受試者關掉並回答。頁面另外記下它看得到的東西，不因此擋人（`experiment.js:227-234`）：當地時間 `local_hour`（這類濾鏡多半日落後自動開）、
    `forced_colors`、`inverted_colors`、`prefers_dark`、`color_gamut`，以及頁面設的一個顏色讀回來有沒有被改（`style_changed`，會改寫頁面顏色的擴充功能會讓它變 1）。
 
 **作答時間沒有改**：和實驗室一樣，探測刺激一出現就開始收按鍵，3 秒內有效（`RT_MAX`，`SFT_WM_nochange_EN.py` 檔頭）。GRT 線上版 12-07 改成 2 秒，SFT 沒有跟著改，
@@ -143,6 +191,9 @@ python online/check_pavlovia_deploy.py --pilot sft_main --write-manifest
 
 ## 放上 Pavlovia（檔案已上線，狀態與存檔未確認）
 
+**12-17（第 6 版：全螢幕、縮放、每題上傳、Prolific）**：已推上 `LoraC/sft_calib`，逐檔比對 `17 of 17 files identical.`。
+Prolific 的完成碼還是空的（要研究者建了 Prolific 研究才有）；放進去之後要重新產生並再推一次。沒有人在 Pavlovia 上開過這一版。
+
 **12-17（第 5 版，只有校準）**：已推上 `LoraC/sft_calib`，`python online/check_pavlovia_deploy.py LoraC sft_calib --pilot sft_calib` 得到 `17 of 17 files identical.`。
 原本在這個專案裡的第 3 段搬到新專案 `LoraC/sft_main`。沒有人在 Pavlovia 上開過這一版；狀態（PILOTING / RUNNING）與存檔仍未確認。
 
@@ -169,7 +220,7 @@ would be overwritten by merge: bundles/stim_hp.json ... index.html ... Please mo
 三步都在 20 秒內生效，所以現在伺服器會跟著每一次推送更新。
 
 每次推送更新之後跑 `python online/check_pavlovia_deploy.py LoraC sft_calib --pilot sft_calib`，要看到 `17 of 17 files identical.`。
-給受試者的連結不帶任何參數。測試用參數：`?skipcheck=1`、`?maxtrials=4`、`?order_seed=數字`、`?speed=8`（凝視點、學習項目、回饋縮短成 1/8；探測與作答時間不變）。
+給受試者的連結不帶任何參數（從 Prolific 來的連結帶它的三個參數，見 `../PROLIFIC.md`）。測試用參數：`?skipcheck=1`、`?maxtrials=4`、`?order_seed=數字`、`?speed=8`（凝視點、學習項目、回饋縮短成 1/8；探測與作答時間不變）。
 
 ## 資料回來之後
 
@@ -186,6 +237,31 @@ python push_data.py
 `in_range: false` 或出現「no 50 % point」「no plateau」的警告，就是這個人在這組層級上校準不出來。
 
 ## 驗證
+
+【量】第 6 版（2026-12-17，開發容器，無頭 Chromium；Prolific 與 Pavlovia 的伺服器都是替身）：
+
+- 整套測試 181 項通過（`tests/test_sft_calib_online.py` 18 項、`tests/test_sft_calib_browser.py` 9 項）。瀏覽器測試跑了：全螢幕頁排在是非題之前；
+  離開全螢幕／縮放的那一題作廢且不進擬合；學習階段被打斷時整組 16 題作廢；每題上傳同一個檔名、被拒絕的由下一次補上；試跑（pilot）不逐題上傳；
+  題目表有完成碼時導回 Prolific、沒有時不導；Prolific 受試者答 N 時顯示「return your submission」。
+- **這個專案（只有校準）沒有另外跑完整一場**；完整一場跑的是 `sft_main`：
+
+- **`sft_main` 完整一場，第 6 版**（模擬受試者，原速；用 Pavlovia 真的外掛對一個假的伺服器、連結帶假的 Prolific 參數、題目表臨時給一個測試用的完成碼；
+    第 40、230 題離開全螢幕，第 100 題縮放，主作業第 3 組的學習階段離開全螢幕，第 50、51 次上傳故意被伺服器拒絕）：
+    - 284 個探測，24.7 分鐘，沒有頁面錯誤，每一題結束時都回到了全螢幕。
+    - **作廢 19 題**：校準 2 題（全螢幕 1、縮放 1）、主作業 17 題（學習階段被打斷的那一組 16 題 + 單獨 1 題）。顏色的擬合記 `n_void` = 2。
+    - **每題上傳 286 次**（284 個探測 + 2 次擬合），全部同一個檔名；被拒絕的 2 次由下一次補上。單次從 8 kB 長到 285 kB，整場合計 37.6 MB；最後外掛送出完整檔 1.62 MB。
+      最後一次每題上傳的檔和完整檔各自轉檔，校準 144 題與主作業 80 題的內容逐欄相同。
+    - 外掛關閉場次之後，頁面導到 `https://app.prolific.com/submissions/complete?cc=<測試碼>`，瀏覽器沒有問「要離開嗎」；三個 Prolific 參數記在每一列。
+    - 頁面算的 L / H：顏色 9.95 / 18.66、聲音 1.32 / 3.51；離線 PyMC 對同一批資料 9.96 / 18.04、1.32 / 3.55。
+  - **頁面的 H 有取樣本身的隨機誤差，這一場剛好偏大**：同一批按鍵跑了三場（每場記到的反應時間差幾毫秒，最多 22 毫秒），頁面的顏色 H 是 18.10、18.20、18.66，L 是 9.89、9.97、9.95。
+    把每一場的資料用 8 個不同的亂數種子重算：H 的標準差 0.14–0.34 ΔE（這一場 8 個種子的平均是 18.15），L 的標準差 0.02–0.03。
+    也就是：L（50% 點）很穩；**H（高原）在同一批資料上會有約 ±0.3 ΔE 的隨機變動**，比主作業顏色表的一格（0.5 ΔE）小。實驗室的 PyMC 擬合也是只跑一個種子，原理上有同樣的變動，沒有另外量。
+    要縮小它可以把取樣數加倍（多約 2 秒），但那會和實驗室的設定不同，沒有改。
+  
+  ![完整一場：哪些題算數、資料什麼時候送出](session_v6.png)
+  
+  圖：上半是一場的 284 個探測，藍色算數、橘色與紫色是作廢的；下半是每一次上傳的大小（對數刻度），叉號是故意被拒絕的兩次，綠色方塊是最後的完整檔。
+
 
 【量】第 5 版與分成兩個專案之後（2026-12-17，開發容器，無頭 Chromium）：
 
@@ -208,7 +284,7 @@ python push_data.py
 
     主作業 80 列用的層級就是上面頁面算的（ΔE 18.1 / 9.89，d′ 3.59 / 1.32），每一列的刺激經轉檔重算相符。
   - **同一批按鍵再跑一場**（分專案之前的頁面，題目與答案相同）：顏色 9.97 / 18.20，聲音 1.32 / 3.50。兩場的按鍵時間相同，但頁面記到的反應時間每題差幾毫秒，
-    擬合結果因此差約 0.1 ΔE、0.09 d′。這是「同一個人重做一次按得一模一樣」時結果會動的幅度的下限。
+    擬合結果因此差約 0.1 ΔE、0.09 d′。這是「同一個人重做一次按得一模一樣」時結果會動的幅度的下限。（第 6 版的第三場顯示 H 的變動比這大，見上面第 6 版的驗證。）
   - 以上是模擬的觀察者，只說明流程是通的、頁面算的和實驗室的算法一致，不代表真人校準得出來。
 
 **還沒做的（第 5 版）**：真人；Firefox、Safari；受試者機器上擬合要多久；Pavlovia 上的執行與存檔。

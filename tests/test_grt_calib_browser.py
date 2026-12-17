@@ -315,6 +315,27 @@ def test_every_trial_is_sent_to_pavlovia_and_a_refused_upload_is_made_up_for(tmp
     assert s_full["uploads_before_last_trial"] == dict(ok="6", failed="2")
 
 
+def test_a_prolific_participant_is_recorded_and_sent_back_with_the_completion_code(tmp_path):
+    """Version 7. The link carries Prolific's three parameters: they are in every row, and when the plugin has sent the
+    complete file and closed the session the page goes to Prolific with the plan's completion code, without the browser
+    asking "leave this page?" (the plugin's own question, which it never withdraws). A plan without a code sends nobody
+    anywhere (the committed plan has none)."""
+    raw, log = _run(tmp_path, "maxtrials=1&speed=6&skipcheck=1&order_seed=7", {"seed": 9, "rt": 200, "pavlovia": "running", "prolific": "C1TEST99"})
+    up = json.load(open(str(raw) + ".uploads.json", encoding="utf-8"))
+    pro = json.load(open(str(raw) + ".prolific.json", encoding="utf-8"))
+    assert up["closed"] is True and up["final_key"] and pro["url"] == "https://app.prolific.com/submissions/complete?cc=C1TEST99" and pro["asked"] == 0
+    with open(raw, encoding="utf-8-sig") as f:
+        rows = list(csv.DictReader(f))
+    assert {(r["prolific_pid"], r["prolific_study_id"], r["prolific_session_id"]) for r in rows} == {("5f0000000000000000000abc", "6a0000000000000000000def", "0x1234567890abcdef")}
+    summary, _ = _converted(tmp_path, raw, "PRO1")
+    assert summary["prolific"]["prolific_pid"] == "5f0000000000000000000abc"
+    sub = tmp_path / "nocode"
+    sub.mkdir()
+    raw2, log2 = _run(sub, "maxtrials=1&speed=6&skipcheck=1&order_seed=7", {"seed": 9, "rt": 200, "pavlovia": "pilot", "prolific": True})
+    pro2 = json.load(open(str(raw2) + ".prolific.json", encoding="utf-8"))
+    assert pro2["url"] is None and "Your Prolific ID has been recorded" in pro2["end_text"]
+
+
 def test_a_pilot_run_sends_nothing_trial_by_trial(tmp_path):
     """The plugin does not upload in a pilot run (it offers the file for download); the page follows the same rule."""
     raw, log = _run(tmp_path, "maxtrials=2&speed=6&skipcheck=1&order_seed=7", {"seed": 9, "rt": 200, "pavlovia": "pilot"})

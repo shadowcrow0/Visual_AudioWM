@@ -26,6 +26,11 @@
  *                        results, close session. Every upload is kept: <out>.uploads.json lists key, bytes and rows of
  *                        each, <out without .csv>_trials.csv is the last per-trial upload, <out> the complete file the plugin sends at
  *                        the end. "failuploads": [2, 3] makes the stand-in refuse the 2nd and 3rd upload.
+ * Version 7:
+ *   "prolific": true | "CODE"   the link carries Prolific's three parameters (made-up values). With a string, the plan
+ *                        the page receives has that completion code (the files are not touched). Requests to
+ *                        app.prolific.com are answered by a stand-in page; <out>.prolific.json says where the page went
+ *                        at the end ({"url": null} if it went nowhere) and whether the browser asked before leaving.
  * It serves the folder itself on a free localhost port (a fixed port once turned out to be another study's test server:
  * the driver then ran that study's page), answers the headphone check from the plan, presses space on every text page, and
  * checks that a placeholder id in the link is replaced. With a screenshot dir it also saves pictures of the first
@@ -44,7 +49,7 @@ const fs = require("fs"), path = require("path");
 const Psi = require("./grt_calib/psi.js");
 const out = process.argv[2] || "grt_calib_browser_test.csv";
 const extra = process.argv[3] ? "&" + process.argv[3] : "";
-const OBS = Object.assign({ col: [2.0, 4.0], snd: [-1.5, 3.0], lapse: 0.04, seed: 1, rt: 350, miss: 0, move: 300, detour: 0, pause: 0, letgo: 0, latepress: 0, earlyrelease: 0, fsexit: [], zoom: [], pavlovia: null, failuploads: [] }, process.argv[4] ? JSON.parse(process.argv[4]) : {});
+const OBS = Object.assign({ col: [2.0, 4.0], snd: [-1.5, 3.0], lapse: 0.04, seed: 1, rt: 350, miss: 0, move: 300, detour: 0, pause: 0, letgo: 0, latepress: 0, earlyrelease: 0, fsexit: [], zoom: [], pavlovia: null, failuploads: [], prolific: false }, process.argv[4] ? JSON.parse(process.argv[4]) : {});
 const SHOTS = process.argv[5] || null;
 const dir = path.join(__dirname, "grt_calib");
 const speed = (/speed=([0-9.]+)/.exec(extra) || [0, 1])[1];
@@ -152,7 +157,6 @@ else (async () => {
       if (m === "DELETE" && /\/sessions\/TESTTOKEN$/.test(u)) { PAV.closed = true; return json(r, {}); }
       console.log("UNEXPECTED REQUEST to pavlovia.org:", m, u); return r.abort();
     });
-    page.on("dialog", d => d.accept().catch(() => {}));                      // the plugin asks before the page is left
     // in a pilot run the plugin does not upload: it offers the complete file as a download
     page.on("download", d => { PAV.download = { name: d.suggestedFilename(), path: d.path() }; });
   }
@@ -164,7 +168,17 @@ else (async () => {
   const gen = await probe.evaluate(() => ({ pid: window.__pid, form: !!document.querySelector("form") }));
   console.log("placeholder id replaced:", /^P\d{8}_\d{6}$/.test(String(gen.pid)), gen.pid, "| form on the page:", gen.form);
   await probe.close();
-  await page.goto(`http://127.0.0.1:${PORT}/index.html?participant=BROWSERTEST${extra}`);
+  // Prolific: where the page goes at the end, and whether the browser asked "leave this page?" on the way
+  const PRO = { PROLIFIC_PID: "5f0000000000000000000abc", STUDY_ID: "6a0000000000000000000def", SESSION_ID: "0x1234567890abcdef" };   // made up, in Prolific's shapes
+  const GONE = { url: null, asked: 0 };
+  page.on("dialog", d => { GONE.asked++; d.accept().catch(() => {}); });
+  await page.route("https://app.prolific.com/**", r => { GONE.url = r.request().url(); return r.fulfill({ contentType: "text/html", body: "<p id='prolific-standin'>Prolific stand-in</p>" }); });
+  if (typeof OBS.prolific === "string") await page.route("**/conditions.json", r => {
+    const plan = JSON.parse(fs.readFileSync(path.join(dir, "conditions.json"), "utf8")); plan.prolific = { completion_code: OBS.prolific };
+    return r.fulfill({ contentType: "application/json", body: JSON.stringify(plan) });
+  });
+  const pro = OBS.prolific ? "&" + Object.entries(PRO).map(([k, v]) => `${k}=${v}`).join("&") : "";
+  await page.goto(`http://127.0.0.1:${PORT}/index.html?participant=BROWSERTEST${extra}${pro}`);
 
   const cdp = await ctx.newCDPSession(page);
   let fsExits = 0, zooms = 0, holds = 0, gated = false, covers = 0;
@@ -271,6 +285,7 @@ else (async () => {
                 ` (${tr.filter(u => u.refused).length} refused on purpose), largest ${Math.max(0, ...tr.map(u => u.bytes))} bytes; complete file: ${finalKey || "none (pilot: offered for download)"}`);
   }
   fs.writeFileSync(out, csv);
+  const endText = await page.evaluate(() => document.body.innerText.replace(/\s+/g, " ").trim().slice(0, 400)).catch(() => "");
   const fin = await page.evaluate(() => {
     const d = window.jsPsychInstance.data.get().filter({ task: "wm" }).values();
     const lastOf = ph => d.filter(r => r.phase === ph).slice(-1)[0] || {};
@@ -290,6 +305,12 @@ else (async () => {
     console.log(`practice trials ${fin.prac} | full screen left ${fin.fs[0]}x (driver: ${fsExits}), zoom seen ${fin.fs[1]}x (driver: ${zooms}), void trials ${fin.voids}, covers clicked ${covers} | ` +
                 `${fin.fs[2]} of ${fin.n} trials in full screen, viewport ${fin.fs[3]}x${fin.fs[4]}, pixel ratio ${fin.fs[5]} | uploads before the last trial: ${fin.save[0]} ok, ${fin.save[1]} failed`);
     console.log(`timing: latest visual onset ${f2(fin.late)} ms after plan, longest frame gap ${f2(fin.gap)} ms, ${f2(fin.ppd)} px/deg`);
+  }
+  if (OBS.prolific) {                                                        // the page leaves a few seconds after the end; wait for that
+    for (let k = 0; k < 80 && !GONE.url; k++) await page.waitForTimeout(100);
+    if (GONE.url) await page.waitForSelector("#prolific-standin", { timeout: 5000 }).catch(() => {});
+    fs.writeFileSync(out + ".prolific.json", JSON.stringify(Object.assign({ sent: PRO, end_text: endText }, GONE), null, 1));
+    console.log(`prolific: the page went to ${GONE.url || "nowhere"}; the browser asked before leaving ${GONE.asked}x`);
   }
   await browser.close(); server.close();
   process.exit(errors.length || !csv ? 1 : 0);
