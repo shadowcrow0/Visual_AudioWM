@@ -3,8 +3,9 @@
  * lab program: four colour+sound items, one per corner -> mask -> cue -> four options -> the correct option(s) framed.
  * The answer is given with the MOUSE (version 3; versions 1-2 used the keys i / o / k / l): a start circle appears on the
  * screen centre together with the empty frame; the participant presses the left button on it and KEEPS IT PRESSED while
- * the cue item is shown; when the four options appear the button is let go and the pointer's path is recorded until the
- * left button is pressed on one option (within timing.resp_limit seconds; the lab has no limit). A browser cannot move
+ * the cue item is shown; when the four options appear the pointer is moved onto one of them WITH THE BUTTON STILL DOWN,
+ * the button is let go there and the option is clicked once to confirm (within timing.resp_limit seconds; the lab has no
+ * limit). The path is recorded from the onset of the options to that click. A browser cannot move
  * the pointer, hence the held start circle; the lab program puts the pointer on the centre itself. Only events whose
  * pointerType is "mouse" are accepted (a touch screen or a pen cannot start a trial); a trackpad reports "mouse" too and
  * cannot be told apart by the page, so the participant is asked. Two Psi procedures (psi.js, a port of AGRT.py) choose each trial's level from the answers so far.
@@ -340,6 +341,13 @@ Promise.resolve(participantId()).then(who => {
         onUp = e => {
           if (e.button !== 0 || e.pointerType !== "mouse") return;
           if (hold.down && cueOn && !optionsOn) hold.broken++;                              // let go while the cue item is on
+          if (optionsOn && !scored && hold.down) {                                          // the drag ends here: where, when, on which option
+            const p = deg(e.clientX, e.clientY);
+            const q = P.findIndex(c => Math.abs(p[0] - c[0]) <= MOUSE.hit[0] / 2 && Math.abs(p[1] - c[1]) <= MOUSE.hit[1] / 2);
+            rec.sample(e.clientX, e.clientY, e.timeStamp - onset, true);
+            rec.releases++;
+            if (rec.release === null) rec.release = { t: r1(e.timeStamp - onset), slot: q < 0 ? null : SLOTS[q] };
+          }
           hold.down = false;
         };
         onMove = e => {
@@ -376,7 +384,7 @@ Promise.resolve(participantId()).then(who => {
         onset = performance.now();
         const xy = hold.xy || [vw / 2, vh / 2];
         hold.ok = (hold.down && !hold.out && hold.broken === 0) ? 1 : 0;                    // on the circle, button down, the whole time
-        rec = { x: [], y: [], t: [], last: -1e9, p0: deg(xy[0], xy[1]), init: null, outside: 0, lastXY: xy };
+        rec = { x: [], y: [], t: [], last: -1e9, p0: deg(xy[0], xy[1]), init: null, outside: 0, lastXY: xy, release: null, releases: 0 };
         rec.sample = (cx, cy, tt, force) => {
           rec.lastXY = [cx, cy];
           if (tt < 0) return;                                                               // an event from before the onset
@@ -393,6 +401,10 @@ Promise.resolve(participantId()).then(who => {
         deadline = setTimeout(() => { rec.sample(rec.lastXY[0], rec.lastXY[1], T.resp_limit * 1000, true); answered({ slot: null, rt: null }); }, T.resp_limit * 1000);
       }
 
+      // The answer: the button stays down while the pointer is moved onto an option (a drag), is let go there, and the
+      // option is then clicked once to confirm. The click is the answer; where the button was let go is recorded
+      // (mt_release_slot, mt_release_ms). Letting go anywhere else is not an answer and ends nothing: drag_ok = 0, a
+      // reminder follows the answer.
       function clickOption(e) {              // a NEW press of the left button while the options are on (the held one has to be let go first)
         if (e.pointerType !== "mouse") return;
         const p = deg(e.clientX, e.clientY);
@@ -417,6 +429,7 @@ Promise.resolve(participantId()).then(who => {
         const chosen_slot = info.slot;
         const pressed_key = chosen_slot === null ? null : "mouse";
         const init_late = MOUSE.init_limit === null ? 0 : ((rec.init === null || rec.init > MOUSE.init_limit * 1000) ? 1 : 0);
+        const drag_ok = (hold.ok && rec.release !== null && rec.release.slot !== null) ? 1 : 0;   // held from the circle until the pointer was on an option
         const chosen_item = chosen_slot === null ? null : SLOT_ITEM[chosen_slot];
         let outcome = chosen_item === null ? "noresp" : chosen_item === s.target_item ? "correct" : chosen_item === s.cued_item ? "intrusion" : "other";
         let is_correct = outcome === "correct";
@@ -436,7 +449,8 @@ Promise.resolve(participantId()).then(who => {
         const ok = colBlock ? (it => (it & 1) === (s.target_item & 1)) : (it => (it >> 1) === (s.target_item >> 1));
         SLOTS.forEach((nm, q) => { if (ok(SLOT_ITEM[nm])) show(fbFrame[q]); });
         fbText.textContent = (is_correct ? cond.text.fb_correct : chosen_item === null ? cond.text.fb_noresp : cond.text.fb_wrong) + "\n" + cond.text.fb_framed
-          + (init_late ? "\n" + cond.text.fb_init_late : "") + (hold.ok ? "" : "\n" + cond.text.fb_hold);
+          + (init_late ? "\n" + cond.text.fb_init_late : "") + (hold.ok ? "" : "\n" + cond.text.fb_hold)
+          + (hold.ok && chosen_slot !== null && !drag_ok ? "\n" + cond.text.fb_drag : "");
         show(fbText);
         const now = performance.now() - t0;
         ev.push([now + ms(T.feedback), "", () => hide(...optLabel, ...optColour, ...fbFrame, fbText)],
@@ -461,6 +475,7 @@ Promise.resolve(participantId()).then(who => {
           // ---- the mouse: raw samples (px from the screen centre, y upwards; ms from the start click) and what the page itself needed ----
           response_mode: "mouse", mt_x: JSON.stringify(rec.x), mt_y: JSON.stringify(rec.y), mt_t: JSON.stringify(rec.t), mt_n: rec.t.length,
           mt_init_ms: rec.init, init_limit_s: MOUSE.init_limit, init_late, mt_clicks_outside: rec.outside,
+          drag_ok, mt_release_ms: rec.release === null ? null : rec.release.t, mt_release_slot: rec.release === null ? null : rec.release.slot, mt_releases: rec.releases,
           hold_ok: hold.ok, hold_broken: hold.broken, hold_press_ms: hold.press, hold_wait_ms: hold.wait, hold_ignored: hold.ignored, pointer_type: "mouse",
           adapt_resp, adapt_corr,
           psi_alpha: lam[0], psi_beta: lam[1], psi_next_index: psi.nextIntensityIndex, psi_next_x: psi.nextIntensity, psi_ties: psi.nTies,

@@ -79,17 +79,17 @@ def test_an_unanswered_trial_gives_psi_nothing_and_the_level_is_proposed_again(t
             assert rows[i + 1]["adapt_index"] == r["adapt_index"]
         if i > 0 and rows[i - 1]["phase"] == r["phase"]:
             assert (r["psi_alpha"], r["psi_beta"]) == (rows[i - 1]["psi_alpha"], rows[i - 1]["psi_beta"])
-    assert all(float(r["rt"]) < float(r["resp_limit_s"]) == 2.5 for r in rows if r["outcome"] != "noresp")
+    assert all(float(r["rt"]) < float(r["resp_limit_s"]) == 3.0 for r in rows if r["outcome"] != "noresp")
     for i in missed:                                                                        # the pointer stayed on the start circle until the limit
         r = rows[i]
-        assert json.loads(r["mt_t"])[-1] == 2.5 and r["mt_init_time"] == "" and float(r["mt_hesitation"]) == 2.5 and r["init_late"] == "1"
+        assert json.loads(r["mt_t"])[-1] == 3.0 and r["mt_init_time"] == "" and float(r["mt_hesitation"]) == 3.0 and r["init_late"] == "1"
     assert summary["replay"]["agrees_with_agrt_py"] and summary["replay"]["n_trials"] == 10
     assert summary["colour"]["n_no_response"] + summary["sound"]["n_no_response"] == len(missed)
 
 
 def test_the_two_requirements_are_asked_and_recorded(session):
     assert all((r["native_english"], r["wired_headphones"]) == ("1", "1") for r in session["rows"])
-    assert session["summary"]["screening"] == dict(native_english="1", wired_headphones="1", resp_limit_s="2.5", uses_mouse="1", pointer_fine="1",
+    assert session["summary"]["screening"] == dict(native_english="1", wired_headphones="1", resp_limit_s="3", uses_mouse="1", pointer_fine="1",
                                                    mouse_check_refused="0")
     assert all((r["uses_mouse"], r["pointer_type"], r["response_mode"], r["pressed_key"]) == ("1", "mouse", "mouse", "mouse") for r in session["rows"])
 
@@ -134,6 +134,8 @@ def test_every_trial_follows_the_lab_programs_rules(session):
         # the start circle was held until the options came: nothing let go (at this test's speed the cue item is due 50 ms
         # after the circle appears, so whether it had to wait for the press is not asserted here)
         assert (r["hold_ok"], r["hold_broken"]) == ("1", "0")
+        # the answer is a drag: the button was let go on the option that was then clicked, before the click
+        assert (r["drag_ok"], r["mt_release_slot"], r["mt_releases"]) == ("1", r["chosen_slot"], "1") and 0 < float(r["mt_release_ms"]) / 1000 < float(r["rt"])
         chosen = opt[slots.index(r["chosen_slot"])]
         assert int(r["chosen_item"]) == chosen
         resp = (chosen & 1) if col else int((chosen >> 1) == 0)
@@ -206,10 +208,10 @@ def test_a_button_let_go_early_or_pressed_late_is_recorded(tmp_path):
     raw = tmp_path / "BROWSERTEST_grt_calib.csv"
     # speed 2, not more: the cue item then lasts 0.5 s, so "half-way through it" is a moment the driver can hit under load
     run = subprocess.run(["node", os.path.join(ROOT, "online", "grt_calib_browser_test.js"), str(raw), "maxtrials=6&speed=2&skipcheck=1&order_seed=5",
-                          '{"seed": 9, "rt": 200, "letgo": 0.3, "latepress": 0.3}'], cwd=ROOT, capture_output=True, text=True, timeout=600)
+                          '{"seed": 9, "rt": 200, "letgo": 0.3, "latepress": 0.3, "earlyrelease": 0.3}'], cwd=ROOT, capture_output=True, text=True, timeout=600)
     assert run.returncode == 0, run.stdout + run.stderr
     import re
-    n_letgo, n_late = (int(v) for v in re.search(r"(\d+) button let go early, (\d+) pressed late", run.stdout).groups())
+    n_letgo, n_late, n_early = (int(v) for v in re.search(r"(\d+) button let go early, (\d+) pressed late, (\d+) let go half-way", run.stdout).groups())
     CV.convert(str(raw), outdir=str(tmp_path))
     with open(tmp_path / "BROWSERTEST_grt_calib_online.csv", encoding="utf-8", newline="") as f:
         rows = list(csv.DictReader(f))
@@ -217,3 +219,7 @@ def test_a_button_let_go_early_or_pressed_late_is_recorded(tmp_path):
     assert sum(r["hold_ok"] == "0" for r in rows) == n_letgo and all((r["hold_ok"] == "0") == (int(r["hold_broken"]) > 0) for r in rows)
     assert sum(float(r["hold_wait_ms"]) > 50 for r in rows) == n_late
     assert all(r["outcome"] != "noresp" for r in rows)                                    # the trial goes on either way
+    # a button let go on the way, on no option, is not an answer: the trial is answered by the click and flagged drag_ok = 0
+    early = [r for r in rows if r["hold_ok"] == "1" and r["drag_ok"] == "0"]
+    assert len(early) == n_early > 0 and all(r["mt_release_slot"] == "" and float(r["mt_release_ms"]) / 1000 < float(r["rt"]) for r in early)
+    assert all(r["drag_ok"] == "0" for r in rows if r["hold_ok"] == "0")                  # no drag without the hold

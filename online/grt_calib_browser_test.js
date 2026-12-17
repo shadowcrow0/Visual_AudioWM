@@ -15,7 +15,8 @@
  * half-way; "miss": the proportion on which it does not answer, so that the page's answer limit runs out; "letgo": the
  * proportion on which it lets the button go while the cue item is on; "latepress": the proportion on which it presses the
  * start circle 1.5 s late, so that the cue item has to wait (all default 0).
- * The start circle: the driver presses the left button on it when it appears and holds it until the options are on.
+ * The start circle: the driver presses the left button on it when it appears, holds it while it moves to the option, lets
+ * go there, and clicks the option to confirm. "earlyrelease": the proportion of trials on which it lets go 30 % of the way.
  * It serves the folder itself on a free localhost port (a fixed port once turned out to be another study's test server:
  * the driver then ran that study's page), answers the headphone check from the plan, presses space on every text page, and
  * checks that a placeholder id in the link is replaced. With a screenshot dir it also saves pictures of the first
@@ -34,7 +35,7 @@ const fs = require("fs"), path = require("path");
 const Psi = require("./grt_calib/psi.js");
 const out = process.argv[2] || "grt_calib_browser_test.csv";
 const extra = process.argv[3] ? "&" + process.argv[3] : "";
-const OBS = Object.assign({ col: [2.0, 4.0], snd: [-1.5, 3.0], lapse: 0.04, seed: 1, rt: 350, miss: 0, move: 300, detour: 0, pause: 0, letgo: 0, latepress: 0 }, process.argv[4] ? JSON.parse(process.argv[4]) : {});
+const OBS = Object.assign({ col: [2.0, 4.0], snd: [-1.5, 3.0], lapse: 0.04, seed: 1, rt: 350, miss: 0, move: 300, detour: 0, pause: 0, letgo: 0, latepress: 0, earlyrelease: 0 }, process.argv[4] ? JSON.parse(process.argv[4]) : {});
 const SHOTS = process.argv[5] || null;
 const dir = path.join(__dirname, "grt_calib");
 const speed = (/speed=([0-9.]+)/.exec(extra) || [0, 1])[1];
@@ -120,7 +121,7 @@ else (async () => {
   await probe.close();
   await page.goto(`http://127.0.0.1:${PORT}/index.html?participant=BROWSERTEST${extra}`);
 
-  let last = -1, lastTrial = -1, lastGate = -1, checked = false, held = false, wm = 0, shotBlock = null, missed = 0, detours = 0, pauses = 0, letgos = 0, latepresses = 0;
+  let last = -1, lastTrial = -1, lastGate = -1, checked = false, held = false, wm = 0, shotBlock = null, missed = 0, detours = 0, pauses = 0, letgos = 0, latepresses = 0, earlies = 0;
   const shot = async (name) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, name + ".png") }); } };
   for (;;) {
     if (await page.$("#jspsych-data")) break;
@@ -162,7 +163,6 @@ else (async () => {
       else {
         const c = [st.task.centre[0] + 3, st.task.centre[1] - 2], to = st.task.slots[q];
         await page.waitForTimeout(OBS.rt / speed);
-        if (held) { await page.mouse.up(); held = false; }                   // the options are on: let the held button go
         let from = c;
         if (how[1] < OBS.detour) {                                           // first towards another option, then to the chosen one
           const o = st.task.slots[(q + 1) % 4], via = [c[0] + 0.4 * (o[0] - c[0]), c[1] + 0.4 * (o[1] - c[1])];
@@ -172,8 +172,14 @@ else (async () => {
           const mid = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
           await glide(page, from, mid, 0.5 * OBS.move / speed, 6); await page.waitForTimeout(250); from = mid; pauses++;
         }
+        if (rnd() < OBS.earlyrelease && held) {                              // lets the button go half-way, on no option
+          const mid = [from[0] + 0.3 * (to[0] - from[0]), from[1] + 0.3 * (to[1] - from[1])];   // 30 % of the way: outside every option's frame
+          await glide(page, from, mid, 0.3 * OBS.move / speed, 6); await page.mouse.up(); held = false; from = mid; earlies++;
+        }
         await glide(page, from, to, OBS.move / speed, 12);
-        await page.mouse.click(to[0], to[1]);
+        if (held) { await page.mouse.up(); held = false; }                   // on the option: let go ...
+        await page.waitForTimeout(60);
+        await page.mouse.click(to[0], to[1]);                                // ... and click it to confirm
       }
       if (SHOTS && st.task.block_trial === 1) { await page.waitForTimeout(500 / speed); await shot(`${st.task.phase}_7_feedback`); }
       if (wm % 24 === 0) console.log(`  ${wm} trials, ${((Date.now() - t0) / 60000).toFixed(1)} min`);
@@ -197,7 +203,7 @@ else (async () => {
              noresp: d.filter(r => r.outcome === "noresp").length, screen: [f.native_english, f.wired_headphones], ppd: f.px_per_deg, acc: [d.filter(r => r.phase === "adapt_col" && r.is_correct).length, d.filter(r => r.phase === "adapt_snd" && r.is_correct).length] };
   }).catch(() => null);
   const f2 = v => (typeof v === "number" ? v.toFixed(2) : String(v));
-  console.log(`done: ${wm} working-memory trials (${missed} left unanswered on purpose, ${detours} with a detour, ${pauses} with a pause, ${letgos} button let go early, ${latepresses} pressed late), ${((Date.now() - t0) / 60000).toFixed(1)} min, ${csv.length} bytes -> ${out}; page errors: ${errors.length}`);
+  console.log(`done: ${wm} working-memory trials (${missed} left unanswered on purpose, ${detours} with a detour, ${pauses} with a pause, ${letgos} button let go early, ${latepresses} pressed late, ${earlies} let go half-way), ${((Date.now() - t0) / 60000).toFixed(1)} min, ${csv.length} bytes -> ${out}; page errors: ${errors.length}`);
   if (fin) {
     console.log(`observer  colour alpha ${f2(OBS.col[0])} beta ${f2(OBS.col[1])} | sound alpha ${f2(OBS.snd[0])} beta ${f2(OBS.snd[1])} | lapse ${OBS.lapse}`);
     console.log(`Psi (page) colour alpha ${f2(fin.col[0])} beta ${f2(fin.col[1])} | sound alpha ${f2(fin.snd[0])} beta ${f2(fin.snd[1])}`);

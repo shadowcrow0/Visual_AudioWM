@@ -68,9 +68,10 @@ PLAN_SEED = 20261206            # headphone-check order only; the trial order is
 N_PER_LEVEL = 3
 N_FIXED = 30
 N_MASK = 48
-RESP_LIMIT_S = 2.5              # online only; see the docstring. 2.0 with the key answer (versions 1-2); 2.5 with the mouse (version 3):
-                                # a movement to a corner and a click take longer than a key press. 2.5 s is the "rtmax"
-                                # condition of Kieslich et al. (2020, Exp. 3). The clock starts when the options appear.
+RESP_LIMIT_S = 3.0              # online only; see the docstring. 2.0 with the key answer (versions 1-2). With the mouse (version 3) the
+                                # answer is a drag to a corner, a release and a confirming click, which takes longer than a key
+                                # press: 3.0 s. (Kieslich et al. 2020, Exp. 3 "rtmax", used 2.5 s for a move and one click.)
+                                # The clock starts when the options appear.
 # The mouse answer (version 3, 2026-12-17, DECISIONS 39). A browser cannot move the pointer, so every trial the participant
 # presses the left button on a start circle on the screen centre, when the empty frame appears, and keeps it pressed while
 # the cue item is shown (researcher, 2026-12-17: a click AFTER the cue item would let them decide first and click then).
@@ -295,12 +296,16 @@ def adapt_text(strings, C):
         raise SystemExit("the online page answers with the mouse; the lab program's RESPONSE_MODE is " + repr(C["RESPONSE_MODE"]))
     old_m = "On the final screen four options are shown, one in each corner, and the mouse pointer appears in the middle of the screen."
     new_m = ("Together with the frame a small circle appears in the middle of the screen: press the left mouse button on it and keep it pressed. "
-             "While you hold it, the item appears in the frame. Then four options appear, one in each corner: now let the button go.")
+             "While you hold it, the item appears in the frame. Then four options appear, one in each corner.")
+    # ... and how the answer is given: dragged there with the button down, let go, one click to confirm (researcher, 2026-12-17)
+    old_a = "Move the pointer to the option you have in mind and click it with the left mouse button."
+    new_a = ("Keep the button pressed and move the pointer onto the option you have in mind. Let the button go there, "
+             "then click that option once with the left mouse button to confirm.")
     for old, s in ((old_w, strings["text"]), (old_i, strings["instruction_normal_text"]), (old_s, strings["instruction_normal_text"]),
-                   (C["KEYS_INSTRUCTION"], strings["instruction_normal_text"]), (old_m, C["MOUSE_INSTRUCTION"])):
+                   (C["KEYS_INSTRUCTION"], strings["instruction_normal_text"]), (old_m, C["MOUSE_INSTRUCTION"]), (old_a, C["MOUSE_INSTRUCTION"])):
         if old not in s:
             raise SystemExit("the lab program's instruction text has changed; adapt_text() must be looked at again")
-    instr = strings["instruction_normal_text"].replace(C["KEYS_INSTRUCTION"], C["MOUSE_INSTRUCTION"].replace(old_m, new_m))
+    instr = strings["instruction_normal_text"].replace(C["KEYS_INSTRUCTION"], C["MOUSE_INSTRUCTION"].replace(old_m, new_m).replace(old_a, new_a))
     return strings["text"].replace(old_w, new_w), instr.replace(old_i, new_i).replace(old_s, new_s)
 
 
@@ -357,6 +362,7 @@ def plan_static(ns):
                   no_pointer="This device does not report a mouse (no pointer that can hover). This study can only be done on a computer with a mouse.",
                   fb_init_late=C["MOUSE_LATE_TEXT"],
                   fb_hold="Keep the button pressed on the circle until the options appear.",
+                  fb_drag="Keep the button pressed until the pointer is on your option; let go there, then click it.",
                   hold_hint="Press and hold the left mouse button on the circle.",
                   ask_wired="Are you wearing wired headphones (connected by a cable, not Bluetooth or wireless)?",
                   sorry_wired="This study needs wired headphones. Please come back to this page when you have a pair."))
