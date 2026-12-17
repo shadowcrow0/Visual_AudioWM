@@ -1,6 +1,9 @@
-/* Drives online/sft_calib/ in headless Chromium from start to finish and saves the data file the page offers.
+/* Drives one of the two online SFT projects in headless Chromium from start to finish and saves the data file the page offers.
  *
- *   node online/sft_calib_browser_test.js [out.csv] [extra query, e.g. "maxtrials=4&skipcheck=1"] [answers.json]
+ *   node online/sft_calib_browser_test.js [out.csv] [extra query, e.g. "maxtrials=4&skipcheck=1"] [answers.json] [--dir=sft_main]
+ *
+ * --dir: the project folder, sft_calib (default: the adaptive procedure only) or sft_main (with the main task).
+ * The port is a free one the system gives, so two runs can go at the same time.
  *
  * Serves the folder on localhost, answers the headphone check from the plan, and answers every probe. Without
  * answers.json: the right key 300 ms after the probe starts, except that every 7th probe is answered wrongly and every
@@ -10,12 +13,16 @@
 const { chromium } = require("playwright");
 const { spawn } = require("child_process");
 const fs = require("fs"), path = require("path");
-const out = process.argv[2] || "sft_calib_browser_test.csv";
-const extra = process.argv[3] ? "?" + process.argv[3] : "";
-const answers = process.argv[4] ? JSON.parse(fs.readFileSync(process.argv[4], "utf8")) : null;
-const PORT = 8771, dir = path.join(__dirname, "sft_calib");
+const argv = process.argv.slice(2).filter(a => !a.startsWith("--dir="));
+const dirArg = process.argv.find(a => a.startsWith("--dir="));
+const out = argv[0] || "sft_calib_browser_test.csv";
+const extra = argv[1] ? "?" + argv[1] : "";
+const answers = argv[2] ? JSON.parse(fs.readFileSync(argv[2], "utf8")) : null;
+const dir = path.join(__dirname, dirArg ? dirArg.slice(6) : "sft_calib");
+const freePort = () => new Promise((ok, no) => { const s = require("net").createServer(); s.on("error", no); s.listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => ok(p)); }); });
 
 (async () => {
+  const PORT = await freePort();
   const server = spawn("python3", ["-m", "http.server", String(PORT), "--bind", "127.0.0.1"], { cwd: dir, stdio: "ignore" });
   await new Promise(r => setTimeout(r, 1200));
   const browser = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });

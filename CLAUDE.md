@@ -183,8 +183,16 @@ online/build_wasm.py   builds the two WebAssembly modules of the online pages fr
                    INTO online/grt_calib/psi.js as base64; online/sft_fit_wasm/ -> the SFT
                    calibration fit (the lab's lnrm model + the nuts-rs sampler under
                    nutpie), sft_fit.wasm. The built modules are committed; --check
-                   rebuilds and compares. The SFT fit is NOT connected to the online
-                   SFT page yet (a design decision).
+                   rebuilds and compares. Since DECISIONS 42 the online SFT page
+                   runs the fit after each calibration block.
+
+online/make_sft_calib_stimuli.py   ONE build writes the TWO online SFT projects (DECISIONS 42):
+                   online/sft_calib/ = the adaptive procedure only (two calibrations, each
+                   followed by the fit on the page, then the end; Pavlovia LoraC/sft_calib)
+                   and online/sft_main/ = the same, then the main task at the participant's
+                   own H / L (LoraC/sft_main). One page program: experiment.js, index.html
+                   and js/ are edited in sft_calib/ ONLY and copied to sft_main/ by the
+                   build; the two differ only in conditions.json (sft_main has `dfp`).
 
 push_data.py       run after every session: commits the files of data/ BY NAME
                    and pushes them to the private repository. Refuses any
@@ -243,6 +251,16 @@ sft_noise.py       SFT counterpart of snr_runtime: mixes the consonant
   changing `online/grt_calib_psi_wasm/src/lib.rs`: rebuild, then re-run
   `online/make_grt_calib_stimuli.py` (the plan records the module's checksum and
   the page refuses a psi.js that carries another one), then the manifest.
+- **Do not edit `online/sft_main/experiment.js`, `index.html` or `js/`.** They are
+  copies; the source is `online/sft_calib/`. After editing there: re-run
+  `online/make_sft_calib_stimuli.py`, `pack_stimuli.py` for both folders and both
+  manifests (`tests/test_sft_calib_online.py` fails while the copies differ).
+- **The SFT colour axis is ΔE76** (straight-line CIELAB distance,
+  `adaptive_vawm_EN.py:164`), not ΔE00; a comment said ΔE00 until 2026-12-17. GRT's
+  colour axis IS ΔE00 (`agrt_setup.py`). Do not write "ΔE00" for SFT levels.
+- **A page cannot detect a night-light filter** (Night Shift, Night light, f.lux):
+  the system applies it after the page is drawn. The online pages ASK the
+  participant to switch it off (`night_light_off`, self-report). DECISIONS 42.
 - **"JS floating point is bad" is not why the online maths is WebAssembly.**
   JS, Python and WebAssembly all use IEEE doubles. The reasons are in
   DECISIONS 41: the same bits in every browser for exp / log, and reusing the

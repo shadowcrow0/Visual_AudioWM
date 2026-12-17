@@ -27,7 +27,9 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIXED = ["index.html", "experiment.js", "conditions.json", "js/jspsych.js", "js/jspsych.css",
          "js/plugin-html-keyboard-response.js", "js/plugin-audio-keyboard-response.js", "js/plugin-preload.js"]
-EXTRA = {"grt_calib": ["psi.js"]}        # page files one design needs beyond FIXED (grt_calib: the Psi procedure the page runs)
+EXTRA = {"grt_calib": ["psi.js"],        # page files one design needs beyond FIXED (grt_calib: the Psi procedure the page runs;
+         "sft_calib": ["js/sft_fit.js", "js/sft_fit_wasm.js"],   # the two SFT projects: the calibration fit and its WebAssembly module)
+         "sft_main": ["js/sft_fit.js", "js/sft_fit_wasm.js"]}
 
 
 def upload_list(pilot):

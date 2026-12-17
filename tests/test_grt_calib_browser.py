@@ -111,8 +111,9 @@ def test_an_unanswered_trial_gives_psi_nothing_and_the_level_is_proposed_again(t
 
 def test_the_two_requirements_are_asked_and_recorded(session):
     assert all((r["native_english"], r["wired_headphones"]) == ("1", "1") for r in session["rows"])
-    assert session["summary"]["screening"] == dict(native_english="1", wired_headphones="1", resp_limit_s="3", uses_mouse="1", pointer_fine="1",
+    assert session["summary"]["screening"] == dict(native_english="1", wired_headphones="1", night_light_off="1", resp_limit_s="3", uses_mouse="1", pointer_fine="1",
                                                    mouse_check_refused="0")
+    assert all(r["night_light_off"] == "1" for r in session["rows"]) and "night-light" in COND["text"]["ask_night"]
     assert all((r["uses_mouse"], r["pointer_type"], r["response_mode"], r["pressed_key"]) == ("1", "mouse", "mouse", "mouse") for r in session["rows"])
 
 

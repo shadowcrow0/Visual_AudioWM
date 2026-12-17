@@ -69,7 +69,8 @@ ONLINE_COLS = ["block_trial", "adapt_index", "colour_hex_lo", "colour_hex_hi",
                # version 4: full screen and zoom (void = what was lost during the trial), and the per-trial uploads before this trial
                "void", "fs_exits", "zoom_events", "zoom_seen", "fs_gate_ms", "dpr_start", "screen_w", "screen_h",
                "save_ok", "save_fail", "save_last_ms", "save_last_rows",
-               "psi_engine"]                                                # version 5: "wasm:" + the first 12 digits of the module's checksum
+               "psi_engine",                                                # version 5: "wasm:" + the first 12 digits of the module's checksum
+               "night_light_off"]                                           # version 6: the answer to "night-light filter switched off?" (1 = yes)
 EXP_NAME = "GRTv3_ada"            # expName of the lab program (GRTv3_ada_EN.py:55); `source` says the row is from the online page
 SUFFIX = "_grt_calib_online"
 
@@ -291,7 +292,7 @@ def convert(path, new_id=None, force=False, do_replay=True, outdir=None, plot_pa
                 uploads_before_last_trial=dict(ok=val(last.get("save_ok")), failed=val(last.get("save_fail"))),
                 final={k: fnum(k) for k in ("psi_col_alpha", "psi_col_beta", "psi_snd_alpha", "psi_snd_beta", "final_colour_arc_lo", "final_colour_arc_hi", "final_snr_hi", "final_snr_lo")},
                 final_colour_hex=None if rep is None else [rep["agrt_py"]["final_colour_hex_lo"], rep["agrt_py"]["final_colour_hex_hi"]],
-                screening=dict(native_english=val(first.get("native_english")), wired_headphones=val(first.get("wired_headphones")),
+                screening=dict(native_english=val(first.get("native_english")), wired_headphones=val(first.get("wired_headphones")), night_light_off=val(first.get("night_light_off")),
                                uses_mouse=val(first.get("uses_mouse")), pointer_fine=val(first.get("pointer_fine")), mouse_check_refused=val(first.get("mouse_check_refused")),
                                resp_limit_s=val(first.get("resp_limit_s"))),
                 headphone_check=dict(correct=sum(int(float(val(r["correct"]) or 0)) for r in hp), n=len(hp)),

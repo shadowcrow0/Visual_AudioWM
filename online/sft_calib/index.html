@@ -15,6 +15,9 @@
   <script>window.jsPsychAudioKeyboardResponse || document.write('<script src="https://unpkg.com/@jspsych/plugin-audio-keyboard-response@1.1.3/dist/index.browser.min.js" integrity="sha384-QLdI063i8JZwIUu0IwFBHJJLC7tcHK+N94qPSQBUsJG2YmK9QdbBMFmL1xTJkMG4" crossorigin="anonymous"><\/script>');</script>
   <script src="js/plugin-preload.js"></script>
   <script>window.jsPsychPreload || document.write('<script src="https://unpkg.com/@jspsych/plugin-preload@1.1.3/dist/index.browser.min.js" integrity="sha384-U3qaTBLlCQWx0YW/+ICOsG3Gw1hPo/fVjVJ1JGrLR9uaL9N5ntqUCPMejue9keLX" crossorigin="anonymous"><\/script>');</script>
+  <!-- The calibration fit (plan version 5): the loader and the WebAssembly module (as base64 in a .js file). Not on any CDN: if one is missing the page says so. -->
+  <script src="js/sft_fit.js"></script>
+  <script src="js/sft_fit_wasm.js"></script>
   <!-- Pavlovia's jsPsych bridge. Absent (local testing) the experiment runs and offers the CSV for download. -->
   <script src="https://lib.pavlovia.org/jspsych-7-pavlovia-2022.1.1.js" onerror="console.warn('pavlovia bridge not loaded: local mode')"></script>
   <link rel="stylesheet" href="js/jspsych.css">

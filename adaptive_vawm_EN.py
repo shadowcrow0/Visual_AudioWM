@@ -106,7 +106,7 @@ CSV_COLUMNS = ["trial",
                "audio2_target_file", "audio2_H_file", "audio2_L_file"]
 TALKERS = ["T01", "T02", "T03", "T04", "T05", "T06", "T07", "T08", "T09", "T10", "T11", "T12"]
 
-LEVELS_COLOUR = [8.0, 14.0, 20.0, 28.0, 45.0, 70.0]   # ΔE00; four levels on the 12-30 slope seen in three pilots, 45/70 on the bend and the plateau (DECISIONS 23, 25)
+LEVELS_COLOUR = [8.0, 14.0, 20.0, 28.0, 45.0, 70.0]   # ΔE76 = straight-line distance in CIELAB (delta_e below), NOT ΔE00 (this comment said ΔE00 until 2026-12-17; the code never used it). Four levels on the 12-30 slope seen in three pilots, 45/70 on the bend and the plateau (DECISIONS 23, 25)
 LEVELS_AUDIO = [0.4, 0.9, 1.5, 2.3, 3.3, 4.5]     # d' (Miller-Nicely / Luce, see load_dprime); snapped per trial to the target consonant's available foils
 H_TARG_DEFAULT = 8.0           # Houpt's drift-separation targets: used by LNRMCalibrator (R-parity harness) and recorded in the json;
 L_TARG_DEFAULT = 1.3           # the experiment itself now calibrates on psychometric POINTS (below), DECISIONS 25

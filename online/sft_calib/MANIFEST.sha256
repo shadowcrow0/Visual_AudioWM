@@ -1,11 +1,11 @@
 # sft_calib: the files to upload. `sha256sum -c MANIFEST.sha256` checks them; sizes in bytes are in the comment column.
 # Rewrite with: python online/check_pavlovia_deploy.py --write-manifest
-e8c75420bbf05d061fbdafafcc85a604d026d03c0ff388c619592b7ab9114df0  index.html
-# size 3208  index.html
-834bd24ce4b063a2ff9df1f2636a4cf020a4ae2f752b0c3451e16c7ad749bd8a  experiment.js
-# size 23370  experiment.js
-c60e1ef5fa27e5b163955a9368f11990de7916c7e1c57441bdc15f949ad227ac  conditions.json
-# size 149635  conditions.json
+d57a530bc4f049450c5f9ff5c2aec1909dd069a30010e396119aa510efd53cd5  index.html
+# size 3459  index.html
+77c2248f2908ceea0384f0824ad79ee2f3eab5e206735079b186413d2c0e2705  experiment.js
+# size 35503  experiment.js
+0beabb0761fab0f4971ebb5183a9c2bdd30a71946ea5e64b2dd1e2bda3203f00  conditions.json
+# size 121430  conditions.json
 2b5a14d24b4d34eae6fcdfa13fe5f16df4ec05751c1f69b6e88e063270fff664  js/jspsych.js
 # size 98520  js/jspsych.js
 fa82c872674d17a559d9a8930b4ad23dfaa51bbc8f51c3261c119b2eb164ec09  js/jspsych.css
@@ -16,8 +16,10 @@ e255add7ab35a033678c030bc9eccf16e0a80b8f9daf51c0564f1ed444e9e7af  js/plugin-audi
 # size 4150  js/plugin-audio-keyboard-response.js
 22010ec41d4d9cf2f14598f8a37022e8ca101ab5fa398d1e0edae8abd7b8671d  js/plugin-preload.js
 # size 5909  js/plugin-preload.js
-7f9333b5105ef1b6628361f768adfba66d0b3a499463bdc1ee0840d5937c87de  bundles/stim_d1.json
-# size 3295267  bundles/stim_d1.json
+b4a7a4bd349520cb08ec05ea0d4c1693e237d3ebbbc95b7612970f5514dc62c3  js/sft_fit.js
+# size 9715  js/sft_fit.js
+a8d53f735b806b9d4c99a72b2b9d1e6be87fa5d915aa22fb9d1c439f0544ce67  js/sft_fit_wasm.js
+# size 422184  js/sft_fit_wasm.js
 2ee70a699eb21a6a9dcdad72c0b169b6665242fbb50abda4d253517111a59156  bundles/stim_hp.json
 # size 4234951  bundles/stim_hp.json
 bb20958127f637970bfa17795200aa71f746d1c0622d7f8a0739a123cd8a6ef6  bundles/stim_p1.json
