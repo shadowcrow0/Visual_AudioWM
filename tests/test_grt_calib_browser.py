@@ -124,7 +124,11 @@ def test_every_trial_follows_the_lab_programs_rules(session):
         # the answer: the option whose frame the click was in (the last sample of the trajectory is the click)
         P = dict(zip(slots, COND["geometry"]["pos"])); W, H = COND["mouse"]["hit"]
         mx, my, mt = (json.loads(r[k]) for k in ("mt_x", "mt_y", "mt_t"))
-        assert len(mx) == len(my) == len(mt) == int(r["mt_n"]) >= 3 and mt[0] == 0 and mt == sorted(mt) and abs(mt[-1] - float(r["rt"])) < 1e-3
+        # mt_x / mt_y / mt_t hold everything up to the confirming click; the measures stop at the release on the option
+        # (mt_end), so mt_n, the number of samples they used, is smaller, and the rest is mt_confirm_time
+        assert len(mx) == len(my) == len(mt) > int(r["mt_n"]) >= 3 and mt[0] == 0 and mt == sorted(mt) and abs(mt[-1] - float(r["rt"])) < 1e-3
+        assert r["mt_end"] == "release" and abs(float(r["mt_rt"]) - float(r["mt_release_ms"]) / 1000) < 1e-3
+        assert abs(float(r["mt_rt"]) + float(r["mt_confirm_time"]) - float(r["rt"])) < 1e-3 and float(r["mt_confirm_time"]) > 0
         assert abs(mx[-1] - P[r["chosen_slot"]][0]) <= W / 2 and abs(my[-1] - P[r["chosen_slot"]][1]) <= H / 2
         assert (mx[0] ** 2 + my[0] ** 2) ** 0.5 <= COND["mouse"]["start_radius"]            # it starts inside the start circle
         if len(mt) > 4:                                                                     # samples are thinned (the two clicks are always kept)

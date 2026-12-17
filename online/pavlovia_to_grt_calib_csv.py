@@ -64,7 +64,7 @@ ONLINE_COLS = ["block_trial", "adapt_index", "colour_hex_lo", "colour_hex_hi",
                "onsets_ms", "late_max_ms", "frame_gap_max_ms", "hidden_during_trial", "time_elapsed", "order_seed", "source",
                "resp_limit_s", "native_english", "wired_headphones",      # version 2: the answer limit and the two yes/no questions
                # version 3, the mouse: what only the page knows
-               "mt_init_ms", "drag_ok", "mt_release_ms", "mt_release_slot", "mt_releases", "hold_ok", "hold_broken", "hold_press_ms", "hold_wait_ms", "hold_ignored", "pointer_type", "uses_mouse", "pointer_fine",
+               "mt_init_ms", "mt_end", "mt_confirm_time", "drag_ok", "mt_release_ms", "mt_release_slot", "mt_releases", "hold_ok", "hold_broken", "hold_press_ms", "hold_wait_ms", "hold_ignored", "pointer_type", "uses_mouse", "pointer_fine",
                "mouse_check_ms", "mouse_check_refused"]
 EXP_NAME = "GRTv3_ada"            # expName of the lab program (GRTv3_ada_EN.py:55); `source` says the row is from the online page
 SUFFIX = "_grt_calib_online"
@@ -217,7 +217,19 @@ def convert(path, new_id=None, force=False, do_replay=True, outdir=None, plot_pa
         ppd = float(r["px_per_deg"])
         mx, my, mt = (json.loads(r[k]) for k in ("mt_x", "mt_y", "mt_t"))
         xd, yd, ts = [v / ppd for v in mx], [v / ppd for v in my], [v / 1000.0 for v in mt]
-        mm = mouse_measures.measures(xd, yd, ts, targets, val(r["chosen_slot"]))
+        # Where the MOVEMENT ends. Online the answer is dragged: the button is let go on the option and the option is
+        # then clicked to confirm. The stretch between the two is standing on the option, not part of the way there, so
+        # the measures are taken up to the release when it was on an option (mt_end = "release") and mt_confirm_time is
+        # the rest. Otherwise (no release on an option, or no answer) they run to the last sample, as in the lab, where
+        # the click itself ends the movement (mt_end = "click" / "limit").
+        rel, rel_slot = val(r.get("mt_release_ms")), val(r.get("mt_release_slot"))
+        if rel is not None and rel_slot is not None and val(r["chosen_slot"]) is not None:
+            n_keep = sum(1 for v in ts if v <= float(rel) / 1000.0 + 1e-9)
+            end, confirm = "release", ts[-1] - float(rel) / 1000.0
+        else:
+            n_keep, end, confirm = len(ts), ("click" if val(r["chosen_slot"]) is not None else "limit"), None
+        mm = mouse_measures.measures(xd[:n_keep], yd[:n_keep], ts[:n_keep], targets, val(r["chosen_slot"]))
+        row.update(mt_end=end, mt_confirm_time=confirm)
         row.update(mt_x=json.dumps([round(v, 3) for v in xd]), mt_y=json.dumps([round(v, 3) for v in yd]), mt_t=json.dumps([round(v, 4) for v in ts]))
         row.update({(k if k.startswith("mt_") else "mt_" + k): v for k, v in mm.items()})
         page_init = val(r["mt_init_ms"])                           # the page's own figure, used for its reminder: must be the same event
@@ -256,7 +268,7 @@ def convert(path, new_id=None, force=False, do_replay=True, outdir=None, plot_pa
                      hold_broken_trials=sum(int(float(r["hold_ok"])) == 0 for r in b),
                      let_go_before_an_option=sum(int(float(r["drag_ok"])) == 0 and int(float(r["hold_ok"])) == 1 for r in ans),
                      released_on_another_option=sum(r["mt_release_slot"] not in (None, r["chosen_slot"]) for r in ans),
-                     median_release_to_click_s=med([r["rt"] - float(r["mt_release_ms"]) / 1000.0 for r in ans if r["mt_release_ms"] is not None]),
+                     median_release_to_click_s=med(num("mt_confirm_time")),
                      cue_item_delayed_trials=sum(float(r["hold_wait_ms"]) > 50 for r in b),
                      median_hold_press_ms=med([float(r["hold_press_ms"]) for r in b if r["hold_press_ms"] is not None]),
                      clicks_outside=sum(int(float(r["mt_clicks_outside"])) for r in b))
