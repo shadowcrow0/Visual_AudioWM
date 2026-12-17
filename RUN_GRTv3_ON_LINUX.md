@@ -117,12 +117,19 @@ Nothing in `GRTv3_ada_EN.py` is testable without PsychoPy; the modular branch ex
 
 - Wayland: run under XWayland; if the window does not appear, start with `QT_QPA_PLATFORM=xcb SDL_VIDEODRIVER=x11 python ...`.
 - **The answer is given with the mouse** (since 2026-12-17; `RESPONSE_MODE = 'mouse'` near the top of the constants in
-  `GRTv3_ada_EN.py`, DECISIONS 39). When the four options appear the pointer is put on the screen centre; the participant
-  moves it to an option and clicks with the left button; the path is recorded on every frame (columns `mt_x`, `mt_y`,
-  `mt_t` and the measures `mt_*`). Use a real mouse on a mouse pad, not a trackpad, and write down the system's pointer
+  `GRTv3_ada_EN.py`, DECISIONS 39 and 40). With the empty cue frame a white start circle appears on the screen centre:
+  the participant presses the left button on it and keeps it pressed (the cue item appears only while it is held; if it
+  is not, the trial waits and after 3 s a line says what to do). When the four options appear the pointer is dragged onto
+  one with the button still down, the button is let go there, and the option is clicked once to confirm. The path is
+  recorded on every frame (columns `mt_x`, `mt_y`, `mt_t` and the measures `mt_*`). The session starts with 6 practice
+  trials for this (not scored). Use a real mouse on a mouse pad, not a trackpad, and write down the system's pointer
   speed and whether pointer acceleration is on: both change the trajectories. This code has been compiled and its
-  click logic tested outside PsychoPy, but **it has not been run on a lab machine**: if the pointer does not jump to the
-  centre, or clicks are not taken, set `RESPONSE_MODE = 'keys'` to get the earlier `i o k l` answer back, and report it.
+  logic tested outside PsychoPy, but **it has not been run on a lab machine**: if the cue item never appears while the
+  button is held on the circle, or clicks are not taken, set `RESPONSE_MODE = 'keys'` to get the earlier `i o k l`
+  answer back, and report it.
+- **Every finished trial is on disk at once**: `data/<name>_partial.csv` is rewritten after each trial and removed when
+  the session ends normally and the complete file has been written. If you find a `_partial.csv` in `data/`, that session
+  crashed or was killed: the file holds everything up to the last finished trial. Push it like any other data file.
 - Keys `i o k l` (only with `RESPONSE_MODE = 'keys'`) and `space` are read with PsychoPy's PTB keyboard; if presses are not registered, add the user to the
   `input` group or set `prefs.hardware['keyboard'] = 'event'` at the top of the script.
 - The per-trial wavs are written to disk during the experiment; keep `data/` on a local drive, not a network mount.

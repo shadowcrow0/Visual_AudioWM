@@ -9,6 +9,10 @@
  * the pointer, hence the held start circle; the lab program puts the pointer on the centre itself. Only events whose
  * pointerType is "mouse" are accepted (a touch screen or a pen cannot start a trial); a trackpad reports "mouse" too and
  * cannot be told apart by the page, so the participant is asked. Two Psi procedures (psi.js, a port of AGRT.py) choose each trial's level from the answers so far.
+ * Version 4: (1) the session starts with the lab's N_MOUSE_PRACTICE practice trials for handling the mouse (phase
+ * "practice_mouse", trial_i -6 .. -1: colour-block trials at the two ends of the colour grid, not given to Psi);
+ * (2) it runs in full screen at 100 % zoom and stops under a cover whenever either is lost (see "full screen and zoom"
+ * below); (3) after every working-memory trial the data so far are sent to Pavlovia (see "every finished trial is sent").
  *
  * Where each rule comes from is cited as GRTv3_ada_EN.py:line. The numbers themselves (durations, sizes, grids, lapse,
  * texts) are NOT written here: online/make_grt_calib_stimuli.py reads them out of the lab program into conditions.json.
@@ -17,7 +21,7 @@
  * URL parameters:  ?participant=ID   optional; the public link carries none and the page then makes P<date>_<time>
  *                  ?order_seed=N     fixes every random draw of the session (default: drawn at random and logged)
  *                  ?skipcheck=1      no headphone check (the two yes/no questions stay)  (testing only)
- *                  ?maxtrials=N      only N trials per block                         (testing only; logged as test_maxtrials)
+ *                  ?maxtrials=N      only N trials per block, practice included      (testing only; logged as test_maxtrials)
  *                  ?speed=K          all durations divided by K, except the answer limit  (testing only; logged as test_speed)
  * One data row per working-memory trial (task = "wm"); the columns are listed in README.md.
  * Seeds are STRINGS everywhere: a 63-bit integer stored as a JavaScript number is rounded and cannot rebuild a sound. */
@@ -75,8 +79,11 @@ const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
 Promise.resolve(participantId()).then(who => {
   const PID = who.participant;
   window.__pid = PID;                    // test hook
+  const hooks = { row: null, end: null };   // filled in once the plan has arrived (the saver and the full-screen guard live there)
   const jsPsych = initJsPsych({
+    on_data_update: d => { if (hooks.row) hooks.row(d); },
     on_finish: () => {
+      if (hooks.end) hooks.end();            // the full-screen guard stands down before full screen is left
       if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
       if (!onPavlovia) {
         const csv = jsPsych.data.get().csv();
@@ -119,7 +126,7 @@ Promise.resolve(participantId()).then(who => {
     const lost = wantSnd.filter(f => !BYTES[f]).concat(wantUrl.filter(f => !URLS[f]));
     if (lost.length) fatal(`${lost.length} of the ${wantSnd.length + wantUrl.length} sounds and pictures are not in the uploaded <code>bundles/</code> files (first one: <code>${lost[0]}</code>).`);
 
-    // ---- the two Psi objects, as AGRTHandler builds them (GRTv3_ada_EN.py:969-972, AGRT.py:307-316) ----
+    // ---- the two Psi objects, as AGRTHandler builds them (GRTv3_ada_EN.py:994-997, AGRT.py:307-316) ----
     say("Preparing…");
     let psiCol, psiSnd;
     try {
@@ -145,8 +152,123 @@ Promise.resolve(participantId()).then(who => {
     // The plan is drawn for the full block length even when a test shortens the block, so a seed means one order.
     const serialPlan = n => RNG.perm(n).map(i => i % 4);
     const PLAN = { adapt_col: serialPlan(C.N_ADAPT_COL), adapt_snd: serialPlan(C.N_ADAPT_SND) };
+    // Practice for handling the mouse (the lab's N_MOUSE_PRACTICE, GRTv3_ada_EN.py:497): drawn after the two blocks' plans.
+    const N_PRAC = MAX_TRIALS === null ? cond.practice.n : Math.min(MAX_TRIALS, cond.practice.n);
+    PLAN.practice_mouse = serialPlan(cond.practice.n);
 
-    jsPsych.data.addProperties({ native_english: "", wired_headphones: "", uses_mouse: "", mouse_check_ms: "", mouse_check_refused: "" });
+    // ---- full screen and zoom (version 4; researcher, 2026-12-17: full screen is required, zooming is not allowed) ----
+    // What a page can and cannot do about the two:
+    //  * Full screen can only be entered on a click or a key press, and the participant can always leave it (Esc). So
+    //    the page asks for it on a button, and whenever it is lost a cover with that button comes up.
+    //  * Zoom cannot be switched off. The page swallows the shortcuts it is allowed to (Ctrl / Cmd with + and -, Ctrl with
+    //    the wheel, a pinch on a trackpad), and it LOOKS: a pinch zoom must be 1; the viewport's size and
+    //    devicePixelRatio must stay what they were when full screen was entered; and where the browser shows its zoom
+    //    (Chrome, Edge, Safari: the window's outer size over its inner size) that must be 100 %. Firefox does not show
+    //    it: there only a CHANGE after the start is seen, and the participant is asked to press Ctrl+0 first.
+    // While the cover is up no key and no click reaches the task. A working-memory trial during which it came up is
+    // finished but marked void (it is not given to Psi), and the next trial does not start before the cover is gone.
+    const DISP = cond.display;
+    const guard = { armed: false, active: false, shown: "", why: "", base: null, fs_exits: 0, zoom_events: 0, onTrip: null, el: null, timer: null };
+    const inFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+    const askFs = () => { const r = document.documentElement, f = r.requestFullscreen || r.webkitRequestFullscreen; return f ? Promise.resolve(f.call(r)).catch(() => {}) : Promise.resolve(); };
+    function zoomSeen() {                    // the zoom as far as the browser shows it; 1 = 100 %
+      const rw = window.outerWidth && window.innerWidth ? window.outerWidth / window.innerWidth : 1;
+      const rh = window.outerHeight && window.innerHeight ? window.outerHeight / window.innerHeight : 1;
+      // zoom changes both directions alike; a side panel or the browser's own bars change only one of them
+      return Math.min(rw, rh) > 1 ? Math.min(rw, rh) : Math.max(rw, rh) < 1 ? Math.max(rw, rh) : 1;
+    }
+    function zoomBad() {                     // "" = fine; otherwise what was seen
+      const tol = DISP.zoom_tolerance, vv = window.visualViewport ? window.visualViewport.scale : 1, b = guard.base;
+      if (Math.abs(vv - 1) > tol) return "pinch";
+      if (Math.abs(zoomSeen() - 1) > tol) return "zoom";
+      if (b && window.devicePixelRatio !== b.dpr) return "ratio";
+      if (b && inFs() && (Math.abs(window.innerWidth - b.w) > 1 || Math.abs(window.innerHeight - b.h) > 1)) return "size";
+      return "";
+    }
+    window.__zoomBad = zoomBad;              // test hook
+    function showCover(why) {
+      guard.shown = why;
+      if (!guard.el) { guard.el = document.createElement("div"); guard.el.id = "guard"; }
+      if (!guard.el.isConnected) document.body.appendChild(guard.el);
+      if (!why) { guard.el.style.display = "none"; guard.el.innerHTML = ""; return; }
+      guard.el.innerHTML = `<div class='labtext'>${esc(why === "fullscreen" ? cond.text.fs_lost : cond.text.zoom_lost)}</div>`
+        + (why === "fullscreen" ? `<p><button id='fs-back' class='fsbtn'>${esc(cond.text.fs_button)}</button></p>` : "");
+      guard.el.style.display = "flex";
+      const b = document.getElementById("fs-back");
+      if (b) b.addEventListener("click", () => askFs().then(() => setTimeout(guardCheck, 200)));
+    }
+    function guardCheck() {
+      if (!guard.armed) return;
+      const z = zoomBad();
+      const why = (DISP.require_fullscreen && !inFs()) ? "fullscreen" : z ? "zoom" : "";
+      if (why && !guard.active) {            // it has just been lost
+        guard.active = true; guard.why = why;
+        if (why === "fullscreen") guard.fs_exits++; else guard.zoom_events++;
+        if (guard.onTrip) guard.onTrip(why);
+      }
+      if (why !== guard.shown) showCover(why);
+      if (!why) guard.active = false;
+      window.__guard = { active: guard.active, why, seen: z, fs_exits: guard.fs_exits, zoom_events: guard.zoom_events };   // test hook
+    }
+    guard.whenClear = () => new Promise(res => { const f = () => (guard.active ? setTimeout(f, 100) : res()); f(); });
+    function armGuard() {
+      guard.base = { dpr: window.devicePixelRatio, w: window.innerWidth, h: window.innerHeight };
+      guard.armed = true;
+      ["fullscreenchange", "webkitfullscreenchange"].forEach(n => document.addEventListener(n, guardCheck));
+      window.addEventListener("resize", guardCheck);
+      if (window.visualViewport) window.visualViewport.addEventListener("resize", guardCheck);
+      guard.timer = setInterval(guardCheck, DISP.poll_ms);
+      guardCheck();
+    }
+    hooks.end = () => { guard.armed = false; guard.active = false; clearInterval(guard.timer); if (guard.el) guard.el.style.display = "none"; };
+    // the zoom shortcuts a page may swallow; Ctrl/Cmd+0 (back to 100 %) is left alone. Under the cover no key reaches the task.
+    window.addEventListener("keydown", e => {
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && ["+", "-", "=", "_"].includes(e.key)) e.preventDefault();
+      if (guard.active) e.stopImmediatePropagation();
+    }, true);
+    window.addEventListener("keyup", e => { if (guard.active) e.stopImmediatePropagation(); }, true);
+    window.addEventListener("wheel", e => { if (e.ctrlKey) e.preventDefault(); }, { passive: false, capture: true });
+    ["gesturestart", "gesturechange"].forEach(n => window.addEventListener(n, e => e.preventDefault()));
+
+    // ---- every finished trial is sent to Pavlovia at once (version 4; researcher, 2026-12-17) ----
+    // Until version 3 the data left the browser once, at the end: a participant who closed the page, or whose last
+    // upload failed, left nothing. Now, after every working-memory trial, everything recorded so far is sent, always
+    // under the SAME file name (<experiment>_<id>_SESSION_<start>_trials.csv), so that the server keeps one file per
+    // session, each upload replacing the one before. The request is the one Pavlovia's own plugin makes for the final
+    // file (jspsych-7-pavlovia-2022.1.1.js, _uploadData: POST .../sessions/<token>/results with key and value), under
+    // the plugin's own condition: the experiment is RUNNING and this is not a pilot run. In a pilot run, or without
+    // Pavlovia, nothing is sent trial by trial; the complete file is offered for download at the end as before.
+    // One upload at a time; a trial that ends while one is on its way marks the data as newer and one more follows.
+    // A failed upload is counted and the next trial tries again with everything; it never stops the session.
+    // The complete file is still saved at the end by the plugin itself, under its own name.
+    const stamp = (() => { const d = new Date(), z = n => ("0" + n).slice(-2); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}_${z(d.getHours())}h${z(d.getMinutes())}.${z(d.getSeconds())}.${d.getMilliseconds()}`; })();
+    const saver = { busy: false, dirty: false, ok: 0, fail: 0, last_ms: null, last_rows: 0, last_error: "", current: Promise.resolve(false), key: null };
+    function saverReady() {
+      if (!cond.save.every_trial || !onPavlovia) return false;
+      const c = jsPsychPavlovia._config || {}, m = jsPsychPavlovia._serverMsg;
+      return !!(c.session && c.session.status === "OPEN" && c.experiment && c.experiment.status === "RUNNING" && !(m && m.has("__pilotToken")));
+    }
+    function saveNow() {
+      if (!saverReady()) return Promise.resolve(false);
+      if (saver.busy) { saver.dirty = true; return saver.current; }
+      saver.busy = true; saver.dirty = false;
+      const c = jsPsychPavlovia._config, t0 = performance.now();
+      if (!saver.key) saver.key = `${c.experiment.name}_${PID}_SESSION_${stamp}_trials.csv`;
+      const rows = jsPsych.data.get().count();
+      const form = new FormData(); form.append("key", saver.key); form.append("value", jsPsych.data.get().csv());
+      const url = c.pavlovia.URL + "/api/v2/experiments/" + c.gitlab.projectId + "/sessions/" + c.session.token + "/results";
+      saver.current = fetch(url, { method: "POST", mode: "cors", cache: "no-cache", credentials: "same-origin", redirect: "follow", referrerPolicy: "no-referrer", body: form })
+        .then(r => r.json()).then(j => { if (j && j.error) throw new Error(typeof j.error === "string" ? j.error : JSON.stringify(j.error)); saver.ok++; saver.last_rows = rows; saver.last_ms = Math.round(performance.now() - t0); return true; })
+        .catch(e => { saver.fail++; saver.last_error = String(e && e.message).slice(0, 120); return false; })
+        .then(ok => { saver.busy = false; return saver.dirty ? saveNow() : ok; });
+      return saver.current;
+    }
+    hooks.row = d => { if (d.task === "wm") saveNow(); };
+    window.__saver = saver;                  // test hook
+
+    jsPsych.data.addProperties({ native_english: "", wired_headphones: "", uses_mouse: "", mouse_check_ms: "", mouse_check_refused: "",
+                                 fs_gate_ms: "", fs_gate_clicks: "", dpr_start: "", screen_w: "", screen_h: "" });
     jsPsych.data.addProperties({ participant: PID, id_source: who.id_source, design: cond.design, version: cond.version, built: cond.built,
                                  order_seed: String(ORDER_SEED), test_maxtrials: MAX_TRIALS === null ? "" : MAX_TRIALS, test_speed: SPEED === 1 ? "" : SPEED,
                                  user_agent: navigator.userAgent });
@@ -170,21 +292,23 @@ Promise.resolve(participantId()).then(who => {
     const decoded = {};
     const buffer = name => decoded[name] || (decoded[name] = AC.decodeAudioData(BYTES[name].slice().buffer));
 
-    // ---- one trial's content: GRTv3_ada_EN.py:1158-1219 (study), :1806-1814 (cue), :2034-2049 (options) ----
+    // ---- one trial's content: GRTv3_ada_EN.py:1183-1255 (study), :1842-1850 (cue), :2103-2118 (options) ----
     function prepareTrial(phase, n) {
-      const colBlock = phase === "adapt_col";
+      // practice_mouse (GRTv3_ada_EN.py:1194-1202): a colour-block trial at one of the two ends of the colour grid; Psi is not asked
+      const prac = phase === "practice_mouse";
+      const colBlock = phase !== "adapt_snd";
       const psi = colBlock ? psiCol : psiSnd;
-      const k = psi.nextIntensityIndex, x = psi.nextIntensity;
-      const s = { phase, block_trial: n + 1, trial_i: (colBlock ? 0 : C.N_ADAPT_COL) + n, target_serial: PLAN[phase][n], k, adapt_x: x };
+      const k = prac ? (RNG.int(2) ? cond.practice.k_hi : cond.practice.k_lo) : psi.nextIntensityIndex, x = prac ? psiCol.x[k] : psi.nextIntensity;
+      const s = { phase, block_trial: n + 1, trial_i: prac ? n - cond.practice.n : (colBlock ? 0 : C.N_ADAPT_COL) + n, target_serial: PLAN[phase][n], k, adapt_x: x };
       drawn = {};
       let cb, sb, study, probePool;
-      if (colBlock) {                                                        // :1167-1174
+      if (colBlock) {                                                        // :1203-1210
         s.colour_arc = [-Math.abs(x), Math.abs(x)];
         s.colour_hex = [cond.colour.lo_hex[k], cond.colour.hi_hex[k]];
         s.snr = [C.ADAPT_FIX_SNR, C.ADAPT_FIX_SNR];
         cb = x > 0 ? 1 : 0; sb = RNG.int(2);
         study = take("fix", S.fixed.samples, 4); probePool = ["fix", S.fixed.samples];
-      } else {                                                               // :1175-1182
+      } else {                                                               // :1211-1218
         s.snr = [Math.abs(x), -Math.abs(x)];
         s.colour_arc = [C.ADAPT_FIX_ARC, C.ADAPT_FIX_ARC];
         s.colour_hex = [cond.colour.fixed_hex, cond.colour.fixed_hex];
@@ -196,26 +320,27 @@ Promise.resolve(participantId()).then(who => {
       s.target_item = cb + 2 * sb;
       s.item_snd = study;                                                    // index = item 0..3
       s.item_hex = [s.colour_hex[0], s.colour_hex[1], s.colour_hex[0], s.colour_hex[1]];
-      s.quad_content = RNG.perm(4);                                          // :1204  quadrant (UR, UL, BL, BR) -> item
+      s.quad_content = RNG.perm(4);                                          // :1240  quadrant (UR, UL, BL, BR) -> item
       s.target_quad = s.quad_content.indexOf(s.target_item);
-      s.time_perm = RNG.perm(4);                                             // :1207-1209  quadrant -> serial position, target at target_serial
+      s.time_perm = RNG.perm(4);                                             // :1243-1245  quadrant -> serial position, target at target_serial
       const i = s.time_perm.indexOf(s.target_serial);
       [s.time_perm[i], s.time_perm[s.target_quad]] = [s.time_perm[s.target_quad], s.time_perm[i]];
-      s.mask_vis_seed = Math.floor(RNG.rnd() * 4294967296) >>> 0;            // :1244 (there: a fresh numpy seed)
+      s.mask_vis_seed = Math.floor(RNG.rnd() * 4294967296) >>> 0;            // :1280 (there: a fresh numpy seed)
       s.mask_snd = take("mask", S.mask.samples, 1)[0];
       s.cue_valid = 1; s.relation = 0;                                       // calibration trials are all valid (:469)
-      s.cued_item = s.target_item ^ s.relation;                              // :1806
+      s.cued_item = s.target_item ^ s.relation;                              // :1842
       s.cue_idx = s.quad_content.indexOf(s.cued_item);
-      s.cue_color = s.item_hex[s.target_item];                               // :1813  the cue shows the TARGET's content
-      s.probe_snd = take(probePool[0], probePool[1], 1)[0];                  // :1814  a sample of its own, never a studied one
-      s.labels = [0, 1, 2, 3].map(it => s.snr[C.ITEM_SNR[it]] > 0 ? C.SND_LABELS[0] : C.SND_LABELS[1]);   // :2035
-      s.opt_perm = RNG.perm(4);                                              // :2043  slot (UR, UL, BL, BR) -> item
+      s.cue_color = s.item_hex[s.target_item];                               // :1849  the cue shows the TARGET's content
+      s.probe_snd = take(probePool[0], probePool[1], 1)[0];                  // :1850  a sample of its own, never a studied one
+      s.labels = [0, 1, 2, 3].map(it => s.snr[C.ITEM_SNR[it]] > 0 ? C.SND_LABELS[0] : C.SND_LABELS[1]);   // :2104
+      s.opt_perm = RNG.perm(4);                                              // :2112  slot (UR, UL, BL, BR) -> item
       return s;
     }
 
-    // ---- one trial on screen: study (:1275-1603) -> mask (:1664-1766) -> cue (:1842-1984) -> task (:2095-2368) -> feedback (:2485-2515) ----
+    // ---- one trial on screen: study (:1311-1639) -> mask (:1700-1802) -> cue (:1885-2053) -> task (:2167-2432) -> feedback (:2583-2613) ----
     const SLOTS = GEO.names;                                                 // ['UR', 'UL', 'BL', 'BR'], the order of POS
-    function runTrial(el, s, done) {
+    function runTrial(el, s, done) { guard.whenClear().then(() => runTrialNow(el, s, done)); }   // never under the cover
+    function runTrialNow(el, s, done) {
       const vw = window.innerWidth, vh = window.innerHeight;
       // Degrees -> pixels. The lab's value where the window allows it; otherwise as large as lets the framed options fit.
       const need = 2 * (GEO.ecc + GEO.fb_frame[1] / 2) + 0.6;
@@ -233,7 +358,7 @@ Promise.resolve(participantId()).then(who => {
       // fixation cross (PsychoPy 'cross': two bars, 1/5 of the size thick)
       const fix = [add("div", 0, 0, GEO.fixation, GEO.fixation / 5, "background:#fff"), add("div", 0, 0, GEO.fixation / 5, GEO.fixation, "background:#fff")];
       const study = P.map((p, q) => add("div", p[0], p[1], sq, sq, `background:${s.item_hex[s.quad_content[q]]}`));
-      // visual mask: a 32 x 32 texture of uniform grey levels per corner, not interpolated (:944-950, :1246-1248)
+      // visual mask: a 32 x 32 texture of uniform grey levels per corner, not interpolated (:964-970, :1282-1284)
       const mrng = makeRng(s.mask_vis_seed);
       const masks = C.MASK_VISUAL ? P.map(p => {
         const c = add("canvas", p[0], p[1], GEO.mask_size, GEO.mask_size); c.width = c.height = GEO.mask_tex_n;
@@ -260,7 +385,7 @@ Promise.resolve(participantId()).then(who => {
 
       const ms = sec => sec * 1000 / SPEED;
       const tStudyEnd = Math.max(...T.start) + T.dur;                        // the study routine ends when its last component does
-      const maskDur = (C.MASK_VISUAL || C.MASK_AUDIO) ? T.mask_dur : 0;      // :1780
+      const maskDur = (C.MASK_VISUAL || C.MASK_AUDIO) ? T.mask_dur : 0;      // :1816
       const tCue = tStudyEnd + maskDur, tCueItem = tCue + T.cue_frame, tTask = tCueItem + T.cue_item;
       const ev = [[0, "fix", () => show(...fix)], [ms(T.fix_dur), "fix_off", () => hide(...fix)]];
       P.forEach((_, q) => {
@@ -324,13 +449,16 @@ Promise.resolve(participantId()).then(who => {
       let deadline = null, scored = false, onset = null, rec = null, onMove = null, onDown = null, onUp = null;
       let cueDue = false, cueOn = false, optionsOn = false;
       const hold = { shown: null, down: false, press: null, wait: null, broken: 0, ignored: 0, xy: null, out: false };
+      // full screen or zoom lost before the answer: the trial is void (finished, recorded, not given to Psi)
+      s.void = "";
+      guard.onTrip = why => { if (!scored) { s.void = s.void || why; hold.down = false; } };
 
       function startHold() {                 // with the empty frame: the start circle, to be pressed and held
         show(startBtn); stage.style.cursor = "default";
         hold.shown = performance.now();
         window.__hold = { phase: s.phase, trial_i: s.trial_i, x: vw / 2, y: vh / 2 };      // test hook
         onDown = e => {
-          if (e.button !== 0) return;
+          if (e.button !== 0 || guard.active) return;
           if (optionsOn) { clickOption(e); return; }
           if (e.pointerType !== "mouse" || !onCircle(e.clientX, e.clientY)) { hold.ignored++; return; }
           e.preventDefault();
@@ -339,7 +467,7 @@ Promise.resolve(participantId()).then(who => {
           maybeCue();
         };
         onUp = e => {
-          if (e.button !== 0 || e.pointerType !== "mouse") return;
+          if (e.button !== 0 || e.pointerType !== "mouse" || guard.active) return;
           if (hold.down && cueOn && !optionsOn) hold.broken++;                              // let go while the cue item is on
           if (optionsOn && !scored && hold.down) {                                          // the drag ends here: where, when, on which option
             const p = deg(e.clientX, e.clientY);
@@ -351,7 +479,7 @@ Promise.resolve(participantId()).then(who => {
           hold.down = false;
         };
         onMove = e => {
-          if (e.pointerType !== "mouse") return;
+          if (e.pointerType !== "mouse" || guard.active) return;
           const list = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
           (list.length ? list : [e]).forEach(c => {
             hold.xy = [c.clientX, c.clientY];
@@ -424,7 +552,7 @@ Promise.resolve(participantId()).then(who => {
         stage.style.cursor = "none";
         window.__task = null;
         hide(box);
-        // ---- scoring: GRTv3_ada_EN.py:2379-2409 ----
+        // ---- scoring: GRTv3_ada_EN.py:2443-2473 ----
         const SLOT_ITEM = {}; SLOTS.forEach((nm, q) => { SLOT_ITEM[nm] = s.opt_perm[q]; });
         const chosen_slot = info.slot;
         const pressed_key = chosen_slot === null ? null : "mouse";
@@ -434,21 +562,25 @@ Promise.resolve(participantId()).then(who => {
         let outcome = chosen_item === null ? "noresp" : chosen_item === s.target_item ? "correct" : chosen_item === s.cued_item ? "intrusion" : "other";
         let is_correct = outcome === "correct";
         const err_rel = (chosen_item === null || outcome === "correct") ? null : (chosen_item ^ s.target_item);
-        // ---- the Psi update, and the calibration's own scoring of the calibrated dimension only: :2441-2452 ----
-        const colBlock = s.phase === "adapt_col", psi = colBlock ? psiCol : psiSnd;
+        // ---- the Psi update, and the calibration's own scoring of the calibrated dimension only: :2530-2541 ----
+        // Practice trials are scored the same way (the colour only) but Psi is not told (:2523-2528). A void trial (full
+        // screen or zoom lost) keeps what was clicked, counts as neither right nor wrong, and Psi is not told either.
+        const prac = s.phase === "practice_mouse";
+        const colBlock = s.phase !== "adapt_snd", psi = colBlock ? psiCol : psiSnd;
         let adapt_resp = null, adapt_corr = null;
-        if (chosen_item !== null) {
+        if (chosen_item !== null && !s.void) {
           adapt_resp = colBlock ? (chosen_item & 1) : ((chosen_item >> 1) === 0 ? 1 : 0);      // 1 = pink / 1 = [bi]
-          psi.update(adapt_resp);
+          if (!prac) psi.update(adapt_resp);
           adapt_corr = adapt_resp === (s.adapt_x > 0 ? 1 : 0) ? 1 : 0;
           outcome = adapt_corr ? "correct" : "other";
           is_correct = !!adapt_corr;
         }
-        const lam = psi.estimateLambda();
-        // ---- feedback: the options stay, every option that is right on the calibrated dimension is framed: :2485-2515 ----
+        if (s.void) { outcome = "void"; is_correct = false; }
+        const lam = prac ? [null, null] : psi.estimateLambda();
+        // ---- feedback: the options stay, every option that is right on the calibrated dimension is framed: :2583-2613 ----
         const ok = colBlock ? (it => (it & 1) === (s.target_item & 1)) : (it => (it >> 1) === (s.target_item >> 1));
-        SLOTS.forEach((nm, q) => { if (ok(SLOT_ITEM[nm])) show(fbFrame[q]); });
-        fbText.textContent = (is_correct ? cond.text.fb_correct : chosen_item === null ? cond.text.fb_noresp : cond.text.fb_wrong) + "\n" + cond.text.fb_framed
+        if (!s.void) SLOTS.forEach((nm, q) => { if (ok(SLOT_ITEM[nm])) show(fbFrame[q]); });
+        fbText.textContent = s.void ? cond.text.fb_void : (is_correct ? cond.text.fb_correct : chosen_item === null ? cond.text.fb_noresp : cond.text.fb_wrong) + "\n" + cond.text.fb_framed
           + (init_late ? "\n" + cond.text.fb_init_late : "") + (hold.ok ? "" : "\n" + cond.text.fb_hold)
           + (hold.ok && chosen_slot !== null && !drag_ok ? "\n" + cond.text.fb_drag : "");
         show(fbText);
@@ -458,7 +590,7 @@ Promise.resolve(participantId()).then(who => {
 
         const it = (i) => s.item_snd[i];
         const d = s.data = {
-          task: "wm", phase: s.phase, is_practice: false, trial_i: s.trial_i, block_trial: s.block_trial,
+          task: "wm", phase: s.phase, is_practice: prac, trial_i: s.trial_i, block_trial: s.block_trial,
           adapt_x: s.adapt_x, adapt_index: s.k,
           colour_arc_lo: s.colour_arc[0], colour_arc_hi: s.colour_arc[1], colour_hex_lo: s.colour_hex[0], colour_hex_hi: s.colour_hex[1],
           snr_hi: s.snr[0], snr_lo: s.snr[1],
@@ -469,7 +601,10 @@ Promise.resolve(participantId()).then(who => {
           target_quad: s.target_quad, cue_idx: s.cue_idx, cue_color: s.cue_color,
           target_snr: C.SNR_NAMES[C.ITEM_SNR[s.target_item]], cued_snr: C.SNR_NAMES[C.ITEM_SNR[s.cued_item]],
           probe_file: s.probe_snd.file, probe_db: s.probe_snd.db, probe_seed: String(s.probe_snd.seed),
-          opt_perm: JSON.stringify(s.opt_perm), pressed_key, chosen_slot, chosen_item, outcome, err_rel,
+          opt_perm: JSON.stringify(s.opt_perm), pressed_key, chosen_slot, chosen_item,
+          // the same answer in words: the colour and the label of the option that was clicked, and the label of the cue item
+          chosen_color: chosen_item === null ? null : s.item_hex[chosen_item], chosen_label: chosen_item === null ? null : s.labels[chosen_item], target_label: s.labels[s.target_item],
+          outcome, err_rel,
           err_rel_name: err_rel ? C.REL_NAME[err_rel] : "", is_correct, rt: info.rt === null ? null : Math.round(info.rt * 10) / 10,
           resp_limit_s: T.resp_limit,
           // ---- the mouse: raw samples (px from the screen centre, y upwards; ms from the start click) and what the page itself needed ----
@@ -478,27 +613,32 @@ Promise.resolve(participantId()).then(who => {
           drag_ok, mt_release_ms: rec.release === null ? null : rec.release.t, mt_release_slot: rec.release === null ? null : rec.release.slot, mt_releases: rec.releases,
           hold_ok: hold.ok, hold_broken: hold.broken, hold_press_ms: hold.press, hold_wait_ms: hold.wait, hold_ignored: hold.ignored, pointer_type: "mouse",
           adapt_resp, adapt_corr,
-          psi_alpha: lam[0], psi_beta: lam[1], psi_next_index: psi.nextIntensityIndex, psi_next_x: psi.nextIntensity, psi_ties: psi.nTies,
-          px_per_deg: Math.round(ppd * 1000) / 1000, viewport_w: vw, viewport_h: vh, fullscreen: document.fullscreenElement ? 1 : 0, device_pixel_ratio: window.devicePixelRatio,
+          psi_alpha: lam[0], psi_beta: lam[1], psi_next_index: prac ? null : psi.nextIntensityIndex, psi_next_x: prac ? null : psi.nextIntensity, psi_ties: prac ? null : psi.nTies,
+          px_per_deg: Math.round(ppd * 1000) / 1000, viewport_w: vw, viewport_h: vh, fullscreen: inFs() ? 1 : 0, device_pixel_ratio: window.devicePixelRatio,
+          // version 4: void = "" or what was lost during the trial ("fullscreen" / "zoom"); the two counters run over the session
+          void: s.void, fs_exits: guard.fs_exits, zoom_events: guard.zoom_events, zoom_seen: Math.round(zoomSeen() * 1000) / 1000,
+          // the uploads BEFORE this trial's own: how many arrived, how many failed, how long the last one took, how many rows it carried
+          save_ok: saver.ok, save_fail: saver.fail, save_last_ms: saver.last_ms, save_last_rows: saver.last_rows, save_last_error: saver.last_error,
           audio_sample_rate: AC.sampleRate, audio_base_latency: AC.baseLatency === undefined ? "" : AC.baseLatency, audio_output_latency: AC.outputLatency === undefined ? "" : AC.outputLatency,
           onsets_ms: JSON.stringify(log.onsets), late_max_ms: Math.round(log.late * 10) / 10, frame_gap_max_ms: Math.round(log.gap * 10) / 10, hidden_during_trial: log.hidden,
         };
         [0, 1, 2, 3].forEach(i => { d[`item${i}_file`] = it(i).file; d[`item${i}_db`] = it(i).db; d[`item${i}_seed`] = String(it(i).seed); });
-        SLOTS.forEach((nm, q) => { d["study" + nm] = `${s.item_hex[s.quad_content[q]]}|${it(s.quad_content[q]).file}|t=${T.start[s.time_perm[q]]}`; });   // :1624-1627
-        // ---- after the last calibration trial: the estimates and the levels the main task would use (:2460-2480) ----
+        SLOTS.forEach((nm, q) => { d["study" + nm] = `${s.item_hex[s.quad_content[q]]}|${it(s.quad_content[q]).file}|t=${T.start[s.time_perm[q]]}`; });   // :1660-1663
+        // ---- after the last calibration trial: the estimates and the levels the main task would use (:2549-2569) ----
         if (s.phase === "adapt_snd" && s.block_trial === N_SND) {
           const lc = psiCol.estimateLambda(), ls = psiSnd.estimateLambda();
           const clip = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
           const c = GrtPsi.grtIntensities(psiCol, cond.psi.overall_acc, lc).map(v => clip(v, cond.colour.arc_range[0], cond.colour.arc_range[1]));
           const sn = GrtPsi.grtIntensities(psiSnd, cond.psi.overall_acc, ls).map(v => clip(v, -C.SNR_LIM, C.SNR_LIM));
           Object.assign(d, { psi_col_alpha: lc[0], psi_col_beta: lc[1], psi_snd_alpha: ls[0], psi_snd_beta: ls[1],
-                             final_colour_arc_lo: c[0], final_colour_arc_hi: c[1], final_snr_hi: sn[1], final_snr_lo: sn[0],   // HI = hi_snr([bi]), LO = lo_snr([pi]) (:2469)
+                             final_colour_arc_lo: c[0], final_colour_arc_hi: c[1], final_snr_hi: sn[1], final_snr_lo: sn[0],   // HI = hi_snr([bi]), LO = lo_snr([pi]) (:2558)
                              snr_token: C.SND_TOKEN, snr_lim: C.SNR_LIM });
         }
       }
 
       function finish() {
         finished = true;
+        guard.onTrip = null;
         document.removeEventListener("visibilitychange", onHide);
         el.innerHTML = "";
         done(s.data);
@@ -520,9 +660,40 @@ Promise.resolve(participantId()).then(who => {
     const page = (html, extra) => Object.assign({ type: jsPsychHtmlKeyboardResponse, stimulus: html, choices: [" "], post_trial_gap: 300 }, extra || {});
     const lab = txt => `<div class='labtext'>${esc(txt)}</div>`;
 
-    // Intro (GRTv3_ada_EN.py:402-408). The lab window is full screen; the page asks for it on this first key press.
-    // The same key press lets the browser start the audio clock.
-    timeline.push(page(lab(cond.text.welcome), { on_finish: () => { const r = document.documentElement; if (r.requestFullscreen) r.requestFullscreen().catch(() => {}); AC.resume().catch(() => {}); } }));
+    // Intro (GRTv3_ada_EN.py:402-408). This first key press lets the browser start the audio clock.
+    timeline.push(page(lab(cond.text.welcome), { on_finish: () => { AC.resume().catch(() => {}); } }));
+
+    // ---- the full-screen gate (version 4): nothing goes on until the page is in full screen and no zoom is seen ----
+    // The lab window is full screen. Here the participant is asked to reset the zoom (Ctrl+0) and to click a button
+    // (full screen needs a click). The reference values the guard compares with are read 400 ms after full screen is
+    // reached: the viewport takes a moment to grow.
+    timeline.push({ type: jsPsychHtmlKeyboardResponse, choices: "NO_KEYS", data: { task: "fsgate" },
+      stimulus: `<div class='labtext'>${esc(cond.text.fs_gate)}</div><p class='center'><button id='fs-go' class='fsbtn'>${esc(cond.text.fs_button)}</button></p>
+                 <p class='center' id='fs-msg' style='min-height:2.4em;color:#ffd27a'></p>`,
+      on_load: () => {
+        const t0 = performance.now(), root = document.documentElement;
+        let clicks = 0, done = false, timer = null;
+        if (DISP.require_fullscreen && !(root.requestFullscreen || root.webkitRequestFullscreen)) {
+          jsPsych.endExperiment(`<p class='center'>${esc(cond.text.fs_unsupported)}</p><p class='center'>Nothing has been recorded. Thank you for your interest.</p>`); return;
+        }
+        const pass = () => {
+          if (done || (DISP.require_fullscreen && !inFs())) return;
+          const m = document.getElementById("fs-msg");
+          if (zoomBad()) { if (m) m.textContent = cond.text.zoom_lost.replace(/\n+/g, " "); return; }
+          done = true; clearInterval(timer); if (m) m.textContent = "";
+          setTimeout(() => {
+            armGuard();
+            jsPsych.data.addProperties({ fs_gate_ms: Math.round(performance.now() - t0), fs_gate_clicks: clicks, dpr_start: guard.base.dpr,
+                                         screen_w: window.screen.width, screen_h: window.screen.height });
+            window.__fsgate = null;
+            jsPsych.finishTrial({ zoom_seen: Math.round(zoomSeen() * 1000) / 1000 });
+          }, 400);
+        };
+        document.getElementById("fs-go").addEventListener("click", () => { clicks++; askFs().then(pass); });
+        timer = setInterval(pass, 300);      // also when full screen was reached another way, or once the zoom has been reset
+        const r = document.getElementById("fs-go").getBoundingClientRect();
+        window.__fsgate = { x: r.left + r.width / 2, y: r.top + r.height / 2 };      // test hook
+      } });
 
     // ---- two requirements (researcher 2026-12-07), asked and recorded; "no" to either ends the session before any trial ----
     // English as a first language: the sound to be told apart is an English consonant contrast. Wired headphones:
@@ -593,11 +764,17 @@ Promise.resolve(participantId()).then(who => {
     // (the lab shows its picture of the four keys only when it answers with keys; there is none here).
     timeline.push(page(`<div class='labtext instr'>${esc(cond.text.instructions)}</div>`));
 
+    // practice for handling the mouse, then the lab's line that says the first part starts (GRTv3_ada_EN.py:2639-2640)
+    for (let n = 0; n < N_PRAC; n++) timeline.push({ type: GrtWmTrial, phase: "practice_mouse", n });
+    if (N_PRAC) timeline.push(page(lab(cond.text.practice_done)));
     for (let n = 0; n < N_COL; n++) timeline.push({ type: GrtWmTrial, phase: "adapt_col", n });
-    timeline.push(page(lab(cond.text.rest_after_colour)));                    // rest (:2538-2544)
+    timeline.push(page(lab(cond.text.rest_after_colour)));                    // rest (:2641-2647)
     for (let n = 0; n < N_SND; n++) timeline.push({ type: GrtWmTrial, phase: "adapt_snd", n });
 
-    if (onPavlovia) timeline.push({ type: jsPsychPavlovia, command: "finish" });
+    // The last trial's own upload has to be through before the plugin sends the complete file and closes the session.
+    if (onPavlovia) timeline.push({ type: jsPsychHtmlKeyboardResponse, choices: "NO_KEYS", stimulus: `<p class='center'>${esc(cond.text.saving)}</p>`,
+                                    on_load: () => { saver.current.then(() => jsPsych.finishTrial({ save_ok: saver.ok, save_fail: saver.fail })); } });
+    if (onPavlovia) timeline.push({ type: jsPsychPavlovia, command: "finish", participantId: PID });
     timeline.push({ type: jsPsychHtmlKeyboardResponse, choices: "NO_KEYS", trial_duration: 1500,
                     stimulus: "<p class='center'>That is the end of the session. Thank you very much!</p>" });
     jsPsych.run(timeline);

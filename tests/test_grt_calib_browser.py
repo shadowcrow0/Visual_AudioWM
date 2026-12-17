@@ -38,8 +38,9 @@ def session(tmp_path_factory):
     assert "placeholder id replaced: true" in run.stdout and "form on the page: false" in run.stdout
     summary = CV.convert(str(raw), outdir=str(tmp))
     with open(tmp / "BROWSERTEST_grt_calib_online.csv", encoding="utf-8", newline="") as f:
-        rows = list(csv.DictReader(f))
-    return dict(raw=raw, tmp=tmp, summary=summary, rows=rows, log=run.stdout)
+        all_rows = list(csv.DictReader(f))
+    # `rows` are the calibration trials; the practice trials for the mouse come before them (all_rows has both)
+    return dict(raw=raw, tmp=tmp, summary=summary, rows=[r for r in all_rows if r["phase"] != "practice_mouse"], all_rows=all_rows, log=run.stdout)
 
 
 def test_both_blocks_ran_and_the_last_row_carries_the_final_levels(session):
@@ -49,10 +50,30 @@ def test_both_blocks_ran_and_the_last_row_carries_the_final_levels(session):
     assert list(rows[0])[:len(CV.LAB_COLS)] == CV.LAB_COLS
     last = rows[-1]
     assert all(last[k] != "" for k in ("psi_col_alpha", "psi_col_beta", "psi_snd_alpha", "psi_snd_beta", "final_colour_arc_lo", "final_colour_arc_hi", "final_snr_hi", "final_snr_lo"))
-    assert all(r["psi_col_alpha"] == "" for r in rows[:-1])                                # only on the last calibration trial (GRTv3_ada_EN.py:2460)
+    assert all(r["psi_col_alpha"] == "" for r in rows[:-1])                                # only on the last calibration trial (GRTv3_ada_EN.py:2549)
     assert float(last["final_snr_hi"]) > float(last["final_snr_lo"]) and float(last["final_colour_arc_hi"]) > float(last["final_colour_arc_lo"])
     s = session["summary"]
     assert s["test_run"] and not s["complete"] and s["colour"]["n_trials"] == N and s["sound"]["n_trials"] == N
+
+
+def test_the_session_starts_with_practice_trials_that_psi_never_sees(session):
+    """Version 4: the lab's N_MOUSE_PRACTICE practice trials for handling the mouse (cut to N by maxtrials here). They are
+    colour-block trials at the two ends of the colour grid, carry negative trial numbers, are scored on the colour only,
+    and Psi is neither asked nor told: the first calibration trial is at the grid point a fresh Psi proposes."""
+    prac = session["all_rows"][:N]
+    assert [r["phase"] for r in session["all_rows"]] == ["practice_mouse"] * N + ["adapt_col"] * N + ["adapt_snd"] * N
+    assert [int(r["trial_i"]) for r in prac] == [-6, -5, -4][:N] and all(r["is_practice"] == "True" for r in prac)
+    assert all(r["is_practice"] == "False" for r in session["rows"])
+    xmax = max(abs(v) for v in COND["psi"]["colour"]["x"])
+    for r in prac:
+        assert abs(float(r["adapt_x"])) == xmax and int(r["adapt_index"]) in (0, 99) and float(r["snr_hi"]) == float(r["snr_lo"]) == COND["constants"]["ADAPT_FIX_SNR"]
+        assert (r["psi_alpha"], r["psi_beta"], r["psi_next_index"]) == ("", "", "") and r["adapt_resp"] in ("0", "1")
+        assert (r["outcome"] == "correct") == (r["adapt_corr"] == "1") == (r["is_correct"] == "True")
+        # the answer in words: the colour and the label of the option that was clicked
+        assert r["chosen_color"] == (r["colour_hex_hi"] if int(r["chosen_item"]) & 1 else r["colour_hex_lo"]) and r["chosen_label"] == r["target_label"] == "[bi]"
+    assert int(session["rows"][0]["adapt_index"]) == COND["psi"]["colour"]["first_index"]
+    assert session["summary"]["practice_mouse"]["n_trials"] == N and session["summary"]["replay"]["n_trials"] == 2 * N
+    assert all(r["fullscreen"] == "1" and r["void"] == "" for r in session["all_rows"]) and session["summary"]["display"]["void_trials"] == 0
 
 
 def test_an_unanswered_trial_gives_psi_nothing_and_the_level_is_proposed_again(tmp_path):
@@ -67,10 +88,11 @@ def test_an_unanswered_trial_gives_psi_nothing_and_the_level_is_proposed_again(t
     assert run.returncode == 0, run.stdout + run.stderr
     summary = CV.convert(str(raw), outdir=str(tmp_path))
     with open(tmp_path / "BROWSERTEST_grt_calib_online.csv", encoding="utf-8", newline="") as f:
-        rows = list(csv.DictReader(f))
+        all_rows = list(csv.DictReader(f))
+    rows = [r for r in all_rows if r["phase"] != "practice_mouse"]                          # the 5 practice trials come first; Psi's rules are checked on the rest
     missed = [i for i, r in enumerate(rows) if r["outcome"] == "noresp"]
-    assert 0 < len(missed) < len(rows) == 10, run.stdout
-    assert f"({len(missed)} left unanswered on purpose," in run.stdout                      # exactly the trials the driver left alone, no accidental ones
+    assert 0 < len(missed) < len(rows) == 10 and len(all_rows) == 15, run.stdout
+    assert f"({sum(r['outcome'] == 'noresp' for r in all_rows)} left unanswered on purpose," in run.stdout   # exactly the trials the driver left alone, no accidental ones
     for i in missed:
         r = rows[i]
         assert (r["pressed_key"], r["chosen_slot"], r["chosen_item"], r["rt"], r["adapt_resp"], r["adapt_corr"]) == ("",) * 6 and r["is_correct"] == "False"
@@ -194,7 +216,7 @@ def test_detours_and_pauses_show_in_the_measures(tmp_path):
     CV.convert(str(raw), outdir=str(tmp_path))
     with open(tmp_path / "BROWSERTEST_grt_calib_online.csv", encoding="utf-8", newline="") as f:
         rows = list(csv.DictReader(f))
-    assert len(rows) == 12 and 0 < n_det < 12 and 0 < n_pause < 12
+    assert len(rows) == 18 and 0 < n_det < 18 and 0 < n_pause < 18                          # 6 practice + 6 colour + 6 sound
     det = [r for r in rows if r["mt_changed_mind"] == "1"]
     assert len(det) == n_det and all(3.5 < float(r["mt_MAD"]) < 4.5 for r in det)          # 40 % of the 10 deg to another option
     assert all(float(r["mt_MAD"]) < 0.1 for r in rows if r["mt_changed_mind"] == "0")       # the others go straight
@@ -219,7 +241,7 @@ def test_a_button_let_go_early_or_pressed_late_is_recorded(tmp_path):
     CV.convert(str(raw), outdir=str(tmp_path))
     with open(tmp_path / "BROWSERTEST_grt_calib_online.csv", encoding="utf-8", newline="") as f:
         rows = list(csv.DictReader(f))
-    assert len(rows) == 12 and 0 < n_letgo < 12 and 0 < n_late < 12
+    assert len(rows) == 18 and 0 < n_letgo < 18 and 0 < n_late < 18                         # 6 practice + 6 colour + 6 sound
     assert sum(r["hold_ok"] == "0" for r in rows) == n_letgo and all((r["hold_ok"] == "0") == (int(r["hold_broken"]) > 0) for r in rows)
     assert sum(float(r["hold_wait_ms"]) > 50 for r in rows) == n_late
     assert all(r["outcome"] != "noresp" for r in rows)                                    # the trial goes on either way
@@ -227,3 +249,93 @@ def test_a_button_let_go_early_or_pressed_late_is_recorded(tmp_path):
     early = [r for r in rows if r["hold_ok"] == "1" and r["drag_ok"] == "0"]
     assert len(early) == n_early > 0 and all(r["mt_release_slot"] == "" and float(r["mt_release_ms"]) / 1000 < float(r["rt"]) for r in early)
     assert all(r["drag_ok"] == "0" for r in rows if r["hold_ok"] == "0")                  # no drag without the hold
+
+
+def _run(tmp_path, query, observer):
+    if shutil.which("node") is None or subprocess.run(["node", "-e", "require('playwright')"], cwd=ROOT, capture_output=True).returncode != 0:
+        pytest.skip("node with Playwright is not installed: the page cannot be run here")
+    raw = tmp_path / "BROWSERTEST_grt_calib.csv"
+    run = subprocess.run(["node", os.path.join(ROOT, "online", "grt_calib_browser_test.js"), str(raw), query, json.dumps(observer)], cwd=ROOT, capture_output=True, text=True, timeout=600)
+    assert run.returncode == 0, run.stdout + run.stderr
+    return raw, run.stdout
+
+
+def _converted(tmp_path, raw, pid=None):
+    summary = CV.convert(str(raw), new_id=pid, outdir=str(tmp_path))
+    with open(tmp_path / f"{pid or 'BROWSERTEST'}_grt_calib_online.csv", encoding="utf-8", newline="") as f:
+        return summary, list(csv.DictReader(f))
+
+
+def test_leaving_full_screen_or_zooming_stops_the_task_and_voids_the_trial(tmp_path):
+    """Version 4. The driver leaves full screen at the 2nd working-memory trial (a practice trial) and changes the device
+    pixel ratio, which is what a browser zoom does, at the 5th (a colour trial). Each time the cover must come up, the
+    trial must be recorded as void, Psi must not be told, and the same level must be proposed again."""
+    raw, log = _run(tmp_path, "maxtrials=3&speed=6&skipcheck=1&order_seed=7", {"seed": 9, "rt": 200, "fsexit": [2], "zoom": [5]})
+    assert "full screen left 1x (driver: 1), zoom seen 1x (driver: 1), void trials 2" in log and "9 of 9 trials in full screen" in log
+    summary, rows = _converted(tmp_path, raw)
+    assert [r["void"] for r in rows] == ["", "fullscreen", "", "", "zoom", "", "", "", ""]
+    for i in (1, 4):
+        r = rows[i]
+        assert r["outcome"] == "void" and r["is_correct"] == "False" and (r["adapt_resp"], r["adapt_corr"]) == ("", "")
+        assert r["chosen_slot"] != "" and r["chosen_color"] != ""                         # what was clicked is kept
+    z = rows[4]
+    assert z["phase"] == "adapt_col" and rows[5]["adapt_index"] == z["adapt_index"] == z["psi_next_index"] and (z["psi_alpha"], z["psi_beta"]) == (rows[3]["psi_alpha"], rows[3]["psi_beta"])
+    assert [r["fs_exits"] for r in rows] == ["0"] + ["1"] * 8 and [r["zoom_events"] for r in rows] == ["0"] * 4 + ["1"] * 5
+    assert all(r["fullscreen"] == "1" and float(r["zoom_seen"]) == 1.0 and float(r["device_pixel_ratio"]) == float(r["dpr_start"]) for r in rows)   # every trial ended back in full screen at 100 %
+    d = summary["display"]
+    assert (d["full_screen_left"], d["zoom_seen_times"], d["void_trials"], d["trials_fullscreen"]) == (1, 1, 2, 9)
+    assert summary["colour"]["n_void"] == 1 and summary["colour"]["n_no_response"] == 0 and summary["practice_mouse"]["n_void"] == 1
+    assert summary["replay"]["agrees_with_agrt_py"] and summary["replay"]["n_trials"] == 6
+
+
+def test_every_trial_is_sent_to_pavlovia_and_a_refused_upload_is_made_up_for(tmp_path):
+    """Version 4. Pavlovia's own plugin (tests/fixtures/, the file the page loads from lib.pavlovia.org) runs against a
+    stand-in for the server that keeps every upload. After each working-memory trial the data so far must arrive under
+    one unchanging name; uploads 2 and 3 are refused on purpose and the next one must carry everything; the plugin's
+    complete file comes last, and the per-trial file must hold the same trials as the complete one.
+    What this cannot show is what the real server does with repeated uploads of one name (see README)."""
+    raw, log = _run(tmp_path, "maxtrials=3&speed=6&skipcheck=1&order_seed=7", {"seed": 9, "rt": 200, "pavlovia": "running", "failuploads": [2, 3]})
+    up = json.load(open(str(raw) + ".uploads.json", encoding="utf-8"))
+    assert (up["opened"], up["closed"]) == (1, True)
+    trials = [u for u in up["uploads"] if u["key"] == up["trials_key"]]
+    final = [u for u in up["uploads"] if u["key"] == up["final_key"]]
+    assert len(trials) == 9 and len(final) == 1 and up["uploads"][-1]["key"] == up["final_key"] and len(up["uploads"]) == 10   # one per trial, then the complete file
+    assert up["trials_key"].startswith("grt_calib_BROWSERTEST_SESSION_") and up["trials_key"].endswith("_trials.csv")
+    assert up["final_key"].startswith("grt_calib_BROWSERTEST_SESSION_") and up["final_key"].endswith(".csv") and "_trials" not in up["final_key"]
+    assert [u["refused"] for u in trials] == [False, True, True] + [False] * 6
+    assert all(b["rows"] > a["rows"] and b["bytes"] > a["bytes"] for a, b in zip(trials, trials[1:]))        # every upload is everything so far
+    s_full, full = _converted(tmp_path, raw, "FULL")
+    s_part, part = _converted(tmp_path, str(raw)[:-4] + "_trials.csv", "PART")
+    assert s_full["file_kind"] == "complete file" and s_part["file_kind"] == "per-trial upload" and s_full["source"] == s_part["source"] == "pavlovia"
+    strip = lambda rows: [{k: v for k, v in r.items() if k != "participant"} for r in rows]                 # noqa: E731
+    assert strip(full) == strip(part) and len(full) == 9
+    # each row says what had happened to the uploads BEFORE its own: 0 at first, then the two failures, then all made up for
+    assert [(r["save_ok"], r["save_fail"]) for r in full] == [("0", "0"), ("1", "0"), ("1", "1"), ("1", "2"), ("2", "2"), ("3", "2"), ("4", "2"), ("5", "2"), ("6", "2")]
+    assert s_full["uploads_before_last_trial"] == dict(ok="6", failed="2")
+
+
+def test_a_pilot_run_sends_nothing_trial_by_trial(tmp_path):
+    """The plugin does not upload in a pilot run (it offers the file for download); the page follows the same rule."""
+    raw, log = _run(tmp_path, "maxtrials=2&speed=6&skipcheck=1&order_seed=7", {"seed": 9, "rt": 200, "pavlovia": "pilot"})
+    up = json.load(open(str(raw) + ".uploads.json", encoding="utf-8"))
+    assert (up["opened"], up["closed"], up["uploads"], up["trials_key"], up["final_key"]) == (1, True, [], None, None)
+    assert up["download"].startswith("grt_calib_BROWSERTEST_SESSION_") and "offered for download" in log
+    summary, rows = _converted(tmp_path, raw)                                              # the downloaded file is the complete session
+    assert len(rows) == 6 and all((r["save_ok"], r["save_fail"]) == ("0", "0") for r in rows) and summary["file_kind"] == "complete file"
+
+
+def test_the_upload_is_the_request_pavlovias_plugin_makes():
+    """The per-trial upload is written after the plugin's own _uploadData; if the plugin's lines change, look again."""
+    plugin = open(os.path.join(ROOT, "tests", "fixtures", "jspsych-7-pavlovia-2022.1.1.js"), encoding="utf-8").read()
+    page = open(os.path.join(ROOT, "online", "grt_calib", "experiment.js"), encoding="utf-8").read()
+    html = open(os.path.join(ROOT, "online", "grt_calib", "index.html"), encoding="utf-8").read()
+    assert "https://lib.pavlovia.org/jspsych-7-pavlovia-2022.1.1.js" in html and 'PavloviaPlugin.version = "2022.1.1";' in plugin
+    for line in ("PavloviaPlugin._config.pavlovia.URL + '/api/v2/experiments/' + PavloviaPlugin._config.gitlab.projectId + '/sessions/' + PavloviaPlugin._config.session.token + '/results'",
+                 "formData.append('key', key);", "formData.append('value', value);",
+                 "if (PavloviaPlugin._config.experiment.status === 'RUNNING' && !PavloviaPlugin._serverMsg.has('__pilotToken'))"):
+        assert line in plugin, line
+    for line in ('c.pavlovia.URL + "/api/v2/experiments/" + c.gitlab.projectId + "/sessions/" + c.session.token + "/results"',
+                 'form.append("key", saver.key); form.append("value", jsPsych.data.get().csv());',
+                 'c.experiment.status === "RUNNING" && !(m && m.has("__pilotToken"))', 'hooks.row = d => { if (d.task === "wm") saveNow(); };',
+                 'command: "finish", participantId: PID'):
+        assert line in page, line

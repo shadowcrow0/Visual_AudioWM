@@ -38,6 +38,12 @@
     #stage .label { color: #fff; font-family: Arial, Helvetica, sans-serif; text-align: center; white-space: nowrap; }
     #stage .fbtext { color: #fff; font-family: Arial, Helvetica, sans-serif; text-align: left; white-space: pre; }
     #stage canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
+    /* the cover that comes up when full screen or the 100 % zoom is lost; nothing under it can be seen or clicked */
+    #guard { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 2147483647; background: #808080; color: #fff; display: none;
+             flex-direction: column; align-items: center; justify-content: center; text-align: center; cursor: default; font-size: 24px; }
+    #guard .labtext { max-width: 800px; }
+    .fsbtn { font: 22px Arial, Helvetica, sans-serif; padding: 12px 28px; border: 2px solid #222; border-radius: 6px; background: #fff; color: #111; cursor: pointer; }
+    html, body { touch-action: none; }
   </style>
 </head>
 <body>

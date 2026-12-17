@@ -48,7 +48,7 @@ LAB_COLS = ["participant", "expName", "phase", "is_practice", "trial_i", "colour
             "mask_dur", "mask_visual", "mask_audio", "mask_vis_seed", "mask_noise_seed", "mask_noise_db", "mask_noise_rms", "mask_ref_rms", "snd_mask",
             "cue_valid", "relation", "relation_name", "target_item", "cued_item", "target_quad", "cue_idx", "cue_color", "cue_audi",
             "target_snr", "cued_snr", "POS_cue", "target_pos",
-            "opt_perm", "pressed_key", "chosen_slot", "chosen_item", "outcome", "err_rel", "err_rel_name", "is_correct", "rt",
+            "opt_perm", "pressed_key", "chosen_slot", "chosen_item", "chosen_color", "chosen_label", "target_label", "outcome", "err_rel", "err_rel_name", "is_correct", "rt",
             # the mouse answer, as the lab program writes it (GRTv3_ada_EN.py, RESPONSE_MODE 'mouse'): the trajectory in deg and s,
             # then mouse_measures.columns() with the prefix mt_
             "response_mode", "mt_x", "mt_y", "mt_t", "mt_clicks_outside", "init_limit_s", "init_late"] + MT_COLS + [
@@ -65,7 +65,10 @@ ONLINE_COLS = ["block_trial", "adapt_index", "colour_hex_lo", "colour_hex_hi",
                "resp_limit_s", "native_english", "wired_headphones",      # version 2: the answer limit and the two yes/no questions
                # version 3, the mouse: what only the page knows
                "mt_init_ms", "mt_end", "mt_confirm_time", "drag_ok", "mt_release_ms", "mt_release_slot", "mt_releases", "hold_ok", "hold_broken", "hold_press_ms", "hold_wait_ms", "hold_ignored", "pointer_type", "uses_mouse", "pointer_fine",
-               "mouse_check_ms", "mouse_check_refused"]
+               "mouse_check_ms", "mouse_check_refused",
+               # version 4: full screen and zoom (void = what was lost during the trial), and the per-trial uploads before this trial
+               "void", "fs_exits", "zoom_events", "zoom_seen", "fs_gate_ms", "dpr_start", "screen_w", "screen_h",
+               "save_ok", "save_fail", "save_last_ms", "save_last_rows"]
 EXP_NAME = "GRTv3_ada"            # expName of the lab program (GRTv3_ada_EN.py:55); `source` says the row is from the online page
 SUFFIX = "_grt_calib_online"
 
@@ -116,7 +119,7 @@ def replay(rows, finals):
             out["max_abs_alpha_diff"] = max(out["max_abs_alpha_diff"], abs(a - float(r["psi_alpha"])))
             out["max_rel_beta_diff"] = max(out["max_rel_beta_diff"], abs(b - float(r["psi_beta"])) / b)
     lams = agrt.estimateLambda()
-    (c_lo, c_hi), (s_lo, s_hi) = agrt.estimateGRTintensities(ns["OVERALL_ACC"], lams)          # GRTv3_ada_EN.py:2461-2469
+    (c_lo, c_hi), (s_lo, s_hi) = agrt.estimateGRTintensities(ns["OVERALL_ACC"], lams)          # GRTv3_ada_EN.py:2550-2558
     arc = ns["_LUT_ARC"]
     c_lo, c_hi = (float(np.clip(v, arc[0], arc[-1])) for v in (c_lo, c_hi))
     s_lo, s_hi = (float(np.clip(v, -ns["SNR_LIM"], ns["SNR_LIM"])) for v in (s_lo, s_hi))
@@ -210,7 +213,7 @@ def convert(path, new_id=None, force=False, do_replay=True, outdir=None, plot_pa
                    rt=None if val(r["rt"]) is None else float(r["rt"]) / 1000.0,              # the lab writes seconds
                    cue_audi=r["probe_file"], POS_cue=pos(int(r["cue_idx"])), target_pos=pos(int(r["target_quad"])),
                    snd_probe=summary(r["probe_file"]),
-                   snd_mask=None if m is None else f"ssn|{m['db']:+.2f}dB|seed={m['seed']}|{r['mask_file']}|scale={m['scale']:.3f}")   # GRTv3_ada_EN.py:938
+                   snd_mask=None if m is None else f"ssn|{m['db']:+.2f}dB|seed={m['seed']}|{r['mask_file']}|scale={m['scale']:.3f}")   # GRTv3_ada_EN.py:958
         for i in range(4):
             row[f"snd_item{i}"] = summary(r[f"item{i}_file"]) if r[f"item{i}_file"] in files else None
         # ---- the mouse trajectory: pixels and ms on the page -> degrees and seconds, then the lab's measures ----
@@ -223,12 +226,8 @@ def convert(path, new_id=None, force=False, do_replay=True, outdir=None, plot_pa
         # the rest. Otherwise (no release on an option, or no answer) they run to the last sample, as in the lab, where
         # the click itself ends the movement (mt_end = "click" / "limit").
         rel, rel_slot = val(r.get("mt_release_ms")), val(r.get("mt_release_slot"))
-        if rel is not None and rel_slot is not None and val(r["chosen_slot"]) is not None:
-            n_keep = sum(1 for v in ts if v <= float(rel) / 1000.0 + 1e-9)
-            end, confirm = "release", ts[-1] - float(rel) / 1000.0
-        else:
-            n_keep, end, confirm = len(ts), ("click" if val(r["chosen_slot"]) is not None else "limit"), None
-        mm = mouse_measures.measures(xd[:n_keep], yd[:n_keep], ts[:n_keep], targets, val(r["chosen_slot"]))
+        mm, end, confirm = mouse_measures.measures_to_release(xd, yd, ts, targets, val(r["chosen_slot"]),
+                                                              None if rel is None else float(rel) / 1000.0, rel_slot)
         row.update(mt_end=end, mt_confirm_time=confirm)
         row.update(mt_x=json.dumps([round(v, 3) for v in xd]), mt_y=json.dumps([round(v, 3) for v in yd]), mt_t=json.dumps([round(v, 4) for v in ts]))
         row.update({(k if k.startswith("mt_") else "mt_" + k): v for k, v in mm.items()})
@@ -272,8 +271,11 @@ def convert(path, new_id=None, force=False, do_replay=True, outdir=None, plot_pa
                      cue_item_delayed_trials=sum(float(r["hold_wait_ms"]) > 50 for r in b),
                      median_hold_press_ms=med([float(r["hold_press_ms"]) for r in b if r["hold_press_ms"] is not None]),
                      clicks_outside=sum(int(float(r["mt_clicks_outside"])) for r in b))
-        return dict(mouse=mouse, n_trials=len(b), n_answered=len(ans), n_no_response=len(b) - len(ans), correct=sum(r["is_correct"] == "True" for r in b), median_rt=med([r["rt"] for r in ans]),
-                    distinct_levels=len({abs(float(r["adapt_x"])) for r in b}), psi_alpha=float(b[-1]["psi_alpha"]), psi_beta=float(b[-1]["psi_beta"]))
+        n_void = sum(r["outcome"] == "void" for r in b)                                       # full screen or zoom lost: not given to Psi
+        fl = lambda v: None if v is None else float(v)                                        # noqa: E731   (practice rows carry no Psi estimate)
+        return dict(mouse=mouse, n_trials=len(b), n_answered=len(ans), n_no_response=len(b) - len(ans) - n_void, n_void=n_void,
+                    correct=sum(r["is_correct"] == "True" for r in b), median_rt=med([r["rt"] for r in ans]),
+                    distinct_levels=len({abs(float(r["adapt_x"])) for r in b}), psi_alpha=fl(b[-1]["psi_alpha"]), psi_beta=fl(b[-1]["psi_beta"]))
 
     is_test = any(val(first.get(k)) is not None for k in ("test_maxtrials", "test_speed"))
     complete = len(block("adapt_col")) == C["N_ADAPT_COL"] and len(block("adapt_snd")) == C["N_ADAPT_SND"]
@@ -281,7 +283,11 @@ def convert(path, new_id=None, force=False, do_replay=True, outdir=None, plot_pa
     summ = dict(participant=pid, design="grt_calib", version=plan["version"], built=plan["built"], source=source, source_file=os.path.basename(path),
                 id_in_file=first["participant"], id_source=val(first.get("id_source")), order_seed=val(first.get("order_seed")),
                 complete=complete, test_run=is_test, test_maxtrials=val(first.get("test_maxtrials")), test_speed=val(first.get("test_speed")),
-                colour=block_summary("adapt_col"), sound=block_summary("adapt_snd"),
+                practice_mouse=block_summary("practice_mouse"), colour=block_summary("adapt_col"), sound=block_summary("adapt_snd"),
+                # what kind of file this is: the complete one (sent by Pavlovia's plugin at the end, or downloaded) or the per-trial
+                # one (<...>_trials.csv, replaced after every trial: all that exists when a session was not finished)
+                file_kind="per-trial upload" if os.path.basename(path).endswith("_trials.csv") else "complete file",
+                uploads_before_last_trial=dict(ok=val(last.get("save_ok")), failed=val(last.get("save_fail"))),
                 final={k: fnum(k) for k in ("psi_col_alpha", "psi_col_beta", "psi_snd_alpha", "psi_snd_beta", "final_colour_arc_lo", "final_colour_arc_hi", "final_snr_hi", "final_snr_lo")},
                 final_colour_hex=None if rep is None else [rep["agrt_py"]["final_colour_hex_lo"], rep["agrt_py"]["final_colour_hex_hi"]],
                 screening=dict(native_english=val(first.get("native_english")), wired_headphones=val(first.get("wired_headphones")),
@@ -289,7 +295,10 @@ def convert(path, new_id=None, force=False, do_replay=True, outdir=None, plot_pa
                                resp_limit_s=val(first.get("resp_limit_s"))),
                 headphone_check=dict(correct=sum(int(float(val(r["correct"]) or 0)) for r in hp), n=len(hp)),
                 display=dict(px_per_deg=sorted({float(r["px_per_deg"]) for r in wm}), px_per_deg_lab=plan["geometry"]["px_per_deg_lab"],
-                             viewport=sorted({f"{r['viewport_w']}x{r['viewport_h']}" for r in wm}), trials_fullscreen=sum(int(float(r["fullscreen"])) for r in wm)),
+                             viewport=sorted({f"{r['viewport_w']}x{r['viewport_h']}" for r in wm}), trials_fullscreen=sum(int(float(r["fullscreen"])) for r in wm),
+                             full_screen_left=int(float(val(last.get("fs_exits")) or 0)), zoom_seen_times=int(float(val(last.get("zoom_events")) or 0)),
+                             void_trials=sum(r["outcome"] == "void" for r in out), pixel_ratio=sorted({float(r["device_pixel_ratio"]) for r in wm}),
+                             screen=f"{val(first.get('screen_w'))}x{val(first.get('screen_h'))}"),
                 audio=dict(sample_rate=sorted({float(r["audio_sample_rate"]) for r in wm}), base_latency_s=val(first.get("audio_base_latency")), output_latency_s=val(first.get("audio_output_latency"))),
                 timing=dict(trials_tab_hidden=sum(int(float(r["hidden_during_trial"])) for r in wm), trials_onset_late_over_50ms=sum(float(r["late_max_ms"]) > 50 for r in wm),
                             max_late_ms=max(float(r["late_max_ms"]) for r in wm), session_minutes=round(float(rows[-1]["time_elapsed"]) / 60000.0, 1)),
@@ -312,7 +321,7 @@ def convert(path, new_id=None, force=False, do_replay=True, outdir=None, plot_pa
     if plot_path:
         plot(out, summ, plot_path, truth)
     rel = os.path.relpath(base, ROOT) if base.startswith(ROOT) else base
-    print(f"{pid}: {len(block('adapt_col'))} colour + {len(block('adapt_snd'))} sound trials ({source})"
+    print(f"{pid}: {len(block('practice_mouse'))} practice + {len(block('adapt_col'))} colour + {len(block('adapt_snd'))} sound trials ({source}, {summ['file_kind']})"
           + ("" if complete else "  ** NOT a complete session **") + ("  ** TEST RUN (maxtrials / speed) **" if is_test else ""))
     for name, key in (("colour", "colour"), ("sound", "sound")):
         b = summ[key]
@@ -331,6 +340,9 @@ def convert(path, new_id=None, force=False, do_replay=True, outdir=None, plot_pa
         print(f"  replay through AGRT.py: {rep['proposals_same']} of {rep['n_trials']} proposals identical, {rep['ties_resolved']} tie(s), {len(rep['proposals_different'])} different; "
               f"largest difference alpha {rep['max_abs_alpha_diff']:.1e}, beta {rep['max_rel_beta_diff']:.1e} (relative)"
               + ("" if rep["agrees_with_agrt_py"] else "   ** THE PAGE'S PSI DID NOT AGREE WITH AGRT.py: look at the .json **"))
+    dsp = summ["display"]
+    if dsp["full_screen_left"] or dsp["zoom_seen_times"] or dsp["void_trials"]:
+        print(f"  full screen left {dsp['full_screen_left']}x, zoom seen {dsp['zoom_seen_times']}x: {dsp['void_trials']} trial(s) void (not given to Psi)")
     t = summ["timing"]
     if t["trials_tab_hidden"] or t["trials_onset_late_over_50ms"]:
         print(f"  timing: {t['trials_tab_hidden']} trial(s) with the tab hidden, {t['trials_onset_late_over_50ms']} with an onset more than 50 ms late (largest {t['max_late_ms']:.0f} ms)")

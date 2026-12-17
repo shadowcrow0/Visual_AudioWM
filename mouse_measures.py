@@ -221,3 +221,114 @@ def side_of(targets, chosen, start=(0.0, 0.0)):
 def columns(targets):
     """The names measures() returns, in a fixed order (for a data file's header)."""
     return KEYS + [f"closest_{s}" for s in targets]
+
+
+# ---- the answer procedure of the lab program, frame by frame (DECISIONS 40) ----
+# GRTv3_ada_EN.py polls the mouse once per screen refresh. The two classes below hold the logic of that polling, so
+# that it can be tested without PsychoPy; the online page has the same rules written for browser events
+# (online/grt_calib/experiment.js: startHold, maybeCue, clickOption).
+
+class HoldTracker:
+    """The press on the start circle, before the options appear.
+
+    update(x, y, down, cue_on, t=None) is called once per frame with the pointer (deg), whether the left button is down,
+    and whether the cue item is on the screen. It returns True while the button is HELD ON THE CIRCLE: the press began
+    on the circle, the button has not been let go since, and the pointer is on the circle now.
+
+      press_t   time of the first press that began on the circle (the caller's t; None = never)
+      ignored   presses that began off the circle (they start nothing)
+      broken    times the hold was lost while the cue item was on: the button let go, or the pointer moved off the circle
+    """
+
+    def __init__(self, radius):
+        self.radius = float(radius)
+        self.held, self.out, self.prev_down = False, False, False
+        self.press_t, self.ignored, self.broken = None, 0, 0
+
+    def update(self, x, y, down, cue_on, t=None):
+        on = math.hypot(x, y) <= self.radius
+        if down and not self.prev_down:                  # a new press
+            if on:
+                self.held = True
+                if self.press_t is None:
+                    self.press_t = t
+            else:
+                self.ignored += 1
+        if not down:
+            if self.held and cue_on:
+                self.broken += 1                         # let go while the cue item is on
+            self.held = False
+        if self.held and not on and not self.out and cue_on:
+            self.broken += 1                             # left the circle while the cue item is on
+        self.out = not on
+        self.prev_down = bool(down)
+        return self.ready
+
+    @property
+    def ready(self):
+        return self.held and not self.out
+
+    @property
+    def ok(self):
+        """At the options' onset: on the circle, button down, and never lost while the cue item was on."""
+        return self.ready and self.broken == 0
+
+
+class DragAnswer:
+    """From the options' onset: the button is still down, the pointer is dragged onto an option, the button is let go
+    there, and the option is clicked once to confirm. The CLICK is the answer.
+
+    update(x, y, t, down) is called once per frame; it returns the option's name on the frame of the confirming click,
+    else None. `held` says whether the button was held on the start circle when the options appeared: only then is the
+    first release the end of a drag.
+
+      release_t, release_slot   when and on which option (None = on none) the held button was first let go
+      releases                  how many times a held button was let go before the answer
+      clicks_outside            new presses that were on no option (not answers)
+    """
+
+    def __init__(self, targets, hit_w, hit_h, held=True, down=None):
+        self.targets, self.w, self.h = dict(targets), float(hit_w), float(hit_h)
+        self.held = bool(held)
+        self.prev_down = bool(held) if down is None else bool(down)   # a button that is down at the onset is not a new press
+        self.release_t, self.release_slot, self.releases, self.clicks_outside, self.answer = None, None, 0, 0, None
+
+    def slot_at(self, x, y):
+        for name, (cx, cy) in self.targets.items():
+            if abs(x - cx) <= self.w / 2 and abs(y - cy) <= self.h / 2:
+                return name
+        return None
+
+    def update(self, x, y, t, down):
+        if self.answer is not None:
+            return self.answer
+        if self.prev_down and not down and self.held:    # the held button is let go: the drag ends here
+            self.releases += 1
+            if self.release_t is None:
+                self.release_t, self.release_slot = t, self.slot_at(x, y)
+            self.held = False
+        if down and not self.prev_down:                  # a new press
+            slot = self.slot_at(x, y)
+            if slot is None:
+                self.clicks_outside += 1
+            else:
+                self.answer = slot
+        self.prev_down = bool(down)
+        return self.answer
+
+    def drag_ok(self, hold_ok):
+        """Held from the circle until the pointer was on an option."""
+        return bool(hold_ok and self.release_t is not None and self.release_slot is not None)
+
+
+def measures_to_release(x, y, t, targets, chosen=None, release_t=None, release_slot=None):
+    """measures() on the MOVEMENT only. With the drag procedure the button is let go on the option and the option is
+    then clicked to confirm; the stretch between the two is standing on the option, not part of the way there. So when
+    the button was let go on an option and an answer was given, the measures run to the release.
+
+    Returns (measures, mt_end, mt_confirm_time):  mt_end = "release" (then mt_confirm_time = release -> click, s),
+    "click" (an answer without a release on an option: measures to the last sample) or "limit" (no answer)."""
+    if release_t is not None and release_slot is not None and chosen is not None:
+        n_keep = sum(1 for v in t if v <= float(release_t) + 1e-9)
+        return measures(x[:n_keep], y[:n_keep], t[:n_keep], targets, chosen), "release", float(t[-1]) - float(release_t)
+    return measures(x, y, t, targets, chosen), ("click" if chosen is not None else "limit"), None
