@@ -58,10 +58,11 @@ def test_plan_is_what_the_lab_program_says_now(ns):
     import mouse_measures
     instr = COND["text"]["instructions"]
     assert COND["version"] == 3 and C["RESPONSE_MODE"] == "mouse" and "a mouse" in COND["text"]["welcome"]
-    assert "click it with the left mouse button" in instr and "A small circle then appears in the middle of the screen" in instr
+    assert "click it with the left mouse button" in instr and "press the left mouse button on it and keep it pressed" in instr
     assert "pressing the key" not in instr and "i = upper left" not in instr and "the mouse pointer appears in the middle" not in instr
     assert "Start moving as soon as the options appear" in instr and "above it" in instr
-    assert COND["mouse"] == dict(start_radius=G.MOUSE_START_RADIUS, hit=[7.0, 9.5], init_dist=mouse_measures.INIT_DIST, init_limit=1.0, min_interval_ms=4)
+    assert COND["mouse"] == dict(start_radius=G.MOUSE_START_RADIUS, hit=[7.0, 9.5], init_dist=mouse_measures.INIT_DIST, init_limit=1.0, min_interval_ms=4,
+                                 hold_hint_after_ms=3000)
     assert COND["mouse"]["hit"] == COND["geometry"]["fb_frame"]               # a click counts inside the frame the feedback draws
     assert COND["text"]["fb_init_late"] == C["MOUSE_LATE_TEXT"] and list(COND["images"]) == ["box"]
 

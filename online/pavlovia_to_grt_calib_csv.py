@@ -64,7 +64,7 @@ ONLINE_COLS = ["block_trial", "adapt_index", "colour_hex_lo", "colour_hex_hi",
                "onsets_ms", "late_max_ms", "frame_gap_max_ms", "hidden_during_trial", "time_elapsed", "order_seed", "source",
                "resp_limit_s", "native_english", "wired_headphones",      # version 2: the answer limit and the two yes/no questions
                # version 3, the mouse: what only the page knows
-               "mt_init_ms", "mt_start_wait_ms", "mt_start_ignored", "mt_paint_delay_ms", "pointer_type", "uses_mouse", "pointer_fine",
+               "mt_init_ms", "hold_ok", "hold_broken", "hold_press_ms", "hold_wait_ms", "hold_ignored", "pointer_type", "uses_mouse", "pointer_fine",
                "mouse_check_ms", "mouse_check_refused"]
 EXP_NAME = "GRTv3_ada"            # expName of the lab program (GRTv3_ada_EN.py:55); `source` says the row is from the online page
 SUFFIX = "_grt_calib_online"
@@ -253,7 +253,9 @@ def convert(path, new_id=None, force=False, do_replay=True, outdir=None, plot_pa
         mouse = dict(median_init_time=med(num("mt_init_time")), median_hesitation=med(num("mt_hesitation")), median_pause_time=med(num("mt_pause_time")),
                      median_MAD=med(num("mt_MAD")), changed_mind=sum(r["mt_changed_mind"] == 1 for r in ans), init_late=sum(int(float(r["init_late"])) for r in b),
                      median_samples_per_s=med(num("mt_hz")),
-                     median_start_wait_ms=med([float(r["mt_start_wait_ms"]) for r in b if r["mt_start_wait_ms"] is not None]),
+                     hold_broken_trials=sum(int(float(r["hold_ok"])) == 0 for r in b),
+                     cue_item_delayed_trials=sum(float(r["hold_wait_ms"]) > 50 for r in b),
+                     median_hold_press_ms=med([float(r["hold_press_ms"]) for r in b if r["hold_press_ms"] is not None]),
                      clicks_outside=sum(int(float(r["mt_clicks_outside"])) for r in b))
         return dict(mouse=mouse, n_trials=len(b), n_answered=len(ans), n_no_response=len(b) - len(ans), correct=sum(r["is_correct"] == "True" for r in b), median_rt=med([r["rt"] for r in ans]),
                     distinct_levels=len({abs(float(r["adapt_x"])) for r in b}), psi_alpha=float(b[-1]["psi_alpha"]), psi_beta=float(b[-1]["psi_beta"]))
@@ -304,6 +306,7 @@ def convert(path, new_id=None, force=False, do_replay=True, outdir=None, plot_pa
             mo = b["mouse"]; f3 = lambda v: "-" if v is None else f"{v:.2f}"                 # noqa: E731
             print(f"      mouse: start of movement {f3(mo['median_init_time'])} s, pauses {f3(mo['median_pause_time'])} s, hesitation {f3(mo['median_hesitation'])} s (medians); "
                   f"largest deviation {f3(mo['median_MAD'])} deg; first headed elsewhere {mo['changed_mind']}/{b['n_answered']}; late starts {mo['init_late']}; "
+                  f"button let go early {mo['hold_broken_trials']}; cue item delayed {mo['cue_item_delayed_trials']}; "
                   f"{f3(mo['median_samples_per_s'])} samples/s")
     if finals:
         print(f"  levels for the main task: colour arc {fnum('final_colour_arc_lo'):+.2f} / {fnum('final_colour_arc_hi'):+.2f} dE00"

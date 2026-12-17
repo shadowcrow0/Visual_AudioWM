@@ -2,9 +2,10 @@
  * Block 1 calibrates colour (72 trials), block 2 sound (72 trials). Every trial is the full working-memory trial of the
  * lab program: four colour+sound items, one per corner -> mask -> cue -> four options -> the correct option(s) framed.
  * The answer is given with the MOUSE (version 3; versions 1-2 used the keys i / o / k / l): a start circle appears on the
- * screen centre, the participant clicks it, the four options appear at that click, and the pointer's path is recorded until
- * the left button is pressed on one option (within timing.resp_limit seconds; the lab has no limit). A browser cannot
- * move the pointer, hence the start circle; the lab program puts the pointer on the centre itself. Only events whose
+ * screen centre together with the empty frame; the participant presses the left button on it and KEEPS IT PRESSED while
+ * the cue item is shown; when the four options appear the button is let go and the pointer's path is recorded until the
+ * left button is pressed on one option (within timing.resp_limit seconds; the lab has no limit). A browser cannot move
+ * the pointer, hence the held start circle; the lab program puts the pointer on the centre itself. Only events whose
  * pointerType is "mouse" are accepted (a touch screen or a pen cannot start a trial); a trackpad reports "mouse" too and
  * cannot be told apart by the page, so the participant is asked. Two Psi procedures (psi.js, a port of AGRT.py) choose each trial's level from the answers so far.
  *
@@ -252,6 +253,9 @@ Promise.resolve(participantId()).then(who => {
       const fbText = add("div", 0, 0, 0, 0, `width:auto;height:auto;transform:translate(-50%,-50%);font-size:${GEO.fb_text_height * ppd}px;line-height:1.2`);
       fbText.className = "fbtext";
       const startBtn = add("div", 0, 0, 2 * MOUSE.start_radius, 2 * MOUSE.start_radius, "border-radius:50%;background:#fff;border:2px solid #222");
+      const holdHint = add("div", 0, -2.2, 0, 0, `width:auto;height:auto;transform:translate(-50%,-50%);font-size:${0.7 * ppd}px;line-height:1.2;white-space:nowrap;color:#fff;font-family:Arial,Helvetica,sans-serif`);
+      holdHint.textContent = cond.text.hold_hint;
+      stage.style.userSelect = "none";                 // holding the button and moving must not select or drag anything
 
       const ms = sec => sec * 1000 / SPEED;
       const tStudyEnd = Math.max(...T.start) + T.dur;                        // the study routine ends when its last component does
@@ -263,13 +267,14 @@ Promise.resolve(participantId()).then(who => {
         ev.push([ms(on), "item" + s.time_perm[q], () => show(study[q])], [ms(on + T.dur), "", () => hide(study[q])]);
       });
       ev.push([ms(tStudyEnd), "mask", () => show(...masks)], [ms(tStudyEnd + maskDur), "", () => hide(...masks)]);
-      ev.push([ms(tCue), "cue", () => show(cueFrame)], [ms(tCueItem), "cue_item", () => { hide(cueFrame); show(cueItem); }]);
-      ev.push([ms(tTask), "start_circle", () => { hide(cueItem); startGate(); }]);
+      // The cue item and the options are not on this fixed schedule: the cue item waits for the mouse button to be held
+      // down on the start circle (startHold / maybeCue below), and the options follow it by T.cue_item.
+      ev.push([ms(tCue), "cue", () => { show(cueFrame); startHold(); }], [ms(tCueItem), "", () => { cueDue = true; maybeCue(); }]);
       ev.sort((a, b) => a[0] - b[0]);
 
       const sounds = P.map((_, q) => [T.start[s.time_perm[q]], s.item_snd[s.quad_content[q]].file]);
       if (C.MASK_AUDIO) sounds.push([tStudyEnd, s.mask_snd.file]);
-      sounds.push([tCueItem, s.probe_snd.file]);
+      let probeBuf = null;                                                   // the cue item's sound: started when the cue item is, not scheduled ahead
 
       let t0 = null, frame = 1000 / 60, last = null, next = 0, timed = true, finished = false;
       const log = { late: 0, gap: 0, hidden: document.hidden ? 1 : 0, onsets: {} };
@@ -292,7 +297,8 @@ Promise.resolve(participantId()).then(who => {
       // Decode this trial's six sounds first, then start the clock: every onset is relative to the start, so the delay
       // moves the whole trial (the lab mixes its five sounds at the same point, snr_runtime.py:14-17).
       // (The audio clock stands still until the browser has let the page play sound; the first key press did that.)
-      Promise.all([AC.state === "running" ? null : AC.resume()].concat(sounds.map(([, f]) => buffer(f)))).then(([, ...bufs]) => {
+      Promise.all([AC.state === "running" ? null : AC.resume(), buffer(s.probe_snd.file)].concat(sounds.map(([, f]) => buffer(f)))).then(([, pb, ...bufs]) => {
+        probeBuf = pb;
         const lead = 0.12;                                                   // time for the audio thread to take the schedule
         const a0 = AC.currentTime + lead;
         t0 = performance.now() + lead * 1000;
@@ -301,65 +307,99 @@ Promise.resolve(participantId()).then(who => {
       }).catch(e => fatal(`A sound could not be decoded (${esc(e && e.message)}).`));
 
       // ---- the answer, by mouse ----
+      // A browser cannot move the pointer. So the participant brings it to the centre and keeps it there: with the empty
+      // frame a start circle appears; the left button has to be PRESSED AND HELD on it; the cue item appears only while
+      // it is held, the four options follow T.cue_item later, and from that moment the pointer's path is recorded until
+      // the left button is pressed on an option. Because the press comes before the cue item, the participant cannot
+      // "decide first and then click"; and the options come at a fixed time after the cue item, as in the lab (where the
+      // program puts the pointer on the centre). A button let go, or a pointer that leaves the circle, before the options
+      // are shown is counted (hold_broken): the trial goes on, is flagged, and a reminder follows the answer.
       // Positions are kept in pixels from the screen centre, y upwards (px_per_deg is in the data); times in ms from the
-      // click on the start circle = the moment the options are shown. One sample per pointer event the browser reports
-      // (all of them: getCoalescedEvents), thinned to at most one per MOUSE.min_interval_ms; a sample at the start click
-      // and one at the answer click. A browser reports a position only when the mouse moves.
+      // onset of the options. One sample per pointer event the browser reports (all of them: getCoalescedEvents), thinned
+      // to at most one per MOUSE.min_interval_ms; a sample at the onset and one at the answer click.
       const deg = (cx, cy) => [(cx - vw / 2) / ppd, (vh / 2 - cy) / ppd];
       const r1 = v => Math.round(v * 10) / 10;
-      let deadline = null, scored = false, onset = null, rec = null, gate = null, onMove = null, onDown = null, onGate = null;
+      const onCircle = (cx, cy) => { const p = deg(cx, cy); return Math.hypot(p[0], p[1]) <= MOUSE.start_radius; };
+      let deadline = null, scored = false, onset = null, rec = null, onMove = null, onDown = null, onUp = null;
+      let cueDue = false, cueOn = false, optionsOn = false;
+      const hold = { shown: null, down: false, press: null, wait: null, broken: 0, ignored: 0, xy: null, out: false };
 
-      function startGate() {                 // the start circle; the options wait for the click on it
-        timed = false;
+      function startHold() {                 // with the empty frame: the start circle, to be pressed and held
         show(startBtn); stage.style.cursor = "default";
-        gate = { shown: performance.now(), ignored: 0, wait: null };
-        window.__gate = { phase: s.phase, trial_i: s.trial_i, x: vw / 2, y: vh / 2 };      // test hook
-        onGate = e => {
+        hold.shown = performance.now();
+        window.__hold = { phase: s.phase, trial_i: s.trial_i, x: vw / 2, y: vh / 2 };      // test hook
+        onDown = e => {
           if (e.button !== 0) return;
-          const p = deg(e.clientX, e.clientY);
-          if (e.pointerType !== "mouse" || Math.hypot(p[0], p[1]) > MOUSE.start_radius) { gate.ignored++; return; }
-          document.removeEventListener("pointerdown", onGate);
-          gate.wait = performance.now() - gate.shown;
-          window.__gate = null;
-          startTask(e);
+          if (optionsOn) { clickOption(e); return; }
+          if (e.pointerType !== "mouse" || !onCircle(e.clientX, e.clientY)) { hold.ignored++; return; }
+          e.preventDefault();
+          hold.down = true; hold.out = false; hold.xy = [e.clientX, e.clientY];
+          if (hold.press === null) hold.press = r1(performance.now() - hold.shown);
+          maybeCue();
         };
-        document.addEventListener("pointerdown", onGate);
+        onUp = e => {
+          if (e.button !== 0 || e.pointerType !== "mouse") return;
+          if (hold.down && cueOn && !optionsOn) hold.broken++;                              // let go while the cue item is on
+          hold.down = false;
+        };
+        onMove = e => {
+          if (e.pointerType !== "mouse") return;
+          const list = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+          (list.length ? list : [e]).forEach(c => {
+            hold.xy = [c.clientX, c.clientY];
+            if (optionsOn) { rec.sample(c.clientX, c.clientY, (c.timeStamp || e.timeStamp) - onset, false); return; }
+            const outside = !onCircle(c.clientX, c.clientY);
+            if (outside && !hold.out && hold.down && cueOn) hold.broken++;                  // left the circle while the cue item is on
+            hold.out = outside;
+          });
+        };
+        document.addEventListener("pointerdown", onDown);
+        document.addEventListener("pointerup", onUp);
+        document.addEventListener("pointermove", onMove);
       }
 
-      function startTask(e0) {
+      function maybeCue() {                  // the cue item starts when it is due AND the button is held on the circle
+        if (cueDue && !cueOn && !(hold.down && !hold.out)) {                              // due, but the button is not held on the circle: say what to do after a moment
+          if (!hold.hintTimer) hold.hintTimer = setTimeout(() => { if (!cueOn) show(holdHint); }, MOUSE.hold_hint_after_ms);
+        }
+        if (cueOn || !cueDue || !hold.down || hold.out) return;
+        cueOn = true; timed = false; clearTimeout(hold.hintTimer); hide(holdHint);
+        const now = performance.now() - t0;
+        hold.wait = r1(Math.max(0, now - ms(tCueItem)));                                    // how much later than the schedule (0 = on time)
+        const src = AC.createBufferSource(); src.buffer = probeBuf; src.connect(AC.destination); src.start(AC.currentTime + 0.02);
+        ev.push([now, "cue_item", () => { hide(cueFrame); show(cueItem); }], [now + ms(T.cue_item), "task", () => { hide(cueItem); startTask(); }]);
+      }
+
+      function startTask() {
         hide(startBtn); show(box, ...optLabel, ...optColour);
-        onset = e0.timeStamp;
-        rec = { x: [], y: [], t: [], last: -1e9, p0: deg(e0.clientX, e0.clientY), init: null, outside: 0, paint: null, lastXY: [e0.clientX, e0.clientY] };
-        requestAnimationFrame(ts => { rec.paint = r1(ts + frame - onset); });              // when the options are on the screen
-        const sample = (cx, cy, tt, force) => {
+        optionsOn = true; window.__hold = null;
+        onset = performance.now();
+        const xy = hold.xy || [vw / 2, vh / 2];
+        hold.ok = (hold.down && !hold.out && hold.broken === 0) ? 1 : 0;                    // on the circle, button down, the whole time
+        rec = { x: [], y: [], t: [], last: -1e9, p0: deg(xy[0], xy[1]), init: null, outside: 0, lastXY: xy };
+        rec.sample = (cx, cy, tt, force) => {
           rec.lastXY = [cx, cy];
+          if (tt < 0) return;                                                               // an event from before the onset
           if (!force && tt - rec.last < MOUSE.min_interval_ms) return;
           rec.x.push(r1(cx - vw / 2)); rec.y.push(r1(vh / 2 - cy)); rec.t.push(r1(tt)); rec.last = tt;
           const p = deg(cx, cy);
           if (rec.init === null && Math.hypot(p[0] - rec.p0[0], p[1] - rec.p0[1]) > MOUSE.init_dist) rec.init = r1(tt);
         };
-        rec.sample = sample;
-        sample(e0.clientX, e0.clientY, 0, true);
-        onMove = e => {
-          if (e.pointerType !== "mouse") return;
-          const list = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
-          (list.length ? list : [e]).forEach(c => sample(c.clientX, c.clientY, (c.timeStamp || e.timeStamp) - onset, false));
-        };
-        onDown = e => {
-          if (e.button !== 0 || e.pointerType !== "mouse") return;
-          const p = deg(e.clientX, e.clientY);
-          const q = P.findIndex(c => Math.abs(p[0] - c[0]) <= MOUSE.hit[0] / 2 && Math.abs(p[1] - c[1]) <= MOUSE.hit[1] / 2);
-          if (q < 0) { rec.outside++; return; }                                             // a click that is on no option
-          sample(e.clientX, e.clientY, e.timeStamp - onset, true);
-          answered({ slot: SLOTS[q], rt: e.timeStamp - onset });
-        };
-        document.addEventListener("pointermove", onMove);
-        document.addEventListener("pointerdown", onDown);
+        rec.sample(xy[0], xy[1], 0, true);
         // test hook: where the options are, in page pixels
         window.__task = { phase: s.phase, trial_i: s.trial_i, block_trial: s.block_trial, adapt_x: s.adapt_x, target_item: s.target_item, opt_perm: s.opt_perm.slice(),
                           centre: [vw / 2, vh / 2], slots: P.map(c => [vw / 2 + c[0] * ppd, vh / 2 - c[1] * ppd]) };
         // real seconds even under ?speed=K: a sped-up test run must not turn the automated driver's answers into misses
-        deadline = setTimeout(() => { sample(rec.lastXY[0], rec.lastXY[1], T.resp_limit * 1000, true); answered({ slot: null, rt: null }); }, T.resp_limit * 1000);
+        deadline = setTimeout(() => { rec.sample(rec.lastXY[0], rec.lastXY[1], T.resp_limit * 1000, true); answered({ slot: null, rt: null }); }, T.resp_limit * 1000);
+      }
+
+      function clickOption(e) {              // a NEW press of the left button while the options are on (the held one has to be let go first)
+        if (e.pointerType !== "mouse") return;
+        const p = deg(e.clientX, e.clientY);
+        const q = P.findIndex(c => Math.abs(p[0] - c[0]) <= MOUSE.hit[0] / 2 && Math.abs(p[1] - c[1]) <= MOUSE.hit[1] / 2);
+        if (q < 0) { rec.outside++; return; }                                               // a click that is on no option
+        rec.sample(e.clientX, e.clientY, e.timeStamp - onset, true);
+        answered({ slot: SLOTS[q], rt: e.timeStamp - onset });
       }
 
       function answered(info) {
@@ -368,6 +408,7 @@ Promise.resolve(participantId()).then(who => {
         clearTimeout(deadline);
         document.removeEventListener("pointermove", onMove);
         document.removeEventListener("pointerdown", onDown);
+        document.removeEventListener("pointerup", onUp);
         stage.style.cursor = "none";
         window.__task = null;
         hide(box);
@@ -395,7 +436,7 @@ Promise.resolve(participantId()).then(who => {
         const ok = colBlock ? (it => (it & 1) === (s.target_item & 1)) : (it => (it >> 1) === (s.target_item >> 1));
         SLOTS.forEach((nm, q) => { if (ok(SLOT_ITEM[nm])) show(fbFrame[q]); });
         fbText.textContent = (is_correct ? cond.text.fb_correct : chosen_item === null ? cond.text.fb_noresp : cond.text.fb_wrong) + "\n" + cond.text.fb_framed
-          + (init_late ? "\n" + cond.text.fb_init_late : "");
+          + (init_late ? "\n" + cond.text.fb_init_late : "") + (hold.ok ? "" : "\n" + cond.text.fb_hold);
         show(fbText);
         const now = performance.now() - t0;
         ev.push([now + ms(T.feedback), "", () => hide(...optLabel, ...optColour, ...fbFrame, fbText)],
@@ -420,7 +461,7 @@ Promise.resolve(participantId()).then(who => {
           // ---- the mouse: raw samples (px from the screen centre, y upwards; ms from the start click) and what the page itself needed ----
           response_mode: "mouse", mt_x: JSON.stringify(rec.x), mt_y: JSON.stringify(rec.y), mt_t: JSON.stringify(rec.t), mt_n: rec.t.length,
           mt_init_ms: rec.init, init_limit_s: MOUSE.init_limit, init_late, mt_clicks_outside: rec.outside,
-          mt_start_wait_ms: r1(gate.wait), mt_start_ignored: gate.ignored, mt_paint_delay_ms: rec.paint, pointer_type: "mouse",
+          hold_ok: hold.ok, hold_broken: hold.broken, hold_press_ms: hold.press, hold_wait_ms: hold.wait, hold_ignored: hold.ignored, pointer_type: "mouse",
           adapt_resp, adapt_corr,
           psi_alpha: lam[0], psi_beta: lam[1], psi_next_index: psi.nextIntensityIndex, psi_next_x: psi.nextIntensity, psi_ties: psi.nTies,
           px_per_deg: Math.round(ppd * 1000) / 1000, viewport_w: vw, viewport_h: vh, fullscreen: document.fullscreenElement ? 1 : 0, device_pixel_ratio: window.devicePixelRatio,
