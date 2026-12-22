@@ -82,13 +82,16 @@ VAWM_run 的內容 = `make_run_bundle.py --repo <VAWM_run>` 的輸出。要改�
 ```
    1 讀：CLAUDE.md（規則）→ 本檔 §3 找到唯一來源 → DECISIONS.md 對應那一條（為什麼是這個值）
    2 改：只改唯一來源那一格；UI 文字不動（除非任務就是改文字）
-   3 驗：pytest tests/                 （Visual_AudioWM，27+ 個，含 PyMC 的 LNRM 回復測試；~1 分鐘）
+   3 驗：pytest tests/                 （Visual_AudioWM；2026-12 起 181 個、含無頭瀏覽器，全部約 17 分鐘——
+                                        哪些先跑、哪些丟背景、環境怎麼裝，見 CLAUDE.md「Workflow」的表）
           pytest tests/test_grtv3.py    （branch modular）
           python -m py_compile <改過的 .py>   （有 PsychoPy 的檔案這裡只能編譯，不能跑——要說清楚）
    4 記：DECISIONS.md 加一條（決定 / 為什麼 / 在哪），不要改舊條目的內容
    5 包：python make_run_bundle.py --repo <VAWM_run 的 checkout> → 在 VAWM_run commit + push
    6 推：Visual_AudioWM 的 main 與工作分支；改到 grtv3/ 或共用模組時把 main 合進 modular
 ```
+
+線上版（`online/`）另有產生、打包、清單、推上 Pavlovia 的步驟，寫在 CLAUDE.md「Checklist: changing an online page」與「Deploying to Pavlovia」。
 
 ## 7. 寫程式的規則
 
