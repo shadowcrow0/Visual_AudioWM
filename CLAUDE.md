@@ -22,6 +22,177 @@ so:  target ^ 1 = differs in colour only
 That XOR trick is used throughout the trial code — `relation` in the data files
 is exactly this value.
 
+## Workflow (read this before starting any task)
+
+This section is the order of work. The rest of the file is reference. `ARCHITECTURE.md`
+says which file owns which constant; `DECISIONS.md` says why a value is what it is.
+
+### What a request is about
+
+| The request mentions | Files | Runs where |
+|---|---|---|
+| GRT in the lab | `GRTv3_ada_EN.py`, `mouse_measures.py`, `AGRT.py` | PsychoPy, lab machine only |
+| SFT in the lab | `SFT_WM_nochange_EN.py`, `adaptive_vawm_EN.py`, the sibling repo `../adaptiveSFT` | PsychoPy, lab machine only |
+| online / Pavlovia / Prolific | `online/` (projects `grt_calib`, `sft_calib`, `sft_main`; the pilots `snr_pilot`, `calib_pilot`) | a browser; headless Chromium here |
+| analysis of collected data | `analyze/`, `data/` | here |
+
+"Do the lab version too" is a separate request each time: a change to an online page is not
+copied into the lab script, or the other way round, unless the researcher says so.
+
+### The researcher's standing rules
+
+These were given in conversation and hold for every task. They are not open for
+re-decision; when one is in the way, say so and stop.
+
+- **Reply in Traditional Chinese, short, answer first.** Plain words, no unexplained jargon.
+  Say what was verified and what was only assumed. Text inside figures is English.
+- **Participants are private.** Data files live only in this private repository
+  (`push_data.py`), never in `VAWM_run` or any public place. Real names, e-mail addresses
+  and the name-to-code list are never written into any file, commit, or request to an
+  outside service; codes are assigned at conversion (`--id`), and links given to
+  participants carry no `?participant=`.
+- **No model names** in code, comments, commits, or documents.
+- **Do not run real sessions.** Never finish a session or save data through a deployed
+  Pavlovia link, never use a link that carries a login token, never run anything against
+  a real Prolific account. Testing is local, against stand-ins.
+- **Design decisions are the researcher's.** Trial counts, levels, criteria, wording the
+  participant reads, what happens to a bad fit, payment rules: do not decide them. Build
+  what was asked, keep the lab's existing behaviour for everything not asked, and list the
+  open choice (see "Open decisions" below).
+- **"Do not test, do as I say" means exactly that**: make the change and report it untested.
+- **Passwords and tokens never go through the chat.** Ask with the credential form.
+- **Git**: commit on `main`, push, merge `main` into
+  `claude/grtv3-ada-adaptivesft-feasibility-btx6w8`, push; the two stay identical. No pull
+  request, no `VAWM_run` refresh, unless asked. Nothing is left uncommitted at the end of a turn.
+
+### The loop for any change
+
+```
+1 find    grep for the name; read ARCHITECTURE.md §3 for the one file that owns the value,
+          and the DECISIONS entry that set it. Do not read the 2800-line scripts whole.
+2 change  the one source. For an online page see the checklist below.
+3 test    the quick tests in the foreground, the long ones in the background (next table)
+4 record  DECISIONS.md: a new numbered entry (decision / why / where / verified / not
+          verified). Old entries are dated records: do not rewrite them, add "-> entry N".
+          README of the folder; ARCHITECTURE.md if a file or constant moved; a line under
+          "Gotchas" here only for something that will bite again.
+5 commit  main -> push -> merge into the feature branch -> push
+6 report  what changed, what was run and its numbers, what was NOT checked, what the
+          researcher has to do, which decisions are open
+```
+
+### Tests: what to run and how long it takes
+
+A Python with the packages is not part of the container. Make one outside the repository
+(the scratchpad), once per session:
+
+```bash
+uv venv --python 3.12 <dir>
+uv pip install --python <dir>/bin/python numpy scipy pandas pymc nutpie arviz pytest matplotlib colour-science
+# the venv has no pip of its own: always `uv pip install --python <dir>/bin/python ...`
+# ../adaptiveSFT must be checked out next to this repository (the fit and its tests import it)
+```
+
+| Command | Covers | Time here |
+|---|---|---|
+| `pytest -q tests/test_sft_calib_online.py tests/test_grt_calib_plan.py tests/test_online_manifest.py` | plans, manifests, converters | 2 s |
+| `pytest -q --ignore=tests/test_sft_calib_browser.py --ignore=tests/test_grt_calib_browser.py` | everything without a browser (PyMC fits, WebAssembly rebuild check) | 5 min |
+| `pytest -q tests/test_grt_calib_browser.py` | the GRT page in headless Chromium | about 4 min |
+| `pytest -q tests/test_sft_calib_browser.py` | both SFT pages in headless Chromium | 8 min |
+| `python online/sft_calib_robot.py --out answers.json`, then `node online/sft_calib_browser_test.js out.csv "order_seed=11" answers.json --dir=sft_main` | one full-length simulated SFT session | 25 min |
+| `node online/grt_calib_browser_test.js out.csv "order_seed=11"` | one full-length simulated GRT session | 26 min |
+
+- Anything over two minutes runs in the background; write documents meanwhile. Two
+  browser runs can go side by side (each driver takes a free port).
+- The browser tests need `node` with Playwright (installed here; they skip themselves
+  where it is missing). `?maxtrials=N&speed=8&skipcheck=1` makes a session short.
+- A full-length session is run once for a change that touches the trial loop, the fit, or
+  what is uploaded; its numbers go into the README. Compare the page's fit with an offline
+  PyMC fit of the same file (`online/fit_sft_calib.py`).
+- A lab script (`GRTv3_ada_EN.py`, `SFT_WM_nochange_EN.py`) can only be compiled here
+  (`python -m py_compile`). Say "compiled, not run".
+- The WebAssembly modules need Rust with the targets `wasm32-unknown-unknown` and
+  `wasm32-wasip1` (`online/build_wasm.py`; `--check` is part of the tests).
+
+### Checklist: changing an online page
+
+```
+1 edit      the SOURCE: online/grt_calib/experiment.js, or online/sft_calib/ for both SFT
+            projects (online/sft_main/ holds copies). Settings and texts that the lab owns
+            are read from the lab script by the generator, not typed again.
+2 version   raise the plan version in the generator (VERSION in make_grt_calib_stimuli.py,
+            version= in make_sft_calib_stimuli.py) when the participant's experience or the
+            data columns change; the tests assert the number; the README gets one paragraph
+            per version.
+3 build     python online/make_grt_calib_stimuli.py     | python online/make_sft_calib_stimuli.py
+            python online/pack_stimuli.py grt_calib     | ... sft_calib ; ... sft_main
+            python online/check_pavlovia_deploy.py --pilot <name> --write-manifest   (each folder)
+4 driver    a new step the participant has to take (a button, a question) needs the same step
+            in online/*_browser_test.js, or every browser test hangs at it.
+5 converter new columns go through online/pavlovia_to_*_csv.py; anything the fit must skip
+            (void trials) is skipped in the page, the converter's summary, the offline fit
+            and analyze/_common.py alike.
+6 test      the table above, then one full-length session if the trial loop changed.
+7 commit    as in the loop.
+8 deploy    see below. Say which projects were pushed and what the check printed.
+```
+
+### Deploying to Pavlovia
+
+Pavlovia serves a GitLab project. Git over HTTPS works from here with the saved
+credential; its API does not (401), and `lib.pavlovia.org` is not reachable (Pavlovia's
+plugin is kept in `tests/fixtures/` for the tests).
+
+```bash
+git clone https://gitlab.pavlovia.org/LoraC/<name>.git <scratch>/<name>     # outside this repository
+# make its tracked files exactly the files of online/<name>/MANIFEST.sha256, then:
+git add -A && git commit -m "Plan version N: ..." && git push https://gitlab.pavlovia.org/LoraC/<name>.git master
+sleep 30
+python online/check_pavlovia_deploy.py LoraC <name> --pilot <name>         # must end with "N of N files identical."
+```
+
+- A new project is made by pushing to a new name. Its run URL answers 404 until the
+  researcher sets a status in the Pavlovia dashboard; the check then prints "0 of N".
+  That is the researcher's step: report it, do not retry.
+- What cannot be seen from here: PILOTING or RUNNING, whether a session saves, credits.
+- A Prolific completion code is never invented. Until the researcher gives it the plan has
+  none and a finished session is not sent back (`online/PROLIFIC.md`).
+
+### Documents
+
+- Written in Chinese. Every claim about code carries `file:line`, checked against the file
+  with `sed -n '<n>p'` after the last edit of that file. Mark each statement: read from the
+  code, measured here, or inferred.
+- **Editing a cited file moves its line numbers.** Before adding new citations, shift the
+  old ones ONCE: map old line -> new line from the equal blocks of
+  `difflib.SequenceMatcher(None, <git show HEAD:file>, <working file>)` and rewrite every
+  `file:N` in the documents that cite that file. Running it twice shifts twice. Read the
+  document into a variable before opening it for writing (`open(p, "w")` empties the file
+  at once: two READMEs were lost that way and restored from git).
+- Numbers in a document come from a run of this session, with the command that produced
+  them reproducible. A figure is made with matplotlib from the real numbers, English
+  labels, saved as PNG, sent, and explained panel by panel.
+- When a later measurement contradicts an earlier sentence, correct it where it stands with
+  a pointer to the new entry. Do not leave both.
+
+### Open decisions
+
+Whatever was built on a default because the researcher has not chosen yet is listed in
+`DECISIONS.md` under "還沒決定的", one line each with the entry that explains it, and
+repeated at the end of the reply that introduced it. When the researcher decides, strike
+the line and add a numbered entry. Do not ask the same question in every reply: once
+at the end, in a paragraph of its own.
+
+### While working
+
+- A message that arrives in the middle of a task is answered at once, in a few lines, and
+  the task goes on. If it changes the task, say what changes.
+- During a long wait, one short line on what is running and how long it still takes.
+- Something that fails is diagnosed before it is retried; a test is never made to pass by
+  weakening it. If a result looks better or worse than expected, find out why before
+  writing it down (the page's H of 18.66 against 18.04 turned out to be sampler noise:
+  that became a finding, not a footnote).
+
 ## One trial
 
 ```
@@ -303,6 +474,8 @@ fix.
 
 ## Response style
 
+Replies are in Traditional Chinese (see "The researcher's standing rules").
+
 **Be concise.** Lead with the answer. Cut preamble, restatements of the
 question, and closing summaries of what was just said. Length should track the
 complexity of the question, not the effort spent on it.
@@ -314,9 +487,10 @@ versus assumed, and the numbers behind a claim. Trim commentary, not evidence.
 timeline, a data flow, a psychometric curve, a before/after, a pipeline), make
 a matplotlib figure from the real numbers, save it as PNG, send it, and
 explain it panel by panel. Keep ASCII art out of explanations; a markdown
-table is fine for a few numbers. Fonts: the dev container has WenQuanYi Zen Hei
-Mono for Chinese; use ASCII `-` and `b0` / `a2` rather than `−` / subscripts,
-which that font lacks.
+table is fine for a few numbers. Text inside a figure is English (the
+researcher's choice). If Chinese is ever needed: the dev container has WenQuanYi
+Zen Hei Mono; use ASCII `-` and `b0` / `a2` rather than `−` / subscripts, which
+that font lacks.
 
 ## Conventions
 
