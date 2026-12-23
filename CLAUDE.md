@@ -70,7 +70,7 @@ re-decision; when one is in the way, say so and stop.
 ```
 1 find    grep for the name; read ARCHITECTURE.md §3 for the one file that owns the value,
           and the DECISIONS entry that set it. Do not read the 2800-line scripts whole.
-2 change  the one source. For an online page see the checklist below.
+2 change  the one source. For an online page: the checklist in online/CLAUDE.md.
 3 test    the quick tests in the foreground, the long ones in the background (next table)
 4 record  DECISIONS.md: a new numbered entry (decision / why / where / verified / not
           verified). Old entries are dated records: do not rewrite them, add "-> entry N".
@@ -114,49 +114,11 @@ uv pip install --python <dir>/bin/python numpy scipy pandas pymc nutpie arviz py
 - The WebAssembly modules need Rust with the targets `wasm32-unknown-unknown` and
   `wasm32-wasip1` (`online/build_wasm.py`; `--check` is part of the tests).
 
-### Checklist: changing an online page
+### Online pages
 
-```
-1 edit      the SOURCE: online/grt_calib/experiment.js, or online/sft_calib/ for both SFT
-            projects (online/sft_main/ holds copies). Settings and texts that the lab owns
-            are read from the lab script by the generator, not typed again.
-2 version   raise the plan version in the generator (VERSION in make_grt_calib_stimuli.py,
-            version= in make_sft_calib_stimuli.py) when the participant's experience or the
-            data columns change; the tests assert the number; the README gets one paragraph
-            per version.
-3 build     python online/make_grt_calib_stimuli.py     | python online/make_sft_calib_stimuli.py
-            python online/pack_stimuli.py grt_calib     | ... sft_calib ; ... sft_main
-            python online/check_pavlovia_deploy.py --pilot <name> --write-manifest   (each folder)
-4 driver    a new step the participant has to take (a button, a question) needs the same step
-            in online/*_browser_test.js, or every browser test hangs at it.
-5 converter new columns go through online/pavlovia_to_*_csv.py; anything the fit must skip
-            (void trials) is skipped in the page, the converter's summary, the offline fit
-            and analyze/_common.py alike.
-6 test      the table above, then one full-length session if the trial loop changed.
-7 commit    as in the loop.
-8 deploy    see below. Say which projects were pushed and what the check printed.
-```
-
-### Deploying to Pavlovia
-
-Pavlovia serves a GitLab project. Git over HTTPS works from here with the saved
-credential; its API does not (401), and `lib.pavlovia.org` is not reachable (Pavlovia's
-plugin is kept in `tests/fixtures/` for the tests).
-
-```bash
-git clone https://gitlab.pavlovia.org/LoraC/<name>.git <scratch>/<name>     # outside this repository
-# make its tracked files exactly the files of online/<name>/MANIFEST.sha256, then:
-git add -A && git commit -m "Plan version N: ..." && git push https://gitlab.pavlovia.org/LoraC/<name>.git master
-sleep 30
-python online/check_pavlovia_deploy.py LoraC <name> --pilot <name>         # must end with "N of N files identical."
-```
-
-- A new project is made by pushing to a new name. Its run URL answers 404 until the
-  researcher sets a status in the Pavlovia dashboard; the check then prints "0 of N".
-  That is the researcher's step: report it, do not retry.
-- What cannot be seen from here: PILOTING or RUNNING, whether a session saves, credits.
-- A Prolific completion code is never invented. Until the researcher gives it the plan has
-  none and a finished session is not sent back (`online/PROLIFIC.md`).
+The checklist for changing an online page, the steps for deploying to Pavlovia, and the
+gotchas of the online pages are in `online/CLAUDE.md`. It loads when you work with files
+under `online/`; read it before any online task. Never invent a Prolific completion code.
 
 ### Documents
 
@@ -327,65 +289,6 @@ snr_audio.py       mixes speech into speech-shaped noise at an exact SNR.
                    Aligns onset + voiced-segment RMS across tokens, fixes
                    output level so loudness is not a cue, logs the noise
                    seed so any sample can be rebuilt bit-for-bit.
-
-snr_runtime.py     the thin layer between snr_audio and the experiment:
-                   mixes a stimulus ON DEMAND at any real dB (~3 ms each),
-                   writes a wav, and logs dB + noise seed for every one.
-                   Fresh seed per call, so running noise is automatic.
-                   `SNRStimulus.rebuild(seed, db)` reconstructs any
-                   stimulus that was actually presented.
-                   Run `python snr_runtime.py` for its self-check.
-
-audio_device.py    resolves the output device BY NAME, never by index
-                   (indices shift between machines and across replugging).
-
-mouse_measures.py  trial measures of one mouse trajectory (numpy only): time to
-                   the first movement, pauses on the way, hesitation = both,
-                   MAD / AD / AUC against the straight path, direction flips,
-                   where the hand first headed. ONE implementation for the lab
-                   GRT program and the online converter; thresholds are in its
-                   header. DECISIONS 39. Also the lab's per-frame answer logic
-                   (HoldTracker: the held start circle; DragAnswer: drag, release,
-                   confirming click; measures_to_release), kept here so it can be
-                   tested without PsychoPy. DECISIONS 40.
-
-online/build_wasm.py   builds the two WebAssembly modules of the online pages from Rust
-                   (DECISIONS 41): online/grt_calib_psi_wasm/ -> the Psi arithmetic, written
-                   INTO online/grt_calib/psi.js as base64; online/sft_fit_wasm/ -> the SFT
-                   calibration fit (the lab's lnrm model + the nuts-rs sampler under
-                   nutpie), sft_fit.wasm. The built modules are committed; --check
-                   rebuilds and compares. Since DECISIONS 42 the online SFT page
-                   runs the fit after each calibration block.
-
-online/make_sft_calib_stimuli.py   ONE build writes the TWO online SFT projects (DECISIONS 42):
-                   online/sft_calib/ = the adaptive procedure only (two calibrations, each
-                   followed by the fit on the page, then the end; Pavlovia LoraC/sft_calib)
-                   and online/sft_main/ = the same, then the main task at the participant's
-                   own H / L (LoraC/sft_main). One page program: experiment.js, index.html
-                   and js/ are edited in sft_calib/ ONLY and copied to sft_main/ by the
-                   build; the two differ only in conditions.json (sft_main has `dfp`).
-
-push_data.py       run after every session: commits the files of data/ BY NAME
-                   and pushes them to the private repository. Refuses any
-                   checkout whose origin is not Visual_AudioWM (the run
-                   bundle VAWM_run is public). From the bundle it copies
-                   into a sparse data-only checkout next to it. Skips
-                   folders (*_snr/), robot_* and BROWSERTEST_*. DECISIONS 28.
-
-make_premixed_     writes stimuli/snr3/ and stimuli/snr0/: the 192 SFT tokens pre-mixed at +3 dB and at 0 dB,
-  stimuli.py       one fixed noise sample each, with manifest.csv (seed, sha256).
-                   For listening and for use outside PsychoPy. The experiment
-                   does NOT play them: it still mixes per presentation, so the
-                   probe never shares a waveform with the studied item.
-                   DECISIONS 29.
-
-sft_noise.py       SFT counterpart of snr_runtime: mixes the consonant
-                   tokens into speech-shaped noise at ONE session-wide SNR
-                   (`SND_SNR_DB` in SFT_WM_nochange_EN.py, 0.0 dB since
-                   2026-12-09, DECISIONS 38; 3.0 dB before; None = clean).
-                   Seed per presentation = seed_for(phase, trial, slot):
-                   same for every participant, probe ≠ studied item, logged
-                   in snd_seed_*, rebuild() is bit-identical. DECISIONS 24.
 ```
 
 ## Gotchas that have already bitten
@@ -412,46 +315,12 @@ sft_noise.py       SFT counterpart of snr_runtime: mixes the consonant
 - **`data/<name>_partial.csv` means a session did not end normally.**
   `GRTv3_ada_EN.py` writes every finished trial there after each trial
   (`savePartial`) and deletes it once the complete file is saved.
-- **The online GRT page sends data after every trial, under one file name**
-  (`..._trials.csv`, replaced each time), then the complete file at the end.
-  What Pavlovia's server does with repeated uploads of one name, and how many
-  credits a session then costs, has NOT been verified (DECISIONS 40): run one
-  short RUNNING session (`?maxtrials=2`) and look before collecting data.
-  The online SFT pages do the same since plan version 6 (after every probe; their
-  per-trial file holds only the rows that have a `task`), with the same unverified points.
-- **Do not hand-edit the lines `WASM_SHA256` / `WASM_B64` of `online/grt_calib/psi.js`.**
-  They are the compiled Psi module, written by `online/build_wasm.py`. After
-  changing `online/grt_calib_psi_wasm/src/lib.rs`: rebuild, then re-run
-  `online/make_grt_calib_stimuli.py` (the plan records the module's checksum and
-  the page refuses a psi.js that carries another one), then the manifest.
-- **Do not edit `online/sft_main/experiment.js`, `index.html` or `js/`.** They are
-  copies; the source is `online/sft_calib/`. After editing there: re-run
-  `online/make_sft_calib_stimuli.py`, `pack_stimuli.py` for both folders and both
-  manifests (`tests/test_sft_calib_online.py` fails while the copies differ).
 - **The SFT colour axis is ΔE76** (straight-line CIELAB distance,
   `adaptive_vawm_EN.py:164`), not ΔE00; a comment said ΔE00 until 2026-12-17. GRT's
   colour axis IS ΔE00 (`agrt_setup.py`). Do not write "ΔE00" for SFT levels.
-- **A page cannot detect a night-light filter** (Night Shift, Night light, f.lux):
-  the system applies it after the page is drawn. The online pages ASK the
-  participant to switch it off (`night_light_off`, self-report). DECISIONS 42.
-- **The online pages can be reached from Prolific** (`online/PROLIFIC.md`, DECISIONS 43):
-  a link with `PROLIFIC_PID` / `STUDY_ID` / `SESSION_ID` has them recorded and a
-  finished, saved session is sent back with the completion code of the plan. The
-  codes are EMPTY in the repository (`PROLIFIC_COMPLETION_CODE` in the two
-  generators) until the researcher gives them; never invent one. Never run with a
-  real Prolific account from here, and nothing here has been checked against
-  Prolific itself.
 - **Online SFT trials can be `void`** (full screen or zoom lost during the trial,
   plan version 6). The page's fit, `online/fit_sft_calib.py` and
   `analyze/_common.py` all skip them; any new analysis of online files must too.
-- **"JS floating point is bad" is not why the online maths is WebAssembly.**
-  JS, Python and WebAssembly all use IEEE doubles. The reasons are in
-  DECISIONS 41: the same bits in every browser for exp / log, and reusing the
-  lab's sampler library. Do not describe it as a precision fix.
-- **PsychoPy is not installed in the dev container.** Scripts can be
-  `py_compile`d and the pure-numpy modules can be exercised, but nothing
-  visual or audio-related can be run here. Say so rather than implying a
-  script was executed.
 
 ## Open design question
 
