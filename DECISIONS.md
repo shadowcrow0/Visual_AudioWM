@@ -485,6 +485,16 @@
 - **沒驗證的**：真的 Prolific（後台步驟是憑記憶寫的，沒有對照它現在的說明文件）；真的 Pavlovia 伺服器怎麼處理同名重複上傳、一場扣幾個額度；真人；Firefox、Safari 的全螢幕與縮放行為（只跑了 Chromium）。
 - **在哪**：`online/sft_calib/experiment.js`、`online/sft_calib/index.html`（蓋板的樣式）、`online/make_sft_calib_stimuli.py`、`online/pavlovia_to_sft_calib_csv.py`、`online/fit_sft_calib.py`、`analyze/_common.py`、`online/sft_calib_browser_test.js`、`tests/test_sft_calib_browser.py`、`tests/test_sft_calib_online.py`；GRT：`online/grt_calib/experiment.js`、`online/make_grt_calib_stimuli.py`、`online/pavlovia_to_grt_calib_csv.py`、`online/grt_calib_browser_test.js`、`tests/test_grt_calib_browser.py`；`online/PROLIFIC.md`。
 
+## 44. 實驗室 SFT 主作業的指導語改成「又快又準」（2026-12-23）
+- **決定**（使用者 12-23：「把指導語改成又快又準」）：`SFT_WM_nochange_EN.py:465` 每個主作業區塊開頭那一頁的句子，從 "Answer as accurately as you can; speed is not important." 改成 "Answer as quickly and as accurately as you can."。英文句子是我照「又快又準」直譯的。
+- **為什麼**：SFT 的分析（SIC / MIC、校準的競賽模型）用反應時間，原本的句子卻告訴受試者速度不重要。這是寫論文流程段落、對照程式時發現的。
+- **只改了這一句**。沒有動的：
+  - 校準的說明頁（`SFT_WM_nochange_EN.py:310-319`）和主作業開頭的說明頁（`:457-461`）本來就沒有提到速度，現在也沒有。校準的擬合同樣用反應時間。
+  - 線上 SFT 的頁面（`online/sft_calib/experiment.js:603`，`sft_main` 是它的複本）還是舊句子。線上與實驗室的修改互不照抄，要改請另外說。
+  - GRT（`GRTv3_ada_EN.py`、`GRTv3_EN.py`）不在範圍內。
+- **驗證**：`python -m py_compile SFT_WM_nochange_EN.py` 通過；不需要瀏覽器的三個快速測試檔通過。**編譯過，沒有在 PsychoPy 裡跑過。**
+- **資料**：這一天之前收的實驗室 SFT 資料是在舊指導語下收的，反應時間不能和之後的直接合併比較。
+
 ## 還沒決定的
 - ~~反解負根與 clip 規則~~ → 第 25 條定案（中位數、50% 點、L ≥ H 時推 H）。
 - **記憶負荷**：11-03 在 2 色 + 2 音負荷下聲音全部層級都在猜測率，純知覺卻在 d′ ≥ 2 全對。尺換成 d′ 後這個問題還在；要不要先只記聲音、縮短保留時間、或降項目數，使用者 11-10 表示目標數不改，其餘未定。
@@ -497,6 +507,8 @@
 - **擬合結果不好時怎麼辦**（有警告、超出範圍）：現在照實驗室，用夾過的值繼續。可以改成換種子重算、請受試者重做、或直接結束（第 42 條）。
 - **擬合的取樣數要不要加**：頁面算的顏色 H 在同一批資料上有約 ±0.3 ΔE 的隨機變動（L 沒有）。加倍取樣可以縮小，但會和實驗室的 `FIT_KW` 不同（第 43 條）。
 - **SFT 的干擾色要不要改用 ΔE00 選**：程式一直是 ΔE76。改了同一層級看起來比較一致，但已收的 pilot 是 ΔE76（第 42 條）。
+- **線上 SFT 的指導語要不要也改成「又快又準」**：實驗室 12-23 改了，線上還是 "speed is not important"（第 44 條）。
+- **SFT 校準的說明頁要不要也提速度**：校準的擬合用反應時間，說明頁沒有提快慢（第 44 條）。
 - **Prolific 上中途被篩掉的人**：現在請他退回這次參加、不付款。可以改用 Prolific 的篩掉（screen-out）付一小筆（第 43 條）。
 - **等研究者提供或確認的**（不是設計決定，但卡著收資料）：三個 Prolific 研究的完成碼；Pavlovia 上 `sft_main` 的狀態；用 RUNNING 跑一場 `?maxtrials=2`，看同名重複上傳在伺服器上是一個檔還是很多個、一場扣幾個額度（第 40、43 條，`online/PROLIFIC.md`）。
 
