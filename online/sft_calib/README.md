@@ -198,6 +198,8 @@ python online/check_pavlovia_deploy.py --pilot sft_main --write-manifest
 ## 放上 Pavlovia（檔案已上線，狀態與存檔未確認）
 
 **12-17（第 6 版：全螢幕、縮放、每題上傳、Prolific）**：已推上 `LoraC/sft_calib`，逐檔比對 `17 of 17 files identical.`。
+
+**12-23（第 7 版：指導語又快又準）**：已推上 `LoraC/sft_calib`，逐檔比對 `17 of 17 files identical.`。
 Prolific 的完成碼還是空的（要研究者建了 Prolific 研究才有）；放進去之後要重新產生並再推一次。沒有人在 Pavlovia 上開過這一版。
 
 **12-17（第 5 版，只有校準）**：已推上 `LoraC/sft_calib`，`python online/check_pavlovia_deploy.py LoraC sft_calib --pilot sft_calib` 得到 `17 of 17 files identical.`。
