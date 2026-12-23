@@ -69,7 +69,7 @@ re-decision; when one is in the way, say so and stop.
 
 ```
 1 find    grep for the name; read ARCHITECTURE.md §3 for the one file that owns the value,
-          and the DECISIONS entry that set it. Do not read the 2800-line scripts whole.
+          and the DECISIONS entry that set it. Do not read the long lab scripts whole.
 2 change  the one source. For an online page: the checklist in online/CLAUDE.md.
 3 test    the quick tests in the foreground, the long ones in the background (next table)
 4 record  DECISIONS.md: a new numbered entry (decision / why / where / verified / not
@@ -128,9 +128,7 @@ under `online/`; read it before any online task. Never invent a Prolific complet
 - **Editing a cited file moves its line numbers.** Before adding new citations, shift the
   old ones ONCE: map old line -> new line from the equal blocks of
   `difflib.SequenceMatcher(None, <git show HEAD:file>, <working file>)` and rewrite every
-  `file:N` in the documents that cite that file. Running it twice shifts twice. Read the
-  document into a variable before opening it for writing (`open(p, "w")` empties the file
-  at once: two READMEs were lost that way and restored from git).
+  `file:N` in the documents that cite that file. Running it twice shifts twice.
 - Numbers in a document come from a run of this session, with the command that produced
   them reproducible. A figure is made with matplotlib from the real numbers, English
   labels, saved as PNG, sent, and explained panel by panel.
@@ -150,10 +148,9 @@ at the end, in a paragraph of its own.
 - A message that arrives in the middle of a task is answered at once, in a few lines, and
   the task goes on. If it changes the task, say what changes.
 - During a long wait, one short line on what is running and how long it still takes.
-- Something that fails is diagnosed before it is retried; a test is never made to pass by
-  weakening it. If a result looks better or worse than expected, find out why before
-  writing it down (the page's H of 18.66 against 18.04 turned out to be sampler noise:
-  that became a finding, not a footnote).
+- If a result looks better or worse than expected, find out why before writing it down
+  (the page's H of 18.66 against 18.04 turned out to be sampler noise: that became a
+  finding, not a footnote).
 
 ## One trial
 
@@ -231,15 +228,13 @@ aligns the two tokens' onsets and voiced-segment RMS so that one SNR number
 means the same thing for both.
 
 **`GRTv3_ada_EN.py` — the adaptive design.** Both dimensions are calibrated per
-participant by the two independent Psi objects in `AGRT.py` (60 trials, one
-audiovisual compound per trial). The sound axis is SNR used as a *stand-in for
+participant by the two independent Psi objects in `AGRT.py`, one block each
+(trial counts below). The sound axis is SNR used as a *stand-in for
 the b/p (VOT) continuum*, which the program cannot synthesise: high-SNR /bi/
 stands for the b end, low-SNR /bi/ for the p end, 0 dB is the nominal category
 boundary, and trial-by-trial feedback anchors the listener's b/p criterion
 there. Under that design P(report bi) is meant to run from 1 down to 0 across
-SNR, which is exactly the shape `AGRT.py:133` models ([δ/2, 1−δ/2]) — so the
-earlier objection (a one-token curve that floors at 0.5 and needs a 1-D
-`QuestHandler`) no longer applies. The session runs in three blocks, **all of them the real task** (four
+SNR, which is exactly the shape `AGRT.py:133` models ([δ/2, 1−δ/2]). The session runs in three blocks, **all of them the real task** (four
 study items → cue → four-corner choice), so the calibrated values reflect the
 limit under working-memory load, not bare perception: (1) colour calibration
 — Psi proposes a signed distance x, the two colours are ±|x|, and all four
@@ -301,8 +296,8 @@ snr_audio.py       mixes speech into speech-shaped noise at an exact SNR.
   out if none are found. Over speakers the delivered SNR is not the
   configured SNR, so the data is worthless.
 - **`dim2steps` in `AGRTHandler` sets three grids at once** — the stimulus
-  grid, the α grid and the β grid. It is 9 for the b/p continuum because only
-  9 audio files exist, which leaves α and β on a 9-point search grid too.
+  grid, the α grid and the β grid. `GRTv3_ada_EN.py:997` passes 100 for both
+  dimensions; a smaller number would coarsen the α and β search too.
 - **The GRT mouse answer has never run under PsychoPy.** It was written and
   compiled in the dev container; its logic is tested without PsychoPy
   (`tests/test_grt_mouse_lab.py`: the classes in `mouse_measures.py`, and the
