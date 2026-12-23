@@ -515,7 +515,7 @@ loadJson("conditions.json").then(cond => {
       <p><b>Did this colour AND this sound both appear a moment ago?</b></p>
       <p class='center'>Y = yes, both of them did. &nbsp;&nbsp;&nbsp;&nbsp; N = no, at least one of them is different.</p>
       <p>First, ${b.warm.length} practice trials with feedback. Then ${b.cal.length} trials without feedback.</p>
-      <p>Please press Y or N on EVERY trial, even when you are not sure. A trial without a response cannot be used.</p>
+      <p>Answer as quickly and as accurately as you can.</p><p>Please press Y or N on EVERY trial, even when you are not sure. A trial without a response cannot be used.</p>
       <p>Press the space bar to begin.</p>`));
     b.warm.forEach((t, k) => pushTrial(t, k, true));
     timeline.push(page("<p class='center'>Practice done. From now on there is no feedback.</p><p class='center'>Press the space bar to continue.</p>"));
@@ -600,7 +600,7 @@ loadJson("conditions.json").then(cond => {
     dfpSets.forEach((st, si) => {
       if (st.block === 1 && (si === 0 || dfpSets[si - 1].block === 0))
         timeline.push(page(`<p class='center'>${nPrac ? "Practice done. From now on there is no feedback." : "There is no feedback in this part."}</p>
-          <p class='center'>Answer as accurately as you can; speed is not important.</p><p class='center'>Press the space bar to continue.</p>`));
+          <p class='center'>Answer as quickly and as accurately as you can.</p><p class='center'>Press the space bar to continue.</p>`));
       pushSet(st, si);
     });
   }

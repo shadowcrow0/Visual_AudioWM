@@ -75,6 +75,11 @@
 - 測試參數：`maxsets=N`（第 3 段只做 N 組，0 = 不做）、`levels=deH,deL,dpH,dpL`（第 3 段用指定的層級，擬合照跑照記）、
   `maxtrials=N`、`skipcheck=1`、`order_seed=數字`、`speed=8`。給受試者的連結不帶任何參數。
 
+## 指導語：又快又準（第 7 版，12-23）
+
+主作業開始前那一頁原本寫 "Answer as accurately as you can; speed is not important."，改成 "Answer as quickly and as accurately as you can."
+（【碼】`../sft_calib/experiment.js:603`）；校準說明頁也加了同一句（`:518`）。其他都和第 6 版相同。`DECISIONS.md` 第 45 條。
+
 ## 全螢幕、縮放、每題上傳、Prolific（第 6 版）
 
 和 `sft_calib` 完全相同（同一份程式），說明在 `../sft_calib/README.md`「第 6 版」與 `../PROLIFIC.md`。主作業多一條規則【碼】`../sft_calib/experiment.js:564`：

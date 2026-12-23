@@ -112,7 +112,7 @@ def test_a_different_probe_is_never_something_that_was_studied():
         assert int(both) == t["answer_same"], (t["phase"], t["dim"], t["row"])
         if t["probe_snd"] not in (t["snd_s1"], t["snd_s2"]):
             assert cons(t["probe_snd"]) not in (cons(t["snd_s1"]), cons(t["snd_s2"])), (t["phase"], t["dim"], t["row"])
-    assert COND["version"] == 6 and COND["snr_db"] == 0.0
+    assert COND["version"] == 7 and COND["snr_db"] == 0.0
 
 
 def test_version_6_full_screen_zoom_uploads_and_prolific_are_in_the_plan_and_the_page():
