@@ -106,6 +106,8 @@ online/sft_main/                   ← 要上傳到 Pavlovia（LoraC/sft_main）
 
 **12-17（第 6 版：全螢幕、縮放、每題上傳、Prolific）**：已推到 GitLab 專案 `LoraC/sft_main`（`master`）。執行網址仍是 404，原因同下（等後台設狀態）。
 
+**12-23（第 7 版：指導語又快又準）**：已推到 `LoraC/sft_main`（`master`）。執行網址仍是 404，比對印出 `0 of 24 files identical.`，原因同下。
+
 **12-17**：GitLab 專案 `LoraC/sft_main` 用 git 推檔的方式建立（24 個檔，分支 `master`，`git ls-remote` 看得到）。
 **執行網址 `https://run.pavlovia.org/LoraC/sft_main/` 目前是 404**：用推檔建立的專案要等研究者在 Pavlovia 後台把狀態設成 PILOTING 或 RUNNING 才會出現
 （`grt_calib` 12-08 也是這樣）。設好之後跑
