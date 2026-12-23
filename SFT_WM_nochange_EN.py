@@ -462,7 +462,7 @@ show("Part 3 of 3: the main task. First, a short practice.\n\n"
 run_sets(N_PRACTICE_SETS, 0, calib, main_rows, with_feedback=True)
 for b in range(1, N_BLOCKS + 1):
     show(f"Main task: block {b} of {N_BLOCKS}\n\nSame rules as the practice. There is no feedback from now on.\n\n"
-         "Answer as accurately as you can; speed is not important.\n\nPress the space bar to begin.")
+         "Answer as quickly and as accurately as you can.\n\nPress the space bar to begin.")
     run_sets(SETS_PER_BLOCK, b, calib, main_rows, with_feedback=False)
 show("That is the end of the experiment. Thank you very much!\n\nPress the space bar to finish.")
 print("done:", f"data/{SUBJ}_simple_calib.json", f"data/{SUBJ}_simple_main.csv")
