@@ -91,7 +91,7 @@ VAWM_run 的內容 = `make_run_bundle.py --repo <VAWM_run>` 的輸出。要改�
    6 推：Visual_AudioWM 的 main 與工作分支；改到 grtv3/ 或共用模組時把 main 合進 modular
 ```
 
-線上版（`online/`）另有產生、打包、清單、推上 Pavlovia 的步驟，寫在 CLAUDE.md「Checklist: changing an online page」與「Deploying to Pavlovia」。
+線上版（`online/`）另有產生、打包、清單、推上 Pavlovia 的步驟，寫在 `online/CLAUDE.md`（處理 `online/` 的檔案時才會載入；2026-12-22 從根目錄的 CLAUDE.md 搬過去）。
 
 ## 7. 寫程式的規則
 
