@@ -18,6 +18,12 @@
 
 **第 6 版（12-17）**：必須全螢幕、不允許縮放、每答完一題就上傳、可以接 Prolific（見下面「第 6 版」）。
 
+**第 7 版（12-23，`DECISIONS.md` 第 45 條）**：只改受試者看到的字。校準說明頁加一段 "Answer as quickly and as accurately as you can."（【碼】`experiment.js:518`）；
+主作業開始前那一頁的 "speed is not important" 換成同一句（【碼】`experiment.js:603`，只有 `sft_main` 會出現）。題目、聲音檔、資料欄位都和第 6 版相同。
+【量】12-23，開發容器：重建後兩個專案各只有 `conditions.json`（`version`、`built` 兩行）與 `experiment.js` 不同，打包檔逐位相同；
+`pytest -q tests/test_sft_calib_online.py tests/test_grt_calib_plan.py tests/test_online_manifest.py` 70 項通過；`pytest -q tests/test_sft_calib_browser.py`（兩個頁面，無頭 Chromium）9 項通過，445 秒。
+測試不檢查說明頁的字；新句子在兩份 `experiment.js` 各出現 2 次、舊句子 0 次（`grep -c`）。沒有人實際看過這一版的畫面，也沒有跑完整長度的一場（題目流程沒有變）。
+
 **第 5 版（12-17）頁面自己擬合**：每一段校準題做完，頁面用編成 WebAssembly 的實驗室模型算出 L / H（見下面「場中的擬合」）。
 `online/fit_sft_calib.py`（PyMC，離線）仍然可以對同一批資料再算一次，當作核對。
 

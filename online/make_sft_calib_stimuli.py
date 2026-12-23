@@ -374,7 +374,7 @@ def main():
     snr_pilot.STIM = STIM
     hp = snr_pilot.headphone_check(np.random.default_rng(PLAN_SEED + 1))
     # ---- the two plans: the same calibration; only sft_main has the main task (`dfp`) ----
-    common = dict(version=6, built="2026-12-17", plan_seed=PLAN_SEED, snr_db=snr,
+    common = dict(version=7, built="2026-12-23", plan_seed=PLAN_SEED, snr_db=snr,
                   display=dict(require_fullscreen=REQUIRE_FULLSCREEN, zoom_tolerance=ZOOM_TOLERANCE, poll_ms=GUARD_POLL_MS), save=dict(every_trial=SAVE_EVERY_TRIAL),
                   n_warmup=N_WARMUP_ONLINE, n_warmup_lab=K["N_WARMUP"], n_per_level=N_PER_LEVEL_ONLINE, n_per_level_lab=K["N_PER_LEVEL"], levels=dict(colour=list(LEVELS_COLOUR), audio=list(LEVELS_AUDIO)),
                   timing_ms=dict(fix=300, colour=1000, sound=1000, probe=1000, window=int(K["RESP_WINDOW"] * 1000), feedback=800),

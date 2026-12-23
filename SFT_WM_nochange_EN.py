@@ -314,7 +314,7 @@ def calibrate(dim, log_rows):
          "Did this colour AND this sound both appear a moment ago?\n"
          "   Y = yes, both of them did.      N = no, at least one of them is different.\n\n"
          f"First, {N_WARMUP} practice trials with feedback. Then {n_total} trials without feedback.\n\n"
-         "Please press Y or N on EVERY trial, even when you are not sure. "
+         "Answer as quickly and as accurately as you can.\n\nPlease press Y or N on EVERY trial, even when you are not sure. "
          "A trial without a response cannot be used.\n\n"
          "Press the space bar to begin.")
     fixed = two_targets()
