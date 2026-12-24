@@ -72,6 +72,7 @@ or you do not meet the requirements, you will be asked to return your submission
 |---|---|
 | `sft_calib`、`sft_main` | `online/make_sft_calib_stimuli.py:116` 的 `PROLIFIC_COMPLETION_CODE = dict(sft_calib="", sft_main="")` |
 | `grt_calib` | `online/make_grt_calib_stimuli.py:93` 的 `PROLIFIC_COMPLETION_CODE = ""` |
+| `grt_nocue`（12-24 加的第四個專案，沒有提示的 GRT，`DECISIONS.md` 第 46 條；Pavlovia 上還沒建） | `online/make_grt_nocue_stimuli.py:53` 的 `PROLIFIC_COMPLETION_CODE = ""`；重建用 `python online/make_grt_nocue_stimuli.py && python online/pack_stimuli.py grt_nocue`、`--pilot grt_nocue` |
 
 然後重新產生並推上去（或把完成碼給我，我來做）：
 

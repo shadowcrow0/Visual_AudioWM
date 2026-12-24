@@ -98,6 +98,10 @@ SAVE_EVERY_TRIAL = True         # after every working-memory trial the data so f
 # machine's testMonitor may have been edited (the program prints its values at start, :398-401); see README.
 PX_PER_DEG_LAB = 1024 / 30.0 * 57.0 * 0.017455
 LEVELS_PER_BUNDLE = 5           # 5 magnitudes x 2 signs x 6 samples = 60 files, about 4.3 MB of base64 per bundle
+# The three names below exist so that online/make_grt_nocue_stimuli.py (the no-cue page, its own lab program) can run this
+# build with other values; for grt_calib they are what the code had written out.
+IMAGES = {"box": "box.png"}     # pictures the page shows: the box on the response screen (the picture of the four keys is not shown online since version 3)
+FB_FRAMED = "The correct option is framed."      # the feedback line, checked to be in the lab source
 
 # Names taken from the lab program, in the order they are defined there.
 CONSTANTS = ["REL_NAME", "N_ADAPT_COL", "N_ADAPT_SND", "N_ADAPT", "FEEDBACK_PRE_MAIN", "FEEDBACK_SEC",
@@ -173,10 +177,10 @@ def lab_strings():
             pass
     out["rest_after_colour"] = next(s for s in rest if s.startswith("Part 1"))
     src = open(LAB_SCRIPT, encoding="utf-8").read()
-    for s in ("'Correct'", "'No response'", "'Wrong'", "'\\nThe correct option is framed.'"):
+    for s in ("'Correct'", "'No response'", "'Wrong'", repr("\n" + FB_FRAMED)):
         if s not in src:
             raise SystemExit(f"{os.path.basename(LAB_SCRIPT)} no longer contains the feedback text {s}")
-    out.update(fb_correct="Correct", fb_noresp="No response", fb_wrong="Wrong", fb_framed="The correct option is framed.")
+    out.update(fb_correct="Correct", fb_noresp="No response", fb_wrong="Wrong", fb_framed=FB_FRAMED)
     return out
 
 
@@ -349,7 +353,8 @@ def plan_static(ns):
                     x=[float(v) for v in psi.x], first_index=int(psi.nextIntensityIndex))
 
     geometry = dict(  # degrees of visual angle, as the lab program has them (units='deg', monitor 'testMonitor')
-        ecc=float(C["d"]), pos=[[float(a), float(b)] for a, b in C["POS"]], names=C["NAMES"], gap=C["GAP"],
+        ecc=float(C["d"]), pos=[[float(a), float(b)] for a, b in C["POS"]], names=C["NAMES"], gap=C.get("GAP"),   # .get: the no-cue program has no options and so no GAP (its build drops the entry)
+       
         square=component_kwargs("colorUR")["width"], cue_frame_line=component_kwargs("Cue")["lineWidth"],
         fixation=component_kwargs("Fixation")["size"][0], mask_size=C["MASK_SIZE"], mask_tex_n=C["MASK_TEX_N"],
         box=list(component_kwargs("BOX")["size"]), label_height=component_kwargs("UL")["height"],
@@ -461,7 +466,7 @@ def main():
         masks.append(dict(file=name, db=db, seed=str(seed), rms=rms, scale=scale))
 
     # ---- pictures the lab shows (the key picture on the instruction page, the box on the response screen) ----
-    images = {"box": "box.png"}                    # the picture of the four keys is not shown online since version 3 (mouse answer)
+    images = dict(IMAGES)
     for f in images.values():
         shutil.copyfile(os.path.join(ROOT, "stimuli", f), os.path.join(STIM, f))
 
@@ -472,6 +477,8 @@ def main():
     static = plan_static(ns)
     groups = {"hp": [f for t in hp for f in t["files"]], "img": list(images.values()),
               "fix": [s["file"] for s in fixed], "mask": [m["file"] for m in masks]}
+    if not images:
+        del groups["img"]
     for b in range(0, half, LEVELS_PER_BUNDLE):
         groups[f"s{b // LEVELS_PER_BUNDLE}"] = [s["file"] for lv in levels[b:b + LEVELS_PER_BUNDLE] for key in ("hi", "lo") for s in lv[key]]
 
@@ -497,7 +504,7 @@ def main():
     print(f"total {len(wavs)} wav files, {mb(wavs):.1f} MB in {os.path.relpath(STIM, ROOT)} (base64 bundles are 4/3 of that)")
     worst = max(abs(s["realised_db"] - s["db"]) for lv in levels for k in ("hi", "lo") for s in lv[k])
     print(f"largest |realised - requested| SNR: {worst:.1e} dB; peak-limited files: {sum(s['peak_scale'] < 1 for lv in levels for k in ('hi', 'lo') for s in lv[k])}")
-    print("next: python online/pack_stimuli.py grt_calib; python online/check_pavlovia_deploy.py --pilot grt_calib --write-manifest")
+    print(f"next: python online/pack_stimuli.py {DESIGN}; python online/check_pavlovia_deploy.py --pilot {DESIGN} --write-manifest")
     print(f"mirror asymmetry of the grid, largest ||x_k| - |x_(99-k)||: {max(abs(lv['db'] - lv['db_mirror']) for lv in levels):.1e} dB")
 
 

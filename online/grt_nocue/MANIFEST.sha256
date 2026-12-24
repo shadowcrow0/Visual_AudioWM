@@ -1,0 +1,46 @@
+# grt_nocue: the files to upload. `sha256sum -c MANIFEST.sha256` checks them; sizes in bytes are in the comment column.
+# Rewrite with: python online/check_pavlovia_deploy.py --write-manifest
+d13081fe220c2422164a9efb9ffbed878ac8da37a92c9a0c22e875ebead8dd9c  index.html
+# size 4368  index.html
+1ebb25ac7cad6877ef69d0392aa25a6a7006019ba926d944136d1aec649cf2f0  experiment.js
+# size 67884  experiment.js
+3392d9015dfd97fb36fbe9b310a805ed7b9e752b763a904f178979f8ff250206  conditions.json
+# size 92484  conditions.json
+2b5a14d24b4d34eae6fcdfa13fe5f16df4ec05751c1f69b6e88e063270fff664  js/jspsych.js
+# size 98520  js/jspsych.js
+fa82c872674d17a559d9a8930b4ad23dfaa51bbc8f51c3261c119b2eb164ec09  js/jspsych.css
+# size 475137  js/jspsych.css
+56a7bc9c0c07c7ed1f50f7d64fbb6d97b8c5140f5c9f2dfa910ca661e2d54e5d  js/plugin-html-keyboard-response.js
+# size 3250  js/plugin-html-keyboard-response.js
+e255add7ab35a033678c030bc9eccf16e0a80b8f9daf51c0564f1ed444e9e7af  js/plugin-audio-keyboard-response.js
+# size 4150  js/plugin-audio-keyboard-response.js
+22010ec41d4d9cf2f14598f8a37022e8ca101ab5fa398d1e0edae8abd7b8671d  js/plugin-preload.js
+# size 5909  js/plugin-preload.js
+28e17a737d38c2ef23fb77186f3da3d64b73d1eb76262dd99579432abacfc1c4  psi.js
+# size 53707  psi.js
+433b5f5b2909741337f93aa6a7c0a661d1aa32ff2e002793375f3b58c613c643  bundles/stim_fix.json
+# size 2149441  bundles/stim_fix.json
+bbf1a922d58dea38cd7e0cd7c8e73481230d899e93f6144b76142b1150141581  bundles/stim_hp.json
+# size 4234951  bundles/stim_hp.json
+f98b3886653b753ffe988deeacd517514dbb89c22bd4a8fe315fec37b5ce4366  bundles/stim_mask.json
+# size 1697137  bundles/stim_mask.json
+8e35d525f691875b88f313059bfb668f5fbbbe8e8f5edfca85322736899b3d62  bundles/stim_s0.json
+# size 2149441  bundles/stim_s0.json
+8b33477dc4ad68ef80d444ef85a0a6de6395b168a7b7b74d7e2810399ee60e59  bundles/stim_s1.json
+# size 2149441  bundles/stim_s1.json
+e3210566f1e052bc56de28bc232b5ba1ae48148b54f3654812e5812e87555214  bundles/stim_s2.json
+# size 2149441  bundles/stim_s2.json
+0e19111668140af7097beffdeb70adc2356b53b215f701b910dbe4f3920a8863  bundles/stim_s3.json
+# size 2149441  bundles/stim_s3.json
+63c1716b89a607d3a626e568fc08d43d6cbb022408b53efd9cdc089efbc6611e  bundles/stim_s4.json
+# size 2149441  bundles/stim_s4.json
+d5f9fee6e002c832e0ec6300426dfe2ab06a0ba1faff426da87a61e84730102f  bundles/stim_s5.json
+# size 2149441  bundles/stim_s5.json
+de81f02c3edcd6147f4759174b39466d4add9e50edff4103810cef1c5ede17ca  bundles/stim_s6.json
+# size 2149441  bundles/stim_s6.json
+b4f4a044eb4b0f9a605ad1a181ad336d291391e1a560bae960c672c62021dea1  bundles/stim_s7.json
+# size 2149441  bundles/stim_s7.json
+95739ee5182a8f96c3874a55eab4e652e0057f4ab4822b366a54a98b1daf45c8  bundles/stim_s8.json
+# size 2149441  bundles/stim_s8.json
+a8ba6fc56f39babebbc52438b445492086e7725140767531dd717523934316b0  bundles/stim_s9.json
+# size 2149441  bundles/stim_s9.json

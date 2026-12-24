@@ -37,6 +37,9 @@
  * trial of each block (study, mask, cue frame, cue item, options, feedback).
  *
  *   node online/grt_calib_browser_test.js --failures
+ *   node online/grt_calib_browser_test.js out.csv "maxtrials=6&speed=8" --dir=grt_nocue      the no-cue project (online/grt_nocue/):
+ *        its response screen has four empty frames; opt_perm there is the item studied at each corner, so the
+ *        simulated observer below answers it unchanged. --dir may stand anywhere on the command line.
  * What does the page show when an uploaded file is missing or damaged? (As online/calib_pilot_failure_test.js does for
  * that study.) Each case serves the folder with one file damaged; the page must stop with a message that names it:
  *   psi.js missing | a bundle missing | conditions.json cut short | a bundle swapped for another | js/jspsych.js cut short
@@ -46,12 +49,15 @@
 const { chromium } = require("playwright");
 const http = require("http");
 const fs = require("fs"), path = require("path");
-const Psi = require("./grt_calib/psi.js");
+const dirArg = process.argv.find(a => a.startsWith("--dir="));
+const NAME = dirArg ? dirArg.slice(6) : "grt_calib";                         // the project folder: grt_calib (default) or grt_nocue
+if (dirArg) process.argv.splice(process.argv.indexOf(dirArg), 1);
+const Psi = require(`./${NAME}/psi.js`);
 const out = process.argv[2] || "grt_calib_browser_test.csv";
 const extra = process.argv[3] ? "&" + process.argv[3] : "";
 const OBS = Object.assign({ col: [2.0, 4.0], snd: [-1.5, 3.0], lapse: 0.04, seed: 1, rt: 350, miss: 0, move: 300, detour: 0, pause: 0, letgo: 0, latepress: 0, earlyrelease: 0, fsexit: [], zoom: [], pavlovia: null, failuploads: [], prolific: false }, process.argv[4] ? JSON.parse(process.argv[4]) : {});
 const SHOTS = process.argv[5] || null;
-const dir = path.join(__dirname, "grt_calib");
+const dir = path.join(__dirname, NAME);
 const speed = (/speed=([0-9.]+)/.exec(extra) || [0, 1])[1];
 
 let a = OBS.seed >>> 0;                                                      // mulberry32, so a run can be repeated
@@ -140,7 +146,7 @@ else (async () => {
       return part === undefined ? null : part.slice(part.indexOf("\r\n\r\n") + 4).replace(/\r\n$/, "");
     };
     await page.route("**/lib.pavlovia.org/**", r => r.fulfill({ contentType: "text/javascript", body: fs.readFileSync(path.join(__dirname, "..", "tests", "fixtures", "jspsych-7-pavlovia-2022.1.1.js")) }));
-    await page.route("**/config.json", r => r.fulfill({ contentType: "application/json", body: JSON.stringify({ experiment: { name: "grt_calib", fullpath: "LoraC/grt_calib" }, pavlovia: { URL: "https://pavlovia.org/" }, gitlab: { projectId: 547881 } }) }));
+    await page.route("**/config.json", r => r.fulfill({ contentType: "application/json", body: JSON.stringify({ experiment: { name: NAME, fullpath: "LoraC/" + NAME }, pavlovia: { URL: "https://pavlovia.org/" }, gitlab: { projectId: 547881 } }) }));
     await page.route("https://pavlovia.org/**", async r => {
       const q = r.request(), m = q.method(), u = q.url();
       if (m === "OPTIONS") return r.fulfill({ status: 204, headers: cors });

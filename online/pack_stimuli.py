@@ -35,7 +35,7 @@ def main():
     elif cond.get("design") == "calib_pilot":
         for k in range(0, len(cond["trials"]), ROWS_PER_PART):
             groups[f"p{k // ROWS_PER_PART + 1}"] = [os.path.basename(t[f"file{slot}"]) for t in cond["trials"][k:k + ROWS_PER_PART] for slot in (1, 2)]
-    elif cond.get("design") == "grt_calib":          # the generator names the groups itself (conditions.json "bundle_groups": levels, fixed level, masks, pictures)
+    elif cond.get("design") in ("grt_calib", "grt_nocue"):          # the generator names the groups itself (conditions.json "bundle_groups": levels, fixed level, masks, pictures)
         groups = {g: list(files) for g, files in cond["bundle_groups"].items()}
     else:
         for snr in cond["snrs"]:
