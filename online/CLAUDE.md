@@ -8,15 +8,16 @@ written from the repository root.
 ## Checklist: changing an online page
 
 ```
-1 edit      the SOURCE: online/grt_calib/experiment.js, or online/sft_calib/ for both SFT
+1 edit      the SOURCE: online/grt_calib/experiment.js (GRT with a cue), online/grt_nocue/experiment.js
+            (GRT without a cue: its own program, not a copy to keep in step), or online/sft_calib/ for both SFT
             projects (online/sft_main/ holds copies). Settings and texts that the lab owns
             are read from the lab script by the generator, not typed again.
 2 version   raise the plan version in the generator (VERSION in make_grt_calib_stimuli.py,
             version= in make_sft_calib_stimuli.py) when the participant's experience or the
             data columns change; the tests assert the number; the README gets one paragraph
             per version.
-3 build     python online/make_grt_calib_stimuli.py     | python online/make_sft_calib_stimuli.py
-            python online/pack_stimuli.py grt_calib     | ... sft_calib ; ... sft_main
+3 build     python online/make_grt_calib_stimuli.py     | python online/make_sft_calib_stimuli.py     | python online/make_grt_nocue_stimuli.py
+            python online/pack_stimuli.py grt_calib     | ... sft_calib ; ... sft_main                 | ... grt_nocue
             python online/check_pavlovia_deploy.py --pilot <name> --write-manifest   (each folder)
 4 driver    a new step the participant has to take (a button, a question) needs the same step
             in online/*_browser_test.js, or every browser test hangs at it.
@@ -73,6 +74,11 @@ build; the two differ only in conditions.json (sft_main has `dfp`).
   changing `online/grt_calib_psi_wasm/src/lib.rs`: rebuild, then re-run
   `online/make_grt_calib_stimuli.py` (the plan records the module's checksum and
   the page refuses a psi.js that carries another one), then the manifest.
+- **`online/grt_nocue/` shares its build with `grt_calib` but not its page program** (DECISIONS 46).
+  `psi.js`, `index.html` and `js/` there are COPIES made by `online/make_grt_nocue_stimuli.py`: edit them in
+  `grt_calib/`, then rebuild BOTH projects (a new `psi.js` changes both plans' checksum). `experiment.js` is NOT a
+  copy: a fix that both pages need is made twice, by hand. A change to `online/make_grt_calib_stimuli.py` runs for
+  both: run `tests/test_grt_calib_plan.py` and `tests/test_grt_nocue_plan.py`.
 - **Do not edit `online/sft_main/experiment.js`, `index.html` or `js/`.** They are
   copies; the source is `online/sft_calib/`. After editing there: re-run
   `online/make_sft_calib_stimuli.py`, `pack_stimuli.py` for both folders and both

@@ -40,7 +40,11 @@ sys.path.insert(0, ROOT)
 from pavlovia_to_perception_csv import val, write_if_same_or_new  # noqa: E402   (same rules for null cells and for never overwriting a session)
 import mouse_measures  # noqa: E402   (the trajectory measures: the lab program computes them with the same function)
 
-PLAN = os.path.join(HERE, "grt_calib", "conditions.json")
+# The two online GRT projects (DECISIONS 46): the page writes its `design` into every row, and that picks the plan, the lab
+# program the session is replayed with, the lab expName and the output name. A grt_nocue file has one more column, `procedure`.
+DESIGNS = {"grt_calib": dict(exp_name="GRTv3_ada", lab="GRTv3_ada_EN.py", suffix="_grt_calib_online", extra_cols=[]),
+           "grt_nocue": dict(exp_name="GRTv3_nocue", lab="GRTv3_nocue_EN.py", suffix="_grt_nocue_online", extra_cols=["procedure"])}
+PLAN = os.path.join(HERE, "grt_calib", "conditions.json")        # grt_calib's plan; convert() reads the plan of the file's own design
 SLOTS = ["UR", "UL", "BL", "BR"]                                  # the lab's NAMES, the order of POS
 MT_COLS = [k if k.startswith("mt_") else "mt_" + k for k in mouse_measures.columns({s_: None for s_ in SLOTS})]
 LAB_COLS = ["participant", "expName", "phase", "is_practice", "trial_i", "colour_arc_lo", "colour_arc_hi", "snr_hi", "snr_lo",
@@ -93,11 +97,16 @@ def plan_index(plan):
     return out
 
 
-def replay(rows, finals):
+def replay(rows, finals, design="grt_calib"):
     """Run the recorded session through the lab's AGRT.py. Returns (summary dict, the two posteriors)."""
     import numpy as np
     import make_grt_calib_stimuli as G
-    ns = G.lab_namespace(psi=True)
+    if design == "grt_nocue":                              # the AGRTHandler call is rebuilt from that project's own lab program
+        import make_grt_nocue_stimuli as N
+        with N.configured():
+            ns = G.lab_namespace(psi=True)
+    else:
+        ns = G.lab_namespace(psi=True)
     agrt = ns["agrt"]
     out = dict(n_trials=0, proposals_same=0, ties_resolved=0, proposals_different=[], max_abs_alpha_diff=0.0, max_rel_beta_diff=0.0)
     for phase, psi in (("adapt_col", agrt._psi1), ("adapt_snd", agrt._psi2)):
@@ -178,11 +187,14 @@ def convert(path, new_id=None, force=False, do_replay=True, outdir=None, plot_pa
     if not wm:
         raise SystemExit(f"{path}: no calibration trials (task = wm) in this file")
     first = wm[0]
-    if val(first.get("design")) != "grt_calib":
-        raise SystemExit(f"{path}: design is {first.get('design')!r}, not grt_calib")
-    plan = json.load(open(PLAN, encoding="utf-8"))
+    design = val(first.get("design"))
+    if design not in DESIGNS:
+        raise SystemExit(f"{path}: design is {first.get('design')!r}, not one of {sorted(DESIGNS)}")
+    D = DESIGNS[design]
+    plan_path = os.path.join(HERE, design, "conditions.json")
+    plan = json.load(open(plan_path, encoding="utf-8"))
     if (val(first.get("version")), val(first.get("built"))) != (str(plan["version"]), plan["built"]):
-        raise SystemExit(f"{path}: recorded with plan version {first.get('version')} built {first.get('built')}; online/grt_calib/conditions.json is "
+        raise SystemExit(f"{path}: recorded with plan version {first.get('version')} built {first.get('built')}; online/{design}/conditions.json is "
                          f"version {plan['version']} built {plan['built']}. Convert with the plan the session ran on.")
     if new_id is None and val(first.get("id_source")) != "link":
         raise SystemExit(f"{path}: the id {first['participant']!r} was made up by the page; give the participant code with --id")
@@ -208,8 +220,8 @@ def convert(path, new_id=None, force=False, do_replay=True, outdir=None, plot_pa
         if m is None or str(m["seed"]) != r["mask_noise_seed"]:
             bad.append(f"trial_i {r['trial_i']} mask: {r['mask_file']} seed {r['mask_noise_seed']}")
         pos = lambda q: str((P[q][0], P[q][1]))
-        row = {k: val(r.get(k)) for k in LAB_COLS + ONLINE_COLS}
-        row.update(participant=pid, expName=EXP_NAME, source=source,
+        row = {k: val(r.get(k)) for k in LAB_COLS + ONLINE_COLS + D["extra_cols"]}
+        row.update(participant=pid, expName=D["exp_name"], source=source,
                    is_practice=pybool(r["is_practice"]), mask_visual=pybool(r["mask_visual"]), mask_audio=pybool(r["mask_audio"]), is_correct=pybool(r["is_correct"]),
                    quad_content=pylist(r["quad_content"]), time_perm=pylist(r["time_perm"]), opt_perm=pylist(r["opt_perm"]),
                    rt=None if val(r["rt"]) is None else float(r["rt"]) / 1000.0,              # the lab writes seconds
@@ -249,7 +261,7 @@ def convert(path, new_id=None, force=False, do_replay=True, outdir=None, plot_pa
     rep, post = None, None
     if do_replay:
         try:
-            rep, post = replay(wm, finals)
+            rep, post = replay(wm, finals, design)
         except ImportError as e:
             print(f"replay skipped: {e} (numpy and scipy are needed to run AGRT.py); no posterior file is written")
 
@@ -282,7 +294,7 @@ def convert(path, new_id=None, force=False, do_replay=True, outdir=None, plot_pa
     is_test = any(val(first.get(k)) is not None for k in ("test_maxtrials", "test_speed"))
     complete = len(block("adapt_col")) == C["N_ADAPT_COL"] and len(block("adapt_snd")) == C["N_ADAPT_SND"]
     fnum = lambda k: None if k not in finals else float(finals[k])
-    summ = dict(participant=pid, design="grt_calib", version=plan["version"], built=plan["built"], source=source, source_file=os.path.basename(path),
+    summ = dict(participant=pid, design=design, version=plan["version"], built=plan["built"], source=source, source_file=os.path.basename(path),
                 id_in_file=first["participant"], id_source=val(first.get("id_source")), order_seed=val(first.get("order_seed")),
                 complete=complete, test_run=is_test, test_maxtrials=val(first.get("test_maxtrials")), test_speed=val(first.get("test_speed")),
                 practice_mouse=block_summary("practice_mouse"), colour=block_summary("adapt_col"), sound=block_summary("adapt_snd"),
@@ -310,9 +322,9 @@ def convert(path, new_id=None, force=False, do_replay=True, outdir=None, plot_pa
 
     outdir = outdir or os.path.join(ROOT, "data")
     os.makedirs(outdir, exist_ok=True)
-    base = os.path.join(outdir, pid + SUFFIX)
+    base = os.path.join(outdir, pid + D["suffix"])
     buf = io.StringIO()
-    w = csv.DictWriter(buf, fieldnames=LAB_COLS + ONLINE_COLS, lineterminator="\r\n"); w.writeheader(); w.writerows(out)
+    w = csv.DictWriter(buf, fieldnames=LAB_COLS + ONLINE_COLS + D["extra_cols"], lineterminator="\r\n"); w.writeheader(); w.writerows(out)
     write_if_same_or_new(base + ".csv", buf.getvalue(), force)
     write_if_same_or_new(base + ".json", json.dumps(summ, indent=2), force)
     if post is not None:
@@ -335,8 +347,10 @@ def convert(path, new_id=None, force=False, do_replay=True, outdir=None, plot_pa
             print(f"      mouse: start of movement {f3(mo['median_init_time'])} s, pauses {f3(mo['median_pause_time'])} s, hesitation {f3(mo['median_hesitation'])} s (medians); "
                   f"largest deviation {f3(mo['median_MAD'])} deg; first headed elsewhere {mo['changed_mind']}/{b['n_answered']}; late starts {mo['init_late']}; "
                   f"button let go before the options {mo['hold_broken_trials']}, before reaching an option {mo['let_go_before_an_option']}; "
-                  f"release to confirming click {f3(mo['median_release_to_click_s'])} s; cue item delayed {mo['cue_item_delayed_trials']}; "
-                  f"{f3(mo['median_samples_per_s'])} samples/s")
+                  f"release to confirming click {f3(mo['median_release_to_click_s'])} s; "
+                  # hold_wait_ms: grt_calib = how much later than its schedule the cue item came; grt_nocue = start circle shown -> button held
+                  + (f"circle held more than 50 ms after it came on {mo['cue_item_delayed_trials']}; " if design == "grt_nocue" else f"cue item delayed {mo['cue_item_delayed_trials']}; ")
+                  + f"{f3(mo['median_samples_per_s'])} samples/s")
     if finals:
         print(f"  levels for the main task: colour arc {fnum('final_colour_arc_lo'):+.2f} / {fnum('final_colour_arc_hi'):+.2f} dE00"
               + (f" ({summ['final_colour_hex'][0]}, {summ['final_colour_hex'][1]})" if rep else "") + f";  SNR hi {fnum('final_snr_hi'):+.2f} / lo {fnum('final_snr_lo'):+.2f} dB")

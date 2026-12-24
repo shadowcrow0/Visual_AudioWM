@@ -31,10 +31,13 @@ says which file owns which constant; `DECISIONS.md` says why a value is what it 
 
 | The request mentions | Files | Runs where |
 |---|---|---|
-| GRT in the lab | `GRTv3_ada_EN.py`, `mouse_measures.py`, `AGRT.py` | PsychoPy, lab machine only |
+| GRT in the lab | `GRTv3_ada_EN.py` (with a cue), `GRTv3_nocue_EN.py` (no cue, DECISIONS 46), `mouse_measures.py`, `AGRT.py` | PsychoPy, lab machine only |
 | SFT in the lab | `SFT_WM_nochange_EN.py`, `adaptive_vawm_EN.py`, the sibling repo `../adaptiveSFT` | PsychoPy, lab machine only |
-| online / Pavlovia / Prolific | `online/` (projects `grt_calib`, `sft_calib`, `sft_main`; the pilots `snr_pilot`, `calib_pilot`) | a browser; headless Chromium here |
+| online / Pavlovia / Prolific | `online/` (projects `grt_calib`, `grt_nocue`, `sft_calib`, `sft_main`; the pilots `snr_pilot`, `calib_pilot`) | a browser; headless Chromium here |
 | analysis of collected data | `analyze/`, `data/` | here |
+
+GRT exists as TWO programs since 2026-12-24: the original with a cue and the no-cue variant, each with its own lab
+script and its own online project. "Change GRT" names one of them; a change to one is not copied into the other.
 
 "Do the lab version too" is a separate request each time: a change to an online page is not
 copied into the lab script, or the other way round, unless the researcher says so.
@@ -96,11 +99,12 @@ uv pip install --python <dir>/bin/python numpy scipy pandas pymc nutpie arviz py
 | Command | Covers | Time here |
 |---|---|---|
 | `pytest -q tests/test_sft_calib_online.py tests/test_grt_calib_plan.py tests/test_online_manifest.py` | plans, manifests, converters | 2 s |
-| `pytest -q --ignore=tests/test_sft_calib_browser.py --ignore=tests/test_grt_calib_browser.py` | everything without a browser (PyMC fits, WebAssembly rebuild check) | 5 min |
+| `pytest -q --ignore=tests/test_sft_calib_browser.py --ignore=tests/test_grt_calib_browser.py --ignore=tests/test_grt_nocue_browser.py` | everything without a browser (PyMC fits, WebAssembly rebuild check) | 5 min |
 | `pytest -q tests/test_grt_calib_browser.py` | the GRT page in headless Chromium | about 4 min |
+| `pytest -q tests/test_grt_nocue_plan.py tests/test_grt_nocue_lab.py tests/test_grt_nocue_browser.py` | the no-cue GRT: plan, lab logic with stand-ins, its page in headless Chromium | 40 s |
 | `pytest -q tests/test_sft_calib_browser.py` | both SFT pages in headless Chromium | 8 min |
 | `python online/sft_calib_robot.py --out answers.json`, then `node online/sft_calib_browser_test.js out.csv "order_seed=11" answers.json --dir=sft_main` | one full-length simulated SFT session | 25 min |
-| `node online/grt_calib_browser_test.js out.csv "order_seed=11"` | one full-length simulated GRT session | 26 min |
+| `node online/grt_calib_browser_test.js out.csv "order_seed=11"` (add `--dir=grt_nocue` for the no-cue page) | one full-length simulated GRT session | 26 min |
 
 - Anything over two minutes runs in the background; write documents meanwhile. Two
   browser runs can go side by side (each driver takes a free port).
@@ -109,7 +113,7 @@ uv pip install --python <dir>/bin/python numpy scipy pandas pymc nutpie arviz py
 - A full-length session is run once for a change that touches the trial loop, the fit, or
   what is uploaded; its numbers go into the README. Compare the page's fit with an offline
   PyMC fit of the same file (`online/fit_sft_calib.py`).
-- A lab script (`GRTv3_ada_EN.py`, `SFT_WM_nochange_EN.py`) can only be compiled here
+- A lab script (`GRTv3_ada_EN.py`, `GRTv3_nocue_EN.py`, `SFT_WM_nochange_EN.py`) can only be compiled here
   (`python -m py_compile`). Say "compiled, not run".
 - The WebAssembly modules need Rust with the targets `wasm32-unknown-unknown` and
   `wasm32-wasip1` (`online/build_wasm.py`; `--check` is part of the tests).
@@ -256,6 +260,14 @@ toward /pi/ on this token has **not been piloted** — if it does not, the
 estimated sound α/β reflect the learned feedback rule, not perception; and
 (2) turning `SND_FEEDBACK` off removes the anchor and the curve may floor at
 0.5 again, breaking the model.
+
+**`GRTv3_nocue_EN.py` — the same design without a cue** (2026-12-24, DECISIONS 46; a separate program, made from
+`GRTv3_ada_EN.py`). After study and mask a start circle appears; once the left button is held on it the response
+screen comes at once: the probe (target_item's colour as a square on the screen centre, its sound once) with four EMPTY
+frames at the study positions. The participant drags to the corner WHERE THAT ITEM APPEARED and clicks the frame. The
+answer is a place; `opt_perm` is `quad_content` there, so the item studied at the chosen corner is scored by the
+original's code. No invalid trials: main = 36 per item x serial cell (576). The cue columns are kept with the values of
+a valid trial and `procedure = 'no_cue'` tells the files apart: `cue_valid = 1` does NOT mean a cue was shown there.
 
 ⛔ `GRTv3_a.py` asks "clear or noisy" and is kept only as the predecessor (`archive/`).
 

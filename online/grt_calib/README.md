@@ -6,7 +6,7 @@
 開始前多問一題「是不是用滑鼠」並做一次滑鼠檢查。作答時限 2 秒 → 3 秒。見下面「用滑鼠作答」。
 **第 4 版（2026-12-17，研究者指定）**：(1) 開頭加 6 題滑鼠操作的練習（不計分、不給 Psi）；(2) 必須全螢幕、不允許縮放，離開全螢幕或縮放時畫面被蓋住、那一題作廢；(3) 每做完一題就把資料送到 Pavlovia，不再等到整場結束。實驗室程式同一天改成同一套滑鼠操作。見下面「第 4 版」。
 **第 5 版（2026-12-17，研究者指定）**：`psi.js` 的計算改在 WebAssembly 裡做。程序與數字不變（對 `AGRT.py` 的差仍是 1e-14 等級），差別是每個瀏覽器算出來逐位相同。見 `../grt_calib_psi_wasm/README.md`。
-**第 6 版（2026-12-17，研究者指定「加關掉夜光」）**：是非題多一題，請受試者關掉夜光／藍光濾鏡並回答（`experiment.js:743`，文字在 `make_grt_calib_stimuli.py:410`）；答 N 就結束。
+**第 6 版（2026-12-17，研究者指定「加關掉夜光」）**：是非題多一題，請受試者關掉夜光／藍光濾鏡並回答（`experiment.js:743`，文字在 `make_grt_calib_stimuli.py:415`）；答 N 就結束。
 答案記在 `night_light_off`（1 = 是）。夜光是作業系統在網頁畫好之後才套上的，網頁偵測不到，所以是自我報告。其餘與第 5 版相同。`DECISIONS.md` 第 42 條。
 **第 7 版（2026-12-17，研究者指定「加上整合到 Prolific」）**：連結帶 Prolific 的三個參數時記下來（`prolific_pid`、`prolific_study_id`、`prolific_session_id`，`experiment.js:42`），
 做完且資料存好之後導回 Prolific 並帶完成碼（`:297`）；中途結束的人請他回 Prolific 退回這次參加（`:302`）。完成碼放在 `make_grt_calib_stimuli.py:93`，**目前是空的**。
@@ -84,7 +84,7 @@ Pavlovia 的資料夾裡，做完的人有兩個檔：`grt_calib_<頁面產生�
 | 回饋：框出正確選項 + Correct / Wrong | 1.5 s | `:2583-2604` 〔字面〕 |
 | 空白 | 0.3 s | `:2613` 〔字面〕 |
 
-這些數字不寫在 `experiment.js` 裡：產生器用 `ast` 從 `GRTv3_ada_EN.py` 取出來放進 `conditions.json`（`make_grt_calib_stimuli.py:138`、`:321`）；
+這些數字不寫在 `experiment.js` 裡：產生器用 `ast` 從 `GRTv3_ada_EN.py` 取出來放進 `conditions.json`（`make_grt_calib_stimuli.py:143`、`:339`）；
 Builder 寫成比較式的三個時間（空框 1.0、項目 1.0、回饋後空白 0.3）是手抄的，`tests/test_grt_calib_plan.py` 檢查那幾行原文還在。
 
 ## 用滑鼠作答（第 3 版）
@@ -127,7 +127,7 @@ Builder 寫成比較式的三個時間（空框 1.0、項目 1.0、回饋後空�
 | `drag_ok`、`mt_release_slot`、`mt_release_ms`、`mt_releases`（12-17 起實驗室也寫） | 有沒有一路按著拖到某個選項才放開、放開在哪個選項（空白 = 不在任何選項上）、選項出現到放開的毫秒數、作答期間放開了幾次 |
 | `hold_ok`、`hold_broken`、`hold_press_ms`、`hold_wait_ms`、`hold_ignored`（實驗室也寫）；線上才有：`mt_init_ms`、`pointer_type` | 頁面自己算的起動時間（用來決定要不要提醒）、有沒有一路按住到選項出現、中途放開或離開圈的次數、起始圈出現到按下的時間、提示項目因為還沒按住而晚了多久、被忽略的點擊數、指標裝置類型 |
 
-指標**只有一份實作**：`mouse_measures.py`（定義與門檻在檔頭，`:60-64`）。實驗室程式每題算一次（`GRTv3_ada_EN.py:2494`），線上頁面只記原始軌跡，轉檔時用同一個函式算（`pavlovia_to_grt_calib_csv.py:230`）。
+指標**只有一份實作**：`mouse_measures.py`（定義與門檻在檔頭，`:60-64`）。實驗室程式每題算一次（`GRTv3_ada_EN.py:2494`），線上頁面只記原始軌跡，轉檔時用同一個函式算（`pavlovia_to_grt_calib_csv.py:243`）。
 **指標算到哪一點為止**：兩邊都是「在選項上放開」那一刻（`mt_end = release`），不是確認的點擊——放開到點擊之間游標停在選項上，不屬於移動的過程，另外記成 `mt_confirm_time`。
 沒有在選項上放開過的題（`drag_ok = 0`）算到點擊為止（`mt_end = click`），沒作答的題算到時限（`limit`）。這條規則寫在 `mouse_measures.measures_to_release`（`mouse_measures.py:324`），兩邊共用。`mt_x / mt_y / mt_t` 一律保留到點擊為止的完整軌跡。
 頁面自己算的起動時間和這個函式算的若差超過 2 ms，轉檔會停下來（`:237`）。
@@ -226,7 +226,7 @@ lapse 0.08（`GRTv3_ada_EN.py:994-997`、`:904`）。
 測試把同一條規則套在 Python 物件上，numpy 若選了平手中的另一個才改指標；開發機上一次都不需要。第一題之後最小的間距是 5.8e-10（另外的模擬）到 2.7e-8（測試裡），
 遠大於兩邊的數值差。
 
-轉檔時會把整場資料再餵給 `AGRT.py` 重跑一次（`pavlovia_to_grt_calib_csv.py:95`），所以**每一位受試者**的資料都會檢查頁面的 Psi 是否等於 `AGRT.py`。
+轉檔時會把整場資料再餵給 `AGRT.py` 重跑一次（`pavlovia_to_grt_calib_csv.py:100`），所以**每一位受試者**的資料都會檢查頁面的 Psi 是否等於 `AGRT.py`。
 
 `AGRT.py:406` 傳入 `sqrt(0.64)`，`:170` 又開一次根號，每維目標是 0.64^(1/4) = 0.894（`review/voicing×顏色互動_資料怎麼量到.md` 已記載）。移植照做，沒有修正。
 
@@ -265,7 +265,7 @@ Psi 從 100 點的格子選 x（−18 到 +18 dB，間距 0.364 dB），該題�
 
 ## 資料
 
-原始檔每個 WM 試次一列（`task = wm`）。轉檔後 `data/<id>_grt_calib_online.csv`：先是實驗室的欄名（`pavlovia_to_grt_calib_csv.py:46`），再是線上才有的（`:58`）。
+原始檔每個 WM 試次一列（`task = wm`）。轉檔後 `data/<id>_grt_calib_online.csv`：先是實驗室的欄名（`pavlovia_to_grt_calib_csv.py:50`），再是線上才有的（`:62`）。
 
 - 實驗室欄名：`phase`（`adapt_col` / `adapt_snd`）、`trial_i`（0–143）、`colour_arc_lo/hi`、`snr_hi/lo`、`quad_content`、`time_perm`、`target_serial`、`studyUR…BR`、
   `mask_*`、`snd_mask`、`cue_valid`、`relation`、`target_item`、`cued_item`、`target_quad`、`cue_idx`、`cue_color`、`cue_audi`、`opt_perm`、`pressed_key`、
@@ -310,7 +310,7 @@ Psi 從 100 點的格子選 x（−18 到 +18 dB，間距 0.364 dB），該題�
 15. 亂數（目標的另一維、位置、順序、選項排列）來自有種子的產生器（`experiment.js:73`，`order_seed` 記進資料），實驗室是沒有種子的 numpy（`GRTv3_ada_EN.py:432`）。分布相同。
 16. Psi 的平手規則（上面）；估計值與 `AGRT.py` 差在 1e-13 以內，不是逐位元。
 17. 每題開始前多約 0.15 s（排聲音的提前量 + 解碼），實驗室是約 26 ms 的混音（`snr_runtime.py:14-17`）。
-18. 文字：歡迎頁與說明頁裡講場次結構的句子改寫（`make_grt_calib_stimuli.py:289`），並加了耳機與音量的說明；其餘是實驗室原文。第一段結束的休息訊息是原文（`GRTv3_ada_EN.py:2641-2647`）。
+18. 文字：歡迎頁與說明頁裡講場次結構的句子改寫（`make_grt_calib_stimuli.py:307`），並加了耳機與音量的說明；其餘是實驗室原文。第一段結束的休息訊息是原文（`GRTv3_ada_EN.py:2641-2647`）。
 19. Esc：實驗室按 Esc 結束程式；頁面沒有這個功能。
 20. ~~資料在最後才送出；中途關掉分頁不會留下任何資料。~~ 第 4 版起每題上傳（`experiment.js:265`），最後外掛再送一次完整檔（`:808`）。見「第 4 版」。
 
@@ -325,7 +325,7 @@ Psi 從 100 點的格子選 x（−18 到 +18 dB，間距 0.364 dB），該題�
 27. **取樣方式不同**（上面「取樣」）：線上是事件式、時間不等距；實驗室是每格一次。指標在同一個函式裡用同一種方式處理。
 28. **作答時限 3 秒**只有線上有；**起動時限 1 秒**兩邊都有。
 29. **游標設定不受控制**，觸控板靠自我報告排除。
-30. 說明文字用實驗室的滑鼠版原文（`MOUSE_INSTRUCTION`，`GRTv3_ada_EN.py:503`），一字不改（實驗室 12-17 起也是按住、拖、放、點；產生器檢查那幾句還在，`make_grt_calib_stimuli.py:310`）。按鍵對照圖不再顯示。
+30. 說明文字用實驗室的滑鼠版原文（`MOUSE_INSTRUCTION`，`GRTv3_ada_EN.py:503`），一字不改（實驗室 12-17 起也是按住、拖、放、點；產生器檢查那幾句還在，`make_grt_calib_stimuli.py:328`）。按鍵對照圖不再顯示。
     實驗室的鍵盤版原文說標籤在顏色「underneath」，滑鼠版改成「above it」（程式一直是把標籤畫在上方）。
 
 **第 2 版加的（研究者 12-07 指定，實驗室都沒有）**
@@ -334,7 +334,7 @@ Psi 從 100 點的格子選 x（−18 到 +18 dB，間距 0.364 dB），該題�
 24. **兩個是非題**，在歡迎頁之後、耳機檢查之前（`experiment.js:730`）：「Is English your first language?」「Are you wearing wired headphones (connected by a cable, not Bluetooth or wireless)?」，按 Y / N。
     任何一題答 N，頁面說明原因後結束，一題都不做、不送資料。答案記在每一列的 `native_english`、`wired_headphones`（1 = 是）。這是自我報告，頁面無法查證。
     第 3 版加「是不是用滑鼠」，第 6 版加「夜光／藍光濾鏡關了嗎」（`night_light_off`），規則相同，所以現在是四題。
-25. 歡迎頁加了「It is for people whose first language is English.」與「Please use wired headphones (not Bluetooth or other wireless ones, which delay the sound)」（`make_grt_calib_stimuli.py:293`）。
+25. 歡迎頁加了「It is for people whose first language is English.」與「Please use wired headphones (not Bluetooth or other wireless ones, which delay the sound)」（`make_grt_calib_stimuli.py:312`）。
 
 ## 驗證了什麼
 

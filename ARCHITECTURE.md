@@ -51,6 +51,8 @@ VAWM_run 的內容 = `make_run_bundle.py --repo <VAWM_run>` 的輸出。要改�
 | 噪音種子規則 `seed_for(phase, 試次, slot)`，探測另一個種子 | `sft_noise.py` docstring | SFT 腳本 `snd_path`、`sound_perception_EN.py` |
 | GRT 的常數（Builder 版） | `GRTv3_ada_EN.py` 436–522、905–928 行 | 只有它自己（modular 版在 `grtv3/config.py`） |
 | GRT 怎麼作答（`RESPONSE_MODE` 'mouse' / 'keys'）、起動時限 `MOUSE_INIT_LIMIT`、起始圈半徑與提醒文字（`MOUSE_START_RADIUS`、`MOUSE_HOLD_*`、`MOUSE_DRAG_TEXT`）、滑鼠練習題數 `N_MOUSE_PRACTICE`、滑鼠版的說明文字 | `GRTv3_ada_EN.py` 檔頭常數區（`FEEDBACK_SEC` 之後） | 它自己、`online/make_grt_calib_stimuli.py`（用 ast 讀） |
+| GRT「沒有提示」的做法（DECISIONS 46）：流程、常數、說明文字 | `GRTv3_nocue_EN.py`（由 `GRTv3_ada_EN.py` 改寫，**之後兩支分開維護**，改一支不會動到另一支） | 只有它自己；線上的 `online/make_grt_nocue_stimuli.py` 從它讀常數與文字 |
+| 線上 `grt_nocue` 的頁面程式 | `online/grt_nocue/experiment.js`（自己的原始檔）；`psi.js`、`index.html`、`js/` 是 `online/grt_calib/` 的複製品，由產生器複製 | `tests/test_grt_nocue_plan.py` 檢查複製品相同 |
 | 線上兩個計算模組的原始碼（GRT 的 Psi、SFT 的校準擬合，WebAssembly） | `online/grt_calib_psi_wasm/src/lib.rs`、`online/sft_fit_wasm/src/lib.rs` | `online/build_wasm.py` 編譯；Psi 寫進 `online/grt_calib/psi.js`，擬合寫成 `online/sft_fit_wasm/sft_fit.wasm`，再由 `online/make_sft_calib_stimuli.py` 以 base64 寫進兩個線上 SFT 專案的 `js/sft_fit_wasm.js`（DECISIONS 42） |
 | 滑鼠軌跡的指標怎麼算（起動時間、停頓、猶豫時間、MAD、AUC…）與門檻 | `mouse_measures.py` | `GRTv3_ada_EN.py`（每題算）、`online/pavlovia_to_grt_calib_csv.py`（轉檔時算） |
 | 實驗機的 PsychoPy 路徑 | `VAWM_run/_env.bat` | 所有 .bat |
@@ -137,6 +139,8 @@ grep 比讀全文便宜：`grep -n "^[A-Z_]* *=" SFT_WM_nochange_EN.py` 就能�
 `online/calib_pilot/` 是「聲音校準前測」的試作（單一 SNR +6 dB、216 題不同 + 108 題相同、題目依頻譜圖差別鋪開；`online/make_calib_pilot_stimuli.py` 產生，讀 `analyze/out/acoustic_scale_pairs.csv`）。它是提案的試作，不是實驗的一部分：實驗主程式沒有因它改動，要不要採用見 `review/evaluation_2026-11-24_current_vs_proposed_sound_scale.md` §7。`online/snr_pilot/` 保持原樣（WEB01 的資料出自它）；兩者共用 `pack_stimuli.py` 與 `pavlovia_to_perception_csv.py`。
 
 線上 SFT 有兩個專案資料夾（DECISIONS 42），由 `online/make_sft_calib_stimuli.py` 一次產生：`online/sft_calib/`（只有校準：兩段校準各自做完就在頁面上擬合並記下 L / H，然後結束；Pavlovia `LoraC/sft_calib`）與 `online/sft_main/`（正式：同樣的校準與擬合，再接主作業，用每個人自己的 L / H；`LoraC/sft_main`）。網頁程式只有一份：`experiment.js`、`index.html`、`js/` 的原始檔在 `sft_calib/`，產生器複製到 `sft_main/`，不要改複製品；兩邊的差別只在 `conditions.json` 有沒有 `dfp`。轉檔 `online/pavlovia_to_sft_calib_csv.py` 依資料的 `design` 欄讀對應的題目表。線上 GRT 只有校準（`online/grt_calib/`）。三個線上專案都要求全螢幕、不允許縮放、每題上傳，並可以接 Prolific（完成碼放在兩支產生器的 `PROLIFIC_COMPLETION_CODE`，設定步驟在 `online/PROLIFIC.md`；DECISIONS 40、43）。
+
+線上 GRT 也有兩個專案資料夾（DECISIONS 46），但關係不同：`online/grt_calib/`（原本的做法）和 `online/grt_nocue/`（沒有提示的做法）是**兩支頁面程式**，各有自己的 `experiment.js` 與實驗室腳本（`GRTv3_ada_EN.py` / `GRTv3_nocue_EN.py`）。共用的是建置程式（`online/make_grt_nocue_stimuli.py` 用自己的設定跑 `make_grt_calib_stimuli.py`）、`psi.js` / `index.html` / `js/`（複製）、轉檔程式（看 `design`）與瀏覽器驅動程式（`--dir=grt_nocue`）。說明在 `online/grt_nocue/README.md`。
 
 上傳到 Pavlovia 之後用 `online/check_pavlovia_deploy.py <帳號> <實驗名>` 逐檔比對（大小與 SHA-256；`online/calib_pilot/MANIFEST.sha256` 是同一份清單，`tests/test_online_manifest.py` 檢查它沒有過期）。檔案一律上傳或用 git 推，不用貼上文字建立：2026-11-26 部署上的 `js/jspsych.js` 只有前 20000 位元組，連結打不開（`online/calib_pilot/README.md`「2026-11-26 的事故」）。`online/calib_pilot_failure_test.js` 測檔案壞掉時頁面顯示什麼。
 
