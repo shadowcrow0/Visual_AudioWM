@@ -35,9 +35,14 @@ says which file owns which constant; `DECISIONS.md` says why a value is what it 
 | SFT in the lab | `SFT_WM_nochange_EN.py`, `adaptive_vawm_EN.py`, the sibling repo `../adaptiveSFT` | PsychoPy, lab machine only |
 | online / Pavlovia / Prolific | `online/` (projects `grt_calib`, `grt_nocue`, `sft_calib`, `sft_main`; the pilots `snr_pilot`, `calib_pilot`) | a browser; headless Chromium here |
 | analysis of collected data | `analyze/`, `data/` | here |
+| practice / 練習 / an exercise number (S10) | `practice/` (`practice/README.md`) | here or the researcher's machine (standard library only) |
 
 GRT exists as TWO programs since 2026-12-24: the original with a cue and the no-cue variant, each with its own lab
 script and its own online project. "Change GRT" names one of them; a change to one is not copied into the other.
+
+`practice/work/` is the researcher's own practice copy (DECISIONS 50): they are learning by making the edits. When asked for help with
+an exercise, explain and hint; do not make the edit or show `practice/_reference/solutions.py` unless they ask for the
+answer. Run `python practice/practice.py check <id>` for them, then `page`, when they say an exercise is done.
 
 "Do the lab version too" is a separate request each time: a change to an online page is not
 copied into the lab script, or the other way round, unless the researcher says so.
