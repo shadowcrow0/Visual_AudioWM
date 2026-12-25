@@ -1,0 +1,377 @@
+[
+ {
+  "file": "AGRT.py",
+  "lines": 597,
+  "blank": 85,
+  "comment_only_lines": 111,
+  "lines_with_a_comment": 119,
+  "code_lines": 401,
+  "functions": 19,
+  "classes": 3,
+  "longest_functions": [
+   {
+    "lines": 118,
+    "name": "__init__",
+    "at": 199,
+    "max_nesting": 2
+   },
+   {
+    "lines": 57,
+    "name": "GRTSubjectModel",
+    "at": 539,
+    "max_nesting": 3
+   },
+   {
+    "lines": 53,
+    "name": "__init__",
+    "at": 81,
+    "max_nesting": 2
+   },
+   {
+    "lines": 30,
+    "name": "estimateGRTintensities",
+    "at": 377,
+    "max_nesting": 5
+   },
+   {
+    "lines": 30,
+    "name": "addResponse",
+    "at": 318,
+    "max_nesting": 1
+   }
+  ],
+  "functions_over_60_lines": 1,
+  "module_level_statement_lines": 35,
+  "max_nesting_anywhere": 5,
+  "numeric_literals": 225,
+  "numeric_literals_not_0_1_2_outside_ALLCAPS_assignments": 15,
+  "ALLCAPS_names_defined": 0,
+  "lines_over_120_chars": 31,
+  "lines_over_160_chars": 13,
+  "distinct_names_of_1_or_2_chars": [
+   "c",
+   "d",
+   "i",
+   "l",
+   "m",
+   "n",
+   "np",
+   "os",
+   "x",
+   "y"
+  ],
+  "names_starting_with_underscore": 4
+ },
+ {
+  "file": "snr_audio.py",
+  "lines": 399,
+  "blank": 79,
+  "comment_only_lines": 39,
+  "lines_with_a_comment": 50,
+  "code_lines": 281,
+  "functions": 16,
+  "classes": 0,
+  "longest_functions": [
+   {
+    "lines": 58,
+    "name": "validate",
+    "at": 337,
+    "max_nesting": 1
+   },
+   {
+    "lines": 47,
+    "name": "_load_speech",
+    "at": 142,
+    "max_nesting": 3
+   },
+   {
+    "lines": 27,
+    "name": "mix_components",
+    "at": 247,
+    "max_nesting": 1
+   },
+   {
+    "lines": 22,
+    "name": "mix_at_snr_logged",
+    "at": 298,
+    "max_nesting": 1
+   },
+   {
+    "lines": 22,
+    "name": "_ltas",
+    "at": 202,
+    "max_nesting": 2
+   }
+  ],
+  "functions_over_60_lines": 0,
+  "module_level_statement_lines": 39,
+  "max_nesting_anywhere": 3,
+  "numeric_literals": 101,
+  "numeric_literals_not_0_1_2_outside_ALLCAPS_assignments": 55,
+  "ALLCAPS_names_defined": 11,
+  "lines_over_120_chars": 0,
+  "lines_over_160_chars": 0,
+  "distinct_names_of_1_or_2_chars": [
+   "N",
+   "W",
+   "_",
+   "a",
+   "ac",
+   "b",
+   "db",
+   "e",
+   "f",
+   "fn",
+   "g",
+   "hi",
+   "i",
+   "lo",
+   "m1",
+   "m2",
+   "n",
+   "np",
+   "nz",
+   "on",
+   "p",
+   "pk",
+   "r",
+   "s",
+   "sp",
+   "sr",
+   "w",
+   "x",
+   "y",
+   "y1",
+   "y2"
+  ],
+  "names_starting_with_underscore": 11
+ },
+ {
+  "file": "snr_runtime.py",
+  "lines": 279,
+  "blank": 52,
+  "comment_only_lines": 14,
+  "lines_with_a_comment": 18,
+  "code_lines": 213,
+  "functions": 9,
+  "classes": 1,
+  "longest_functions": [
+   {
+    "lines": 61,
+    "name": "validate",
+    "at": 214,
+    "max_nesting": 1
+   },
+   {
+    "lines": 54,
+    "name": "make",
+    "at": 102,
+    "max_nesting": 1
+   },
+   {
+    "lines": 18,
+    "name": "__init__",
+    "at": 79,
+    "max_nesting": 1
+   },
+   {
+    "lines": 12,
+    "name": "_prune",
+    "at": 186,
+    "max_nesting": 2
+   },
+   {
+    "lines": 9,
+    "name": "stats",
+    "at": 172,
+    "max_nesting": 0
+   }
+  ],
+  "functions_over_60_lines": 1,
+  "module_level_statement_lines": 49,
+  "max_nesting_anywhere": 2,
+  "numeric_literals": 57,
+  "numeric_literals_not_0_1_2_outside_ALLCAPS_assignments": 33,
+  "ALLCAPS_names_defined": 0,
+  "lines_over_120_chars": 0,
+  "lines_over_160_chars": 0,
+  "distinct_names_of_1_or_2_chars": [
+   "a",
+   "b",
+   "db",
+   "dt",
+   "k",
+   "np",
+   "nz",
+   "os",
+   "r",
+   "s",
+   "sp",
+   "sr",
+   "t",
+   "t0",
+   "v",
+   "x",
+   "y",
+   "y1",
+   "y2",
+   "ya",
+   "yb"
+  ],
+  "names_starting_with_underscore": 2
+ },
+ {
+  "file": "mouse_measures.py",
+  "lines": 335,
+  "blank": 52,
+  "comment_only_lines": 7,
+  "lines_with_a_comment": 23,
+  "code_lines": 276,
+  "functions": 18,
+  "classes": 2,
+  "longest_functions": [
+   {
+    "lines": 72,
+    "name": "measures",
+    "at": 93,
+    "max_nesting": 2
+   },
+   {
+    "lines": 19,
+    "name": "to_target_frame",
+    "at": 188,
+    "max_nesting": 1
+   },
+   {
+    "lines": 18,
+    "name": "update",
+    "at": 248,
+    "max_nesting": 3
+   },
+   {
+    "lines": 16,
+    "name": "update",
+    "at": 302,
+    "max_nesting": 2
+   },
+   {
+    "lines": 13,
+    "name": "_flips",
+    "at": 78,
+    "max_nesting": 4
+   }
+  ],
+  "functions_over_60_lines": 1,
+  "module_level_statement_lines": 64,
+  "max_nesting_anywhere": 4,
+  "numeric_literals": 108,
+  "numeric_literals_not_0_1_2_outside_ALLCAPS_assignments": 11,
+  "ALLCAPS_names_defined": 8,
+  "lines_over_120_chars": 7,
+  "lines_over_160_chars": 0,
+  "distinct_names_of_1_or_2_chars": [
+   "L",
+   "_",
+   "a",
+   "c",
+   "cx",
+   "cy",
+   "dt",
+   "dx",
+   "dy",
+   "g",
+   "hz",
+   "i",
+   "k",
+   "n",
+   "np",
+   "on",
+   "p",
+   "rt",
+   "s",
+   "s_",
+   "sx",
+   "sy",
+   "t",
+   "tn",
+   "u",
+   "ux",
+   "uy",
+   "v",
+   "w",
+   "x",
+   "y"
+  ],
+  "names_starting_with_underscore": 3
+ },
+ {
+  "file": "audio_pick.py",
+  "lines": 398,
+  "blank": 59,
+  "comment_only_lines": 14,
+  "lines_with_a_comment": 19,
+  "code_lines": 325,
+  "functions": 18,
+  "classes": 0,
+  "longest_functions": [
+   {
+    "lines": 61,
+    "name": "list_output_devices",
+    "at": 108,
+    "max_nesting": 3
+   },
+   {
+    "lines": 55,
+    "name": "select_output_device",
+    "at": 204,
+    "max_nesting": 4
+   },
+   {
+    "lines": 45,
+    "name": "main",
+    "at": 349,
+    "max_nesting": 3
+   },
+   {
+    "lines": 17,
+    "name": "print_table",
+    "at": 286,
+    "max_nesting": 1
+   },
+   {
+    "lines": 15,
+    "name": "parse_argv",
+    "at": 88,
+    "max_nesting": 3
+   }
+  ],
+  "functions_over_60_lines": 1,
+  "module_level_statement_lines": 45,
+  "max_nesting_anywhere": 4,
+  "numeric_literals": 23,
+  "numeric_literals_not_0_1_2_outside_ALLCAPS_assignments": 7,
+  "ALLCAPS_names_defined": 5,
+  "lines_over_120_chars": 8,
+  "lines_over_160_chars": 0,
+  "distinct_names_of_1_or_2_chars": [
+   "a",
+   "ap",
+   "d",
+   "e",
+   "f",
+   "i",
+   "m",
+   "n",
+   "np",
+   "ok",
+   "os",
+   "p",
+   "sa",
+   "sd",
+   "sr",
+   "w",
+   "y"
+  ],
+  "names_starting_with_underscore": 4
+ }
+]

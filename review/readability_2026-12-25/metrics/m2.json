@@ -1,0 +1,85 @@
+[
+ {
+  "file": "GRTv3_ada_EN.py",
+  "lines": 2954,
+  "blank": 257,
+  "comment_only_lines": 568,
+  "lines_with_a_comment": 822,
+  "code_lines": 2129,
+  "functions": 15,
+  "classes": 0,
+  "longest_functions": [
+   {
+    "lines": 2485,
+    "name": "run",
+    "at": 343,
+    "max_nesting": 6
+   },
+   {
+    "lines": 55,
+    "name": "pauseExperiment",
+    "at": 286,
+    "max_nesting": 3
+   },
+   {
+    "lines": 52,
+    "name": "setupWindow",
+    "at": 196,
+    "max_nesting": 2
+   },
+   {
+    "lines": 44,
+    "name": "setupData",
+    "at": 115,
+    "max_nesting": 1
+   },
+   {
+    "lines": 35,
+    "name": "setupDevices",
+    "at": 250,
+    "max_nesting": 1
+   }
+  ],
+  "functions_over_60_lines": 1,
+  "module_level_statement_lines": 61,
+  "max_nesting_anywhere": 6,
+  "numeric_literals": 542,
+  "numeric_literals_not_0_1_2_outside_ALLCAPS_assignments": 123,
+  "ALLCAPS_names_defined": 64,
+  "lines_over_120_chars": 48,
+  "lines_over_160_chars": 7,
+  "distinct_names_of_1_or_2_chars": [
+   "BL",
+   "BR",
+   "UL",
+   "UR",
+   "_",
+   "_f",
+   "_i",
+   "_k",
+   "_n",
+   "_q",
+   "_s",
+   "_v",
+   "_y",
+   "a",
+   "b",
+   "c",
+   "d",
+   "e",
+   "f",
+   "i",
+   "k",
+   "m",
+   "n",
+   "np",
+   "os",
+   "r",
+   "t",
+   "w",
+   "x",
+   "y"
+  ],
+  "names_starting_with_underscore": 83
+ }
+]

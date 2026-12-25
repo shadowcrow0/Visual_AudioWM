@@ -1,0 +1,637 @@
+[
+ {
+  "file": "online/make_grt_calib_stimuli.py",
+  "lines": 552,
+  "blank": 68,
+  "comment_only_lines": 40,
+  "lines_with_a_comment": 72,
+  "code_lines": 444,
+  "functions": 25,
+  "classes": 3,
+  "longest_functions": [
+   {
+    "lines": 90,
+    "name": "main",
+    "at": 419,
+    "max_nesting": 3
+   },
+   {
+    "lines": 78,
+    "name": "plan_static",
+    "at": 339,
+    "max_nesting": 0
+   },
+   {
+    "lines": 33,
+    "name": "load_agrt",
+    "at": 201,
+    "max_nesting": 1
+   },
+   {
+    "lines": 30,
+    "name": "adapt_text",
+    "at": 307,
+    "max_nesting": 2
+   },
+   {
+    "lines": 29,
+    "name": "timeline_figure",
+    "at": 511,
+    "max_nesting": 3
+   }
+  ],
+  "functions_over_60_lines": 2,
+  "module_level_statement_lines": 83,
+  "max_nesting_anywhere": 4,
+  "numeric_literals": 105,
+  "numeric_literals_not_0_1_2_outside_ALLCAPS_assignments": 27,
+  "ALLCAPS_names_defined": 28,
+  "lines_over_120_chars": 98,
+  "lines_over_160_chars": 20,
+  "distinct_names_of_1_or_2_chars": [
+   "C",
+   "T",
+   "a",
+   "ax",
+   "b",
+   "cf",
+   "db",
+   "e",
+   "f",
+   "fn",
+   "fs",
+   "ha",
+   "hp",
+   "i",
+   "j",
+   "k",
+   "kw",
+   "lv",
+   "m",
+   "mb",
+   "n",
+   "nm",
+   "np",
+   "ns",
+   "os",
+   "p",
+   "re",
+   "rt",
+   "s",
+   "s0",
+   "s_",
+   "t",
+   "v",
+   "w",
+   "x",
+   "x0",
+   "y"
+  ],
+  "names_starting_with_underscore": 5
+ },
+ {
+  "file": "online/make_grt_nocue_stimuli.py",
+  "lines": 195,
+  "blank": 28,
+  "comment_only_lines": 2,
+  "lines_with_a_comment": 14,
+  "code_lines": 165,
+  "functions": 7,
+  "classes": 0,
+  "longest_functions": [
+   {
+    "lines": 33,
+    "name": "timeline_figure",
+    "at": 122,
+    "max_nesting": 3
+   },
+   {
+    "lines": 27,
+    "name": "adapt_text",
+    "at": 59,
+    "max_nesting": 2
+   },
+   {
+    "lines": 17,
+    "name": "plan_static",
+    "at": 91,
+    "max_nesting": 1
+   },
+   {
+    "lines": 15,
+    "name": "configured",
+    "at": 158,
+    "max_nesting": 2
+   },
+   {
+    "lines": 6,
+    "name": "main",
+    "at": 182,
+    "max_nesting": 1
+   }
+  ],
+  "functions_over_60_lines": 0,
+  "module_level_statement_lines": 54,
+  "max_nesting_anywhere": 3,
+  "numeric_literals": 39,
+  "numeric_literals_not_0_1_2_outside_ALLCAPS_assignments": 25,
+  "ALLCAPS_names_defined": 14,
+  "lines_over_120_chars": 39,
+  "lines_over_160_chars": 7,
+  "distinct_names_of_1_or_2_chars": [
+   "C",
+   "G",
+   "T",
+   "_p",
+   "ax",
+   "c",
+   "ha",
+   "i",
+   "k",
+   "ns",
+   "os",
+   "p",
+   "rt",
+   "s",
+   "s0",
+   "s_",
+   "sq",
+   "t",
+   "v",
+   "w",
+   "x0",
+   "y"
+  ],
+  "names_starting_with_underscore": 5
+ },
+ {
+  "file": "online/make_sft_calib_stimuli.py",
+  "lines": 422,
+  "blank": 37,
+  "comment_only_lines": 32,
+  "lines_with_a_comment": 62,
+  "code_lines": 353,
+  "functions": 11,
+  "classes": 0,
+  "longest_functions": [
+   {
+    "lines": 108,
+    "name": "main",
+    "at": 310,
+    "max_nesting": 3
+   },
+   {
+    "lines": 47,
+    "name": "calib_trial",
+    "at": 157,
+    "max_nesting": 3
+   },
+   {
+    "lines": 24,
+    "name": "dim_plan",
+    "at": 284,
+    "max_nesting": 3
+   },
+   {
+    "lines": 22,
+    "name": "dfp_plan",
+    "at": 260,
+    "max_nesting": 3
+   },
+   {
+    "lines": 20,
+    "name": "study_set",
+    "at": 213,
+    "max_nesting": 2
+   }
+  ],
+  "functions_over_60_lines": 1,
+  "module_level_statement_lines": 85,
+  "max_nesting_anywhere": 4,
+  "numeric_literals": 102,
+  "numeric_literals_not_0_1_2_outside_ALLCAPS_assignments": 39,
+  "ALLCAPS_names_defined": 25,
+  "lines_over_120_chars": 56,
+  "lines_over_160_chars": 9,
+  "distinct_names_of_1_or_2_chars": [
+   "K",
+   "R",
+   "_",
+   "c",
+   "ch",
+   "d",
+   "de",
+   "dp",
+   "e",
+   "f",
+   "fn",
+   "hi",
+   "hp",
+   "i",
+   "k",
+   "k1",
+   "k2",
+   "kw",
+   "lo",
+   "lv",
+   "mb",
+   "n",
+   "np",
+   "o",
+   "os",
+   "p",
+   "q",
+   "r",
+   "s1",
+   "s2",
+   "st",
+   "t",
+   "t1",
+   "t2",
+   "v",
+   "w",
+   "wi",
+   "x"
+  ],
+  "names_starting_with_underscore": 3
+ },
+ {
+  "file": "online/pavlovia_to_grt_calib_csv.py",
+  "lines": 385,
+  "blank": 31,
+  "comment_only_lines": 16,
+  "lines_with_a_comment": 40,
+  "code_lines": 338,
+  "functions": 8,
+  "classes": 0,
+  "longest_functions": [
+   {
+    "lines": 186,
+    "name": "convert",
+    "at": 183,
+    "max_nesting": 3
+   },
+   {
+    "lines": 46,
+    "name": "replay",
+    "at": 100,
+    "max_nesting": 4
+   },
+   {
+    "lines": 33,
+    "name": "plot",
+    "at": 148,
+    "max_nesting": 3
+   },
+   {
+    "lines": 21,
+    "name": "block_summary",
+    "at": 272,
+    "max_nesting": 1
+   },
+   {
+    "lines": 7,
+    "name": "plan_index",
+    "at": 91,
+    "max_nesting": 0
+   }
+  ],
+  "functions_over_60_lines": 1,
+  "module_level_statement_lines": 81,
+  "max_nesting_anywhere": 4,
+  "numeric_literals": 86,
+  "numeric_literals_not_0_1_2_outside_ALLCAPS_assignments": 31,
+  "ALLCAPS_names_defined": 10,
+  "lines_over_120_chars": 93,
+  "lines_over_160_chars": 22,
+  "distinct_names_of_1_or_2_chars": [
+   "C",
+   "D",
+   "E",
+   "G",
+   "N",
+   "P",
+   "S",
+   "a",
+   "ap",
+   "ax",
+   "b",
+   "be",
+   "c",
+   "e",
+   "f",
+   "f3",
+   "fl",
+   "hp",
+   "i",
+   "io",
+   "k",
+   "lv",
+   "m",
+   "mm",
+   "mo",
+   "mt",
+   "mx",
+   "my",
+   "n",
+   "np",
+   "ns",
+   "os",
+   "p",
+   "ph",
+   "q",
+   "r",
+   "r_",
+   "s",
+   "s_",
+   "t",
+   "tr",
+   "ts",
+   "u",
+   "v",
+   "w",
+   "wm",
+   "x",
+   "xd",
+   "yd"
+  ],
+  "names_starting_with_underscore": 2
+ },
+ {
+  "file": "online/pavlovia_to_sft_calib_csv.py",
+  "lines": 253,
+  "blank": 23,
+  "comment_only_lines": 7,
+  "lines_with_a_comment": 10,
+  "code_lines": 223,
+  "functions": 6,
+  "classes": 0,
+  "longest_functions": [
+   {
+    "lines": 64,
+    "name": "convert",
+    "at": 179,
+    "max_nesting": 2
+   },
+   {
+    "lines": 62,
+    "name": "convert_main",
+    "at": 110,
+    "max_nesting": 2
+   },
+   {
+    "lines": 33,
+    "name": "convert_fits",
+    "at": 75,
+    "max_nesting": 2
+   },
+   {
+    "lines": 13,
+    "name": "resolve_set",
+    "at": 60,
+    "max_nesting": 2
+   },
+   {
+    "lines": 7,
+    "name": "nearest",
+    "at": 51,
+    "max_nesting": 2
+   }
+  ],
+  "functions_over_60_lines": 2,
+  "module_level_statement_lines": 49,
+  "max_nesting_anywhere": 2,
+  "numeric_literals": 37,
+  "numeric_literals_not_0_1_2_outside_ALLCAPS_assignments": 4,
+  "ALLCAPS_names_defined": 6,
+  "lines_over_120_chars": 50,
+  "lines_over_160_chars": 8,
+  "distinct_names_of_1_or_2_chars": [
+   "R",
+   "a",
+   "c",
+   "d",
+   "de",
+   "dp",
+   "f",
+   "fa",
+   "i",
+   "io",
+   "j",
+   "k",
+   "lv",
+   "ok",
+   "os",
+   "p",
+   "q",
+   "r",
+   "rt",
+   "s_",
+   "st",
+   "t",
+   "v",
+   "w",
+   "wc",
+   "x",
+   "xp"
+  ],
+  "names_starting_with_underscore": 3
+ },
+ {
+  "file": "online/fit_sft_calib.py",
+  "lines": 110,
+  "blank": 17,
+  "comment_only_lines": 3,
+  "lines_with_a_comment": 5,
+  "code_lines": 90,
+  "functions": 3,
+  "classes": 0,
+  "longest_functions": [
+   {
+    "lines": 16,
+    "name": "lab_header",
+    "at": 39,
+    "max_nesting": 4
+   },
+   {
+    "lines": 16,
+    "name": "fit_dim",
+    "at": 61,
+    "max_nesting": 1
+   },
+   {
+    "lines": 2,
+    "name": "num",
+    "at": 57,
+    "max_nesting": 0
+   }
+  ],
+  "functions_over_60_lines": 0,
+  "module_level_statement_lines": 56,
+  "max_nesting_anywhere": 4,
+  "numeric_literals": 6,
+  "numeric_literals_not_0_1_2_outside_ALLCAPS_assignments": 0,
+  "ALLCAPS_names_defined": 3,
+  "lines_over_120_chars": 15,
+  "lines_over_160_chars": 2,
+  "distinct_names_of_1_or_2_chars": [
+   "K",
+   "aa",
+   "e",
+   "f",
+   "k",
+   "np",
+   "o",
+   "os",
+   "r",
+   "t0",
+   "v"
+  ],
+  "names_starting_with_underscore": 3
+ },
+ {
+  "file": "online/pack_stimuli.py",
+  "lines": 60,
+  "blank": 8,
+  "comment_only_lines": 0,
+  "lines_with_a_comment": 4,
+  "code_lines": 52,
+  "functions": 1,
+  "classes": 0,
+  "longest_functions": [
+   {
+    "lines": 31,
+    "name": "main",
+    "at": 25,
+    "max_nesting": 5
+   }
+  ],
+  "functions_over_60_lines": 0,
+  "module_level_statement_lines": 19,
+  "max_nesting_anywhere": 5,
+  "numeric_literals": 18,
+  "numeric_literals_not_0_1_2_outside_ALLCAPS_assignments": 5,
+  "ALLCAPS_names_defined": 5,
+  "lines_over_120_chars": 7,
+  "lines_over_160_chars": 2,
+  "distinct_names_of_1_or_2_chars": [
+   "f",
+   "g",
+   "k",
+   "os",
+   "t",
+   "v"
+  ],
+  "names_starting_with_underscore": 2
+ },
+ {
+  "file": "online/check_pavlovia_deploy.py",
+  "lines": 148,
+  "blank": 28,
+  "comment_only_lines": 0,
+  "lines_with_a_comment": 3,
+  "code_lines": 120,
+  "functions": 10,
+  "classes": 0,
+  "longest_functions": [
+   {
+    "lines": 36,
+    "name": "main",
+    "at": 108,
+    "max_nesting": 2
+   },
+   {
+    "lines": 12,
+    "name": "describe",
+    "at": 94,
+    "max_nesting": 2
+   },
+   {
+    "lines": 10,
+    "name": "write_manifest",
+    "at": 56,
+    "max_nesting": 1
+   },
+   {
+    "lines": 8,
+    "name": "read_manifest",
+    "at": 68,
+    "max_nesting": 3
+   },
+   {
+    "lines": 8,
+    "name": "check_local",
+    "at": 78,
+    "max_nesting": 2
+   }
+  ],
+  "functions_over_60_lines": 0,
+  "module_level_statement_lines": 26,
+  "max_nesting_anywhere": 3,
+  "numeric_literals": 9,
+  "numeric_literals_not_0_1_2_outside_ALLCAPS_assignments": 1,
+  "ALLCAPS_names_defined": 3,
+  "lines_over_120_chars": 12,
+  "lines_over_160_chars": 1,
+  "distinct_names_of_1_or_2_chars": [
+   "a",
+   "ap",
+   "b",
+   "d",
+   "e",
+   "f",
+   "h",
+   "i",
+   "ln",
+   "n",
+   "ok",
+   "os",
+   "r",
+   "x",
+   "y"
+  ],
+  "names_starting_with_underscore": 2
+ },
+ {
+  "file": "online/build_wasm.py",
+  "lines": 67,
+  "blank": 11,
+  "comment_only_lines": 0,
+  "lines_with_a_comment": 0,
+  "code_lines": 56,
+  "functions": 2,
+  "classes": 0,
+  "longest_functions": [
+   {
+    "lines": 8,
+    "name": "psi_js_with",
+    "at": 35,
+    "max_nesting": 1
+   },
+   {
+    "lines": 5,
+    "name": "build",
+    "at": 28,
+    "max_nesting": 1
+   }
+  ],
+  "functions_over_60_lines": 0,
+  "module_level_statement_lines": 40,
+  "max_nesting_anywhere": 3,
+  "numeric_literals": 6,
+  "numeric_literals_not_0_1_2_outside_ALLCAPS_assignments": 0,
+  "ALLCAPS_names_defined": 3,
+  "lines_over_120_chars": 5,
+  "lines_over_160_chars": 0,
+  "distinct_names_of_1_or_2_chars": [
+   "d",
+   "f",
+   "j",
+   "n1",
+   "n2",
+   "os",
+   "re"
+  ],
+  "names_starting_with_underscore": 2
+ }
+]
