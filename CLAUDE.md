@@ -139,6 +139,20 @@ under `online/`; read it before any online task. Never invent a Prolific complet
 - When a later measurement contradicts an earlier sentence, correct it where it stands with
   a pointer to the new entry. Do not leave both.
 
+### Paper text
+
+The paper is written outside this repository. When the researcher pastes a TODO block or a draft paragraph from it,
+that is a request for the finished replacement text: English, paper-ready, every number taken from the current
+program (not from the old text), with `file:line` for each. Do not answer with comments on the block. If it is not
+clear which version is meant (lab or online; GRT with or without a cue), ask once, then write. The skill `procedure`
+has the steps and saves the result under `review/paper/generated/`.
+
+### Deliverables
+
+A figure, a text or any other file made for the researcher is sent with the file tool when it is made, and the reply
+ends with its full path. A path inside a sentence was not enough: the first procedure figure could not be found until
+it was sent again. The skill `wrap-up` lists all of a session's files with what was run and what is left.
+
 ### Open decisions
 
 Whatever was built on a default because the researcher has not chosen yet is listed in

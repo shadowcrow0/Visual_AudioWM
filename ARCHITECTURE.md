@@ -93,6 +93,9 @@ VAWM_run 的內容 = `make_run_bundle.py --repo <VAWM_run>` 的輸出。要改�
    6 推：Visual_AudioWM 的 main 與工作分支；改到 grtv3/ 或共用模組時把 main 合進 modular
 ```
 
+工作流程的輔助檔在 `.claude/`（2026-12-25 加）：`settings.json` 有一個 hook，用編輯工具改完 `.py` / `.js` 之後自動檢查語法（只檢查語法，不會執行；用指令列改檔時不會觸發）；
+`skills/procedure`（把論文的流程段落對著現行程式重寫，結果存 `review/paper/generated/`）、`skills/wrap-up`（收尾清單：檔案路徑、跑過什麼、沒跑什麼、留給研究者的步驟）、`skills/eli5`。
+
 線上版（`online/`）另有產生、打包、清單、推上 Pavlovia 的步驟，寫在 `online/CLAUDE.md`（處理 `online/` 的檔案時才會載入；2026-12-22 從根目錄的 CLAUDE.md 搬過去）。
 
 ## 7. 寫程式的規則
