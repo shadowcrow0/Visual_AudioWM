@@ -1,0 +1,197 @@
+[
+ {
+  "file": "/home/user/Visual_AudioWM/online/sft_calib/experiment.js",
+  "lines": 620,
+  "blank": 25,
+  "comment_only_lines": 144,
+  "lines_with_a_comment": 174,
+  "code_lines": 451,
+  "functions": 154,
+  "named_functions": 68,
+  "longest_functions": [
+   {
+    "name": "(anonymous)",
+    "at": 193,
+    "lines": 427,
+    "fn_depth": 1,
+    "max_nesting": 1,
+    "inner_functions": 56
+   },
+   {
+    "name": "pushSet",
+    "at": 560,
+    "lines": 32,
+    "fn_depth": 2,
+    "max_nesting": 0,
+    "inner_functions": 4
+   },
+   {
+    "name": "on_load",
+    "at": 401,
+    "lines": 23,
+    "fn_depth": 2,
+    "max_nesting": 1,
+    "inner_functions": 2
+   },
+   {
+    "name": "pushTrial",
+    "at": 460,
+    "lines": 20,
+    "fn_depth": 2,
+    "max_nesting": 1,
+    "inner_functions": 5
+   },
+   {
+    "name": "runFit",
+    "at": 488,
+    "lines": 20,
+    "fn_depth": 2,
+    "max_nesting": 2,
+    "inner_functions": 8
+   },
+   {
+    "name": "(anonymous)",
+    "at": 571,
+    "lines": 20,
+    "fn_depth": 3,
+    "max_nesting": 1,
+    "inner_functions": 7
+   }
+  ],
+  "functions_over_60_lines": 1,
+  "deepest_function_inside_function": 5,
+  "max_nesting_in_one_function": 2,
+  "numeric_literals": 157,
+  "numeric_literals_not_0_1_2_outside_ALLCAPS_declarations": 39,
+  "lines_over_120_chars": 174,
+  "lines_over_160_chars": 57,
+  "distinct_names_of_1_or_2_chars": [
+   "D",
+   "LV",
+   "R",
+   "T",
+   "a",
+   "b",
+   "bi",
+   "c",
+   "ci",
+   "d",
+   "de",
+   "dp",
+   "e",
+   "f",
+   "fb",
+   "g",
+   "i",
+   "j",
+   "k",
+   "lv",
+   "m",
+   "mq",
+   "ms",
+   "n",
+   "ok",
+   "p",
+   "q",
+   "r",
+   "rh",
+   "rw",
+   "si",
+   "st",
+   "t",
+   "t0",
+   "u",
+   "v",
+   "vv",
+   "x",
+   "z"
+  ]
+ },
+ {
+  "file": "/home/user/Visual_AudioWM/online/sft_calib/js/sft_fit.js",
+  "lines": 138,
+  "blank": 10,
+  "comment_only_lines": 27,
+  "lines_with_a_comment": 30,
+  "code_lines": 101,
+  "functions": 26,
+  "named_functions": 17,
+  "longest_functions": [
+   {
+    "name": "(anonymous)",
+    "at": 23,
+    "lines": 115,
+    "fn_depth": 1,
+    "max_nesting": 0,
+    "inner_functions": 4
+   },
+   {
+    "name": "load",
+    "at": 71,
+    "lines": 64,
+    "fn_depth": 2,
+    "max_nesting": 2,
+    "inner_functions": 10
+   },
+   {
+    "name": "pointsFromSummary",
+    "at": 40,
+    "lines": 30,
+    "fn_depth": 2,
+    "max_nesting": 2,
+    "inner_functions": 4
+   },
+   {
+    "name": "fitRaw",
+    "at": 94,
+    "lines": 17,
+    "fn_depth": 3,
+    "max_nesting": 1,
+    "inner_functions": 4
+   },
+   {
+    "name": "fitPoints",
+    "at": 122,
+    "lines": 10,
+    "fn_depth": 3,
+    "max_nesting": 1,
+    "inner_functions": 1
+   },
+   {
+    "name": "logp",
+    "at": 113,
+    "lines": 7,
+    "fn_depth": 3,
+    "max_nesting": 0,
+    "inner_functions": 1
+   }
+  ],
+  "functions_over_60_lines": 2,
+  "deepest_function_inside_function": 4,
+  "max_nesting_in_one_function": 2,
+  "numeric_literals": 46,
+  "numeric_literals_not_0_1_2_outside_ALLCAPS_declarations": 11,
+  "lines_over_120_chars": 18,
+  "lines_over_160_chars": 4,
+  "distinct_names_of_1_or_2_chars": [
+   "d",
+   "ex",
+   "i",
+   "k",
+   "n",
+   "o",
+   "p",
+   "pc",
+   "pg",
+   "px",
+   "py",
+   "r",
+   "rt",
+   "s",
+   "t0",
+   "u",
+   "v",
+   "x"
+  ]
+ }
+]
