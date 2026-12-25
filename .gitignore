@@ -46,3 +46,8 @@ analyze/out/
 
 # Rust build folders of the two WebAssembly modules (online/build_wasm.py); the built modules themselves are kept
 online/*/target/
+
+# practice bench: what a robot run of the practice copy writes
+practice/work/data/
+practice/__pycache__/
+practice/_reference/__pycache__/

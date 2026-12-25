@@ -1,0 +1,888 @@
+{
+ "note": "Exercise bank of practice/practice.py. Each exercise is small and changes how the code is written, never what the experiment does. Sources: review/readability_2026-12-25/report_01_lab_SFT.md.",
+ "files": [
+  "SFT_WM_nochange_EN.py"
+ ],
+ "exercises": [
+  {
+   "id": "S01",
+   "file": "SFT_WM_nochange_EN.py",
+   "criterion": "F",
+   "skill": "註解",
+   "level": 1,
+   "minutes": 5,
+   "title": "檔頭寫的檔名和執行指令是舊的",
+   "why": "檔案最上面的說明寫這支叫 SFT_WM_nochange.py，連執行指令也是。照著打會找不到檔案。評分時這算一條「今天已經不對的註解」。",
+   "task": "把檔頭說明裡的檔名（共三處）改成現在的檔名 SFT_WM_nochange_EN.py。只改說明文字，程式不動。",
+   "hint": "搜尋 SFT_WM_nochange.py（注意不要動到已經是 _EN.py 的地方）。",
+   "hint2": "",
+   "learn": "註解也會過期。改程式的時候，順手看一眼它上面的說明還對不對。",
+   "needs": [],
+   "checks": [
+    {
+     "type": "text_absent",
+     "pattern": "SFT_WM_nochange\\.py",
+     "say": "舊檔名 SFT_WM_nochange.py"
+    },
+    {
+     "type": "text_present",
+     "pattern": "python SFT_WM_nochange_EN\\.py --robot",
+     "say": "執行指令 python SFT_WM_nochange_EN.py --robot"
+    }
+   ],
+   "where": {
+    "pattern": "^SFT_WM_nochange"
+   }
+  },
+  {
+   "id": "S02",
+   "file": "SFT_WM_nochange_EN.py",
+   "criterion": "F",
+   "skill": "註解",
+   "level": 1,
+   "minutes": 5,
+   "title": "檔頭提到一支已經不在的姊妹程式",
+   "why": "檔頭說有姊妹程式 SFT_WM_change.py，但資料夾裡沒有這個檔（它在 archive/ 裡，已經不用了）。",
+   "task": "把檔頭那句括號裡的 sister script 拿掉，或改寫成它現在在哪裡。",
+   "hint": "在第一段說明的最後面，括號裡。",
+   "hint2": "",
+   "learn": "",
+   "needs": [],
+   "checks": [
+    {
+     "type": "text_absent",
+     "pattern": "SFT_WM_change",
+     "say": "SFT_WM_change"
+    }
+   ],
+   "where": {
+    "pattern": "sister script"
+   }
+  },
+  {
+   "id": "S03",
+   "file": "SFT_WM_nochange_EN.py",
+   "criterion": "F",
+   "skill": "註解",
+   "level": 1,
+   "minutes": 5,
+   "title": "檔頭寫的模組名少了 _EN",
+   "why": "檔頭說主作業的資料檔可以用 adaptive_vawm.analyze_vawm 讀，但模組現在叫 adaptive_vawm_EN。",
+   "task": "把說明裡的 adaptive_vawm.analyze_vawm 改成 adaptive_vawm_EN.analyze_vawm。",
+   "hint": "在 Outputs 那幾行裡。",
+   "hint2": "",
+   "learn": "",
+   "needs": [],
+   "checks": [
+    {
+     "type": "text_absent",
+     "pattern": "adaptive_vawm\\.analyze_vawm",
+     "say": "adaptive_vawm.analyze_vawm"
+    },
+    {
+     "type": "text_present",
+     "pattern": "adaptive_vawm_EN\\.analyze_vawm",
+     "say": "adaptive_vawm_EN.analyze_vawm"
+    }
+   ],
+   "where": {
+    "pattern": "analyze_vawm"
+   }
+  },
+  {
+   "id": "S04",
+   "file": "SFT_WM_nochange_EN.py",
+   "criterion": "F",
+   "skill": "註解",
+   "level": 1,
+   "minutes": 5,
+   "title": "study 的說明說後面接 9 題，現在是 16 題",
+   "why": "study 函式的說明文字寫「followed by 9 probes」。現在一組是 16 個探測。",
+   "task": "先自己確認 16 這個數字是從哪裡來的（看 set_probes 裡那張清單有幾項），再把說明裡的 9 改掉。",
+   "hint": "set_probes 裡的 plan：4 + 4×2 + 4 = 16。",
+   "hint2": "",
+   "learn": "說明裡寫數字，就要有人記得跟著改。之後 S15 會讓程式自己檢查這個數字。",
+   "needs": [],
+   "checks": [
+    {
+     "type": "docstring",
+     "function": "study",
+     "which": "first",
+     "not_pattern": "\\b9 probes",
+     "say": "9 probes"
+    },
+    {
+     "type": "docstring",
+     "function": "study",
+     "which": "first",
+     "pattern": "16|PROBES_PER_SET",
+     "say": "16（或 PROBES_PER_SET）"
+    }
+   ],
+   "where": {
+    "function": "study"
+   }
+  },
+  {
+   "id": "S05",
+   "file": "SFT_WM_nochange_EN.py",
+   "criterion": "F",
+   "skill": "註解",
+   "level": 1,
+   "minutes": 10,
+   "title": "run_calib_trial 的說明說有 72 題正式題，自己算算看是幾題",
+   "why": "說明文字寫「the 72 real trials」。72 是舊的設計；現在的題數由 calibrate 開頭那幾行排出來。",
+   "task": "讀 calibrate 開頭排 plan 的四行，用上面的設定（N_PER_LEVEL、P_MATCH、N_FILLER，層級有 6 個）手算正式題有幾題，再把說明改對。可以寫數字，也可以改成不寫數字的說法。",
+   "hint": "「不一樣」的題 = 6 個層級 × N_PER_LEVEL；「一樣」的題 = 前者 × P_MATCH ÷ (1 − P_MATCH)；再加 N_FILLER。",
+   "hint2": "6×5 = 30；30 × (1/4) ÷ (3/4) = 10；30 + 10 + 8 = 48。",
+   "learn": "讀懂一段串列運算（list comprehension、乘法重複、+=）最快的方法，是拿真的數字代進去算一次。",
+   "needs": [],
+   "checks": [
+    {
+     "type": "docstring",
+     "function": "run_calib_trial",
+     "not_pattern": "72",
+     "say": "72"
+    }
+   ],
+   "where": {
+    "function": "run_calib_trial"
+   }
+  },
+  {
+   "id": "S06",
+   "file": "SFT_WM_nochange_EN.py",
+   "criterion": "B",
+   "skill": "註解",
+   "level": 1,
+   "minutes": 10,
+   "title": "七條分隔線都沒有標題",
+   "why": "檔案用七組雙線把程式分段，但線中間是空的，讀的人要自己猜哪一段是設定、哪一段是校準、哪一段是整場流程。Builder 裡每個 routine 都有名字，這裡沒有。",
+   "task": "給每一組雙線一個標題：把兩條線中間插一行註解，或把第二條線換成標題。標題寫這一段是什麼（例如：設定、匯入、畫面函式（真人／機器人）、校準、主作業的一組、探測的條件、整場流程）。",
+   "hint": "先把七段各看一眼，決定每段一句話怎麼講，再回頭寫。",
+   "hint2": "",
+   "learn": "分段標題就是程式的目錄。寫標題的過程，也是在確認自己知道每一段在做什麼。",
+   "needs": [],
+   "checks": [
+    {
+     "type": "text_count_max",
+     "pattern": "^# ═+\\n# ═+$",
+     "max": 0,
+     "say": "兩條緊貼、中間沒有字的分隔線"
+    }
+   ],
+   "where": {
+    "pattern": "^# ═+"
+   }
+  },
+  {
+   "id": "S07",
+   "file": "SFT_WM_nochange_EN.py",
+   "criterion": "C",
+   "skill": "註解",
+   "level": 1,
+   "minutes": 5,
+   "title": "時間的設定沒有寫單位",
+   "why": "RT_MIN, RT_MAX = 0.15, 3.0 和 RESP_WINDOW = 3.0 都沒有寫是秒還是毫秒。PsychoPy 用秒、線上的頁面用毫秒，不寫很容易搞混。",
+   "task": "在這兩行後面各加一個註解，寫出單位和這個值的用途。數值不要改。",
+   "hint": "看這兩個名字在下面哪裡被用到（Ctrl-F），就知道它們管什麼。",
+   "hint2": "",
+   "learn": "",
+   "needs": [],
+   "checks": [
+    {
+     "type": "text_present",
+     "pattern": "^RT_MIN, RT_MAX = 0\\.15, 3\\.0\\s*#.*(秒|second|sec\\b|\\bs\\b)",
+     "say": "RT_MIN, RT_MAX 那一行後面有寫單位的註解"
+    },
+    {
+     "type": "text_present",
+     "pattern": "^RESP_WINDOW = 3\\.0\\s*#.*(秒|second|sec\\b|\\bs\\b)",
+     "say": "RESP_WINDOW 那一行後面有寫單位的註解"
+    }
+   ],
+   "where": {
+    "pattern": "^RT_MIN"
+   }
+  },
+  {
+   "id": "S08",
+   "file": "SFT_WM_nochange_EN.py",
+   "criterion": "C",
+   "skill": "註解",
+   "level": 1,
+   "minutes": 10,
+   "title": "三個題數設定沒有任何說明",
+   "why": "N_PER_LEVEL、P_MATCH、N_FILLER 決定校準有幾題、怎麼分配，但旁邊一個字都沒有。要改校準長度的人不知道該動哪一個。",
+   "task": "在這三行後面各加一句註解，說它是什麼。先做 S05 會比較好寫。",
+   "hint": "calibrate 開頭排 plan 的那幾行就是答案。",
+   "hint2": "",
+   "learn": "",
+   "needs": [
+    "S05"
+   ],
+   "checks": [
+    {
+     "type": "text_present",
+     "pattern": "^N_PER_LEVEL = 5\\s*#\\s*\\S.{7,}",
+     "say": "N_PER_LEVEL 後面的註解"
+    },
+    {
+     "type": "text_present",
+     "pattern": "^P_MATCH = 1 / 4\\s*#\\s*\\S.{7,}",
+     "say": "P_MATCH 後面的註解"
+    },
+    {
+     "type": "text_present",
+     "pattern": "^N_FILLER = 8\\s*#\\s*\\S.{7,}",
+     "say": "N_FILLER 後面的註解"
+    }
+   ],
+   "where": {
+    "pattern": "^N_PER_LEVEL"
+   }
+  },
+  {
+   "id": "S09",
+   "file": "SFT_WM_nochange_EN.py",
+   "criterion": "G",
+   "skill": "清理",
+   "level": 1,
+   "minutes": 5,
+   "title": "匯入了一個沒用到的東西",
+   "why": "機器人那一段匯入了 norm（from scipy.stats import norm），但整個檔沒有任何地方用到它。沒用到的匯入會讓讀的人去找它用在哪裡。",
+   "task": "先用 Ctrl-F 確認 norm 真的沒有被用到（小心 lnrm 這種字裡面也有 n-o-r-m 的字母但不是它），再把那一行刪掉。",
+   "hint": "搜尋「norm」會看到 lnrm_random，那是另一個名字。",
+   "hint2": "",
+   "learn": "刪東西之前先搜尋。這是之後每一題重構都要做的動作。",
+   "needs": [],
+   "checks": [
+    {
+     "type": "text_absent",
+     "pattern": "from scipy\\.stats import norm",
+     "say": "from scipy.stats import norm"
+    }
+   ],
+   "where": {
+    "pattern": "import norm"
+   }
+  },
+  {
+   "id": "S10",
+   "file": "SFT_WM_nochange_EN.py",
+   "criterion": "C",
+   "skill": "常數命名",
+   "level": 1,
+   "minutes": 10,
+   "title": "凝視點的 0.3 秒寫在兩個地方，沒有名字",
+   "why": "凝視點顯示 0.3 秒，這個數字在 study 和 probe_trial 各寫了一次。想改凝視點的時間要記得改兩處；只改一處，學習和探測的凝視點就不一樣長了。",
+   "task": "在檔案上方的設定區加一個設定 FIX_DUR = 0.3（後面註解寫單位），然後把兩個函式裡的 0.3 換成 FIX_DUR。",
+   "hint": "設定要放在最外層（和 N_BLOCKS 那些放一起），不要放進 if not ROBOT: 裡面。",
+   "hint2": "",
+   "learn": "一個值只寫一次、給它名字。這就是 Builder 裡把時間填在一個變數、再讓好幾個元件去讀它。",
+   "needs": [],
+   "checks": [
+    {
+     "type": "constant_defined",
+     "name": "FIX_DUR",
+     "value_text": "0.3"
+    },
+    {
+     "type": "no_literal",
+     "function": "study",
+     "which": "first",
+     "values": [
+      "0.3",
+      ".3"
+     ]
+    },
+    {
+     "type": "no_literal",
+     "function": "probe_trial",
+     "which": "first",
+     "values": [
+      "0.3",
+      ".3"
+     ]
+    },
+    {
+     "type": "name_read",
+     "name": "FIX_DUR",
+     "min": 2
+    }
+   ],
+   "where": {
+    "function": "study"
+   }
+  },
+  {
+   "id": "S11",
+   "file": "SFT_WM_nochange_EN.py",
+   "criterion": "C",
+   "skill": "常數命名",
+   "level": 1,
+   "minutes": 10,
+   "title": "每個學習項目的 1 秒寫了四次",
+   "why": "study 裡左色塊、右色塊、聲音 1、聲音 2 各寫一個 1.0。這是研究者最常想改的數字，卻沒有名字。",
+   "task": "加一個設定 STUDY_DUR = 1.0，把 study 裡的四個 1.0 換掉。",
+   "hint": "只換 study 裡的。probe_trial 裡的 1.0 是另一個意思，下一題處理。",
+   "hint2": "",
+   "learn": "",
+   "needs": [
+    "S10"
+   ],
+   "checks": [
+    {
+     "type": "constant_defined",
+     "name": "STUDY_DUR",
+     "value_text": "1.0"
+    },
+    {
+     "type": "no_literal",
+     "function": "study",
+     "which": "first",
+     "values": [
+      "1.0",
+      "1."
+     ]
+    },
+    {
+     "type": "name_read",
+     "name": "STUDY_DUR",
+     "function": "study",
+     "which": "first",
+     "min": 1
+    }
+   ],
+   "where": {
+    "function": "study"
+   }
+  },
+  {
+   "id": "S12",
+   "file": "SFT_WM_nochange_EN.py",
+   "criterion": "C",
+   "skill": "常數命名",
+   "level": 2,
+   "minutes": 10,
+   "title": "探測顯示 1 秒也是直接寫的數字",
+   "why": "probe_trial 裡用 while clock.getTime() < 1.0 讓探測停留 1 秒。它和學習的 1 秒碰巧一樣，但是兩個不同的設計值。",
+   "task": "加一個設定 PROBE_DUR = 1.0，換掉 probe_trial 裡的 1.0。想一想：為什麼不直接用 STUDY_DUR？",
+   "hint": "兩個值現在相等不代表永遠相等。名字要跟著「意思」走，不是跟著「數字」走。",
+   "hint2": "",
+   "learn": "",
+   "needs": [
+    "S11"
+   ],
+   "checks": [
+    {
+     "type": "constant_defined",
+     "name": "PROBE_DUR",
+     "value_text": "1.0"
+    },
+    {
+     "type": "no_literal",
+     "function": "probe_trial",
+     "which": "first",
+     "values": [
+      "1.0",
+      "1."
+     ]
+    },
+    {
+     "type": "name_read",
+     "name": "PROBE_DUR",
+     "function": "probe_trial",
+     "which": "first",
+     "min": 1
+    }
+   ],
+   "where": {
+    "function": "probe_trial"
+   }
+  },
+  {
+   "id": "S13",
+   "file": "SFT_WM_nochange_EN.py",
+   "criterion": "C",
+   "skill": "常數命名",
+   "level": 1,
+   "minutes": 5,
+   "title": "回饋停留 0.8 秒沒有名字",
+   "why": "feedback 裡的 0.8 是回饋文字停留的秒數，直接寫在呼叫裡。",
+   "task": "加一個設定 FEEDBACK_DUR = 0.8，換掉 feedback 裡的 0.8。",
+   "hint": "和前兩題同樣的做法，這次自己來。",
+   "hint2": "",
+   "learn": "",
+   "needs": [
+    "S10"
+   ],
+   "checks": [
+    {
+     "type": "constant_defined",
+     "name": "FEEDBACK_DUR",
+     "value_text": "0.8"
+    },
+    {
+     "type": "no_literal",
+     "function": "feedback",
+     "which": "first",
+     "values": [
+      "0.8",
+      ".8"
+     ]
+    },
+    {
+     "type": "name_read",
+     "name": "FEEDBACK_DUR",
+     "min": 1
+    }
+   ],
+   "where": {
+    "function": "feedback"
+   }
+  },
+  {
+   "id": "S14",
+   "file": "SFT_WM_nochange_EN.py",
+   "criterion": "C",
+   "skill": "常數命名",
+   "level": 2,
+   "minutes": 10,
+   "title": "色塊大小 100 寫了六次",
+   "why": "三個色塊（左、右、中）的 width=100, height=100 各寫一次。想把色塊改大要改六個數字。",
+   "task": "加一個設定 PATCH_SIZE = 100（單位是像素），把三行裡的 100 都換掉。",
+   "hint": "三行長得一樣，一次改一行，改完再看下一行。",
+   "hint2": "",
+   "learn": "",
+   "needs": [
+    "S10"
+   ],
+   "checks": [
+    {
+     "type": "constant_defined",
+     "name": "PATCH_SIZE",
+     "value_text": "100"
+    },
+    {
+     "type": "text_count_max",
+     "pattern": "(width|height)=100\\b",
+     "max": 0,
+     "say": "width=100 / height=100"
+    },
+    {
+     "type": "name_read",
+     "name": "PATCH_SIZE",
+     "min": 6
+    }
+   ],
+   "where": {
+    "pattern": "patch_l = "
+   }
+  },
+  {
+   "id": "S15",
+   "file": "SFT_WM_nochange_EN.py",
+   "criterion": "C",
+   "skill": "常數命名",
+   "level": 2,
+   "minutes": 15,
+   "title": "PROBES_PER_SET = 16 沒有人讀",
+   "why": "設定區有 PROBES_PER_SET = 16，但程式不讀它；每組真正有幾題是 set_probes 裡那張清單的長度。把 16 改成 18，什麼都不會變，這是最容易讓人改錯地方的一種設定。",
+   "task": "讓這個設定真的有用：在 set_probes 裡加一行檢查，清單的長度要等於 PROBES_PER_SET，不等就報錯。",
+   "hint": "Python 的 assert：assert 條件, \"出錯時要說的話\"。",
+   "hint2": "在 plan = [...] 那一行下面加：\nassert len(plan) == PROBES_PER_SET, \"set_probes 的清單長度和 PROBES_PER_SET 不一樣\"",
+   "learn": "assert 是讓程式替你記住「這兩個地方要一致」。",
+   "needs": [],
+   "checks": [
+    {
+     "type": "name_read",
+     "name": "PROBES_PER_SET",
+     "function": "set_probes",
+     "min": 1
+    }
+   ],
+   "where": {
+    "function": "set_probes"
+   }
+  },
+  {
+   "id": "S16",
+   "file": "SFT_WM_nochange_EN.py",
+   "criterion": "B",
+   "skill": "for 迴圈",
+   "level": 2,
+   "minutes": 20,
+   "title": "study 裡四行幾乎一樣的呼叫，改成迴圈",
+   "why": "study 先對左色塊做「設顏色、顯示」，再對右色塊做一樣的事；然後對聲音 1、聲音 2 各呼叫一次。同樣的動作重複寫，是 for 迴圈最典型的用途。",
+   "task": "把兩個色塊寫成一個 for 迴圈，兩個聲音寫成另一個 for 迴圈。改完 study 裡 present(...) 最多出現三次（凝視點一次、兩個迴圈各一次）。",
+   "hint": "迴圈可以一次走兩樣東西：for patch, colour in [(patch_l, c1), (patch_r, c2)]:",
+   "hint2": "for patch, colour in [(patch_l, c1), (patch_r, c2)]:\n    patch.fillColor = colour\n    present(patch.draw, STUDY_DUR)\nfor sound in [s1, s2]:\n    present(None, STUDY_DUR, play=sound)",
+   "learn": "「一串成對的東西」用 list 裝 tuple，for 的時候直接拆開成兩個名字。",
+   "needs": [
+    "S11"
+   ],
+   "checks": [
+    {
+     "type": "has_loop",
+     "function": "study",
+     "which": "first"
+    },
+    {
+     "type": "max_calls_in_function",
+     "function": "study",
+     "which": "first",
+     "callee": "present",
+     "max": 3
+    }
+   ],
+   "where": {
+    "function": "study"
+   }
+  },
+  {
+   "id": "S17",
+   "file": "SFT_WM_nochange_EN.py",
+   "criterion": "G",
+   "skill": "函式",
+   "level": 2,
+   "minutes": 20,
+   "title": "「按鍵變成對錯」同一行算式寫了兩次",
+   "why": "校準（run_calib_trial）和主作業（run_sets）各有一行 correct = None if key is None else int(key == (\"y\" if … else \"n\"))。規則是同一條；哪天規則要改，得記得兩處一起改。",
+   "task": "寫一個函式 score_key(key, answer_same)，回傳 None（沒按）、1（對）或 0（錯）。兩個地方都改成呼叫它。",
+   "hint": "函式放在檔案最外層（例如 snd_path 的附近），兩個地方才都叫得到。主作業那裡的 answer_same 是 name == \"AA\"。",
+   "hint2": "def score_key(key, answer_same):\n    \"\"\"按鍵是否正確：沒按 → None；對 → 1；錯 → 0。\"\"\"\n    if key is None:\n        return None\n    return int(key == (\"y\" if answer_same else \"n\"))",
+   "learn": "函式 = 給一段會重複的計算一個名字。輸入寫在括號裡，輸出用 return。",
+   "needs": [],
+   "checks": [
+    {
+     "type": "function_defined",
+     "name": "score_key",
+     "min_calls": 2
+    },
+    {
+     "type": "text_count_max",
+     "pattern": "int\\(key == \\(\"y\" if",
+     "max": 1,
+     "say": "int(key == (\"y\" if … 這個算式"
+    }
+   ],
+   "where": {
+    "function": "run_calib_trial"
+   }
+  },
+  {
+   "id": "S18",
+   "file": "SFT_WM_nochange_EN.py",
+   "criterion": "G",
+   "skill": "函式",
+   "level": 2,
+   "minutes": 15,
+   "title": "回饋要顯示哪一句，也決定了兩次",
+   "why": "\"No response\" / \"Correct\" / \"Wrong\" 的三選一，在校準暖身和主作業練習各寫了一次。",
+   "task": "寫一個函式 feedback_text(key, correct) 回傳該顯示的那一句，兩個地方都改成 feedback(feedback_text(...))。",
+   "hint": "校準那裡的 key 和 correct 在 row 裡：row[\"key\"]、row[\"correct\"]。",
+   "hint2": "",
+   "learn": "",
+   "needs": [
+    "S17"
+   ],
+   "checks": [
+    {
+     "type": "function_defined",
+     "name": "feedback_text",
+     "min_calls": 2
+    },
+    {
+     "type": "text_count_max",
+     "pattern": "\"No response\" if",
+     "max": 1,
+     "say": "\"No response\" if … 這個三選一"
+    }
+   ],
+   "where": {
+    "function": "run_sets"
+   }
+  },
+  {
+   "id": "S19",
+   "file": "SFT_WM_nochange_EN.py",
+   "criterion": "E",
+   "skill": "命名",
+   "level": 2,
+   "minutes": 10,
+   "title": "study 的參數 s1、s2 其實是聲音檔的路徑",
+   "why": "在 two_targets 裡 s1、s2 是子音代號（例如 b、p）；到了 study(c1, c2, s1, s2)，同樣的名字裝的卻是聲音檔的路徑。同一個名字裝兩種東西，讀的人會以為是同一樣。",
+   "task": "把 study 的後兩個參數改名（例如 snd1、snd2），函式裡面用到的地方一起改。真人版和機器人版的 study 都要改。呼叫 study 的地方不用動（參數是照位置傳的）。",
+   "hint": "先改 def 那一行，再改函式裡面；機器人版的 study 在 else: 底下。",
+   "hint2": "",
+   "learn": "改參數的名字不會影響呼叫的人，只要位置沒變。",
+   "needs": [],
+   "checks": [
+    {
+     "type": "arg_names_exclude",
+     "function": "study",
+     "which": "all",
+     "names": [
+      "s1",
+      "s2"
+     ]
+    }
+   ],
+   "where": {
+    "function": "study"
+   }
+  },
+  {
+   "id": "S20",
+   "file": "SFT_WM_nochange_EN.py",
+   "criterion": "E",
+   "skill": "命名",
+   "level": 2,
+   "minutes": 10,
+   "title": "變數 colour、audio 裝的不是顏色和聲音",
+   "why": "檔案最後 colour = calibrate(\"colour\", …)、audio = calibrate(\"audio\", …)。這兩個變數裝的是整份校準結果（一個 dict，有 high、low 等），不是顏色或聲音。",
+   "task": "把這兩個變數改名成 calib_colour、calib_audio，下面組 calib 的那一行跟著改。注意 calib 這個 dict 的鍵（colour=、audio=）不能改，因為存出去的 json 和 make_study_set 都用這兩個鍵。",
+   "hint": "dict(colour=calib_colour, audio=calib_audio)：等號左邊是鍵，右邊才是變數。",
+   "hint2": "",
+   "learn": "",
+   "needs": [],
+   "checks": [
+    {
+     "type": "text_absent",
+     "pattern": "^(colour|audio) = calibrate\\(",
+     "say": "colour = calibrate( / audio = calibrate("
+    },
+    {
+     "type": "text_present",
+     "pattern": "colour=calib_colour, audio=calib_audio",
+     "say": "colour=calib_colour, audio=calib_audio"
+    }
+   ],
+   "where": {
+    "pattern": "^colour = calibrate"
+   }
+  },
+  {
+   "id": "S21",
+   "file": "SFT_WM_nochange_EN.py",
+   "criterion": "D",
+   "skill": "清理",
+   "level": 2,
+   "minutes": 15,
+   "title": "run_sets 裡有一行長 324 個字元",
+   "why": "組一列資料的那一行把十幾個欄位和一段註解全擠在一行，要一直往右捲才看得完。",
+   "task": "把那一行拆成好幾行，每行不超過 160 個字元。內容和順序都不要變；那段註解可以搬到上面自己一行。",
+   "hint": "括號裡面可以自由換行。col_level 和 snd_level 的算式可以先各算成一個變數，再放進 dict。",
+   "hint2": "",
+   "learn": "一行只做一件事。先算好、取個名字，再拿去用，比全部塞在一起好讀。",
+   "needs": [],
+   "checks": [
+    {
+     "type": "line_max_length",
+     "function": "run_sets",
+     "max": 160
+    }
+   ],
+   "where": {
+    "function": "run_sets"
+   }
+  },
+  {
+   "id": "S22",
+   "file": "SFT_WM_nochange_EN.py",
+   "criterion": "F",
+   "skill": "註解",
+   "level": 2,
+   "minutes": 20,
+   "title": "四個函式沒有說明文字",
+   "why": "calibrate、run_sets、make_study_set、present 都沒有 docstring。calibrate 有七十幾行，不讀完不知道它回傳什麼。",
+   "task": "替這四個函式各寫一兩句說明（def 的下一行，三個雙引號包起來）：它做什麼、收什麼、回傳什麼。",
+   "hint": "寫不出來的話，表示還沒讀懂那個函式；先用真的值在腦中走一遍。",
+   "hint2": "",
+   "learn": "",
+   "needs": [],
+   "checks": [
+    {
+     "type": "docstring",
+     "function": "calibrate",
+     "which": "first"
+    },
+    {
+     "type": "docstring",
+     "function": "run_sets",
+     "which": "first"
+    },
+    {
+     "type": "docstring",
+     "function": "make_study_set",
+     "which": "first"
+    },
+    {
+     "type": "docstring",
+     "function": "present",
+     "which": "first"
+    }
+   ],
+   "where": {
+    "function": "calibrate"
+   }
+  },
+  {
+   "id": "S23",
+   "file": "SFT_WM_nochange_EN.py",
+   "criterion": "B",
+   "skill": "註解",
+   "level": 2,
+   "minutes": 10,
+   "title": "同一組函式定義了兩份，沒有說為什麼",
+   "why": "if not ROBOT: 底下定義 show、study、probe_trial、feedback、record；else: 底下又定義一次同名的。用 Ctrl-F 找 def study 會有兩個結果，沒有任何說明。",
+   "task": "在 if not ROBOT: 的正上方加一行註解（至少二十個字），說明這裡有兩組同名的函式、各在什麼時候用、主流程為什麼不用管是哪一組。",
+   "hint": "先回答自己：下面的 calibrate 呼叫 show(...) 的時候，叫到的是哪一個？由什麼決定？",
+   "hint2": "",
+   "learn": "「同一組名字、兩種做法」就是物件導向裡的介面。第 4 級會把它改寫成兩個類別。",
+   "needs": [],
+   "checks": [
+    {
+     "type": "text_present",
+     "pattern": "^# [^═\\n]{20,}\\nif not ROBOT:\\n    from psychopy",
+     "say": "if not ROBOT: 正上方的一行註解（至少二十個字）"
+    }
+   ],
+   "where": {
+    "pattern": "^if not ROBOT:"
+   }
+  },
+  {
+   "id": "S24",
+   "file": "SFT_WM_nochange_EN.py",
+   "criterion": "D",
+   "skill": "函式",
+   "level": 3,
+   "minutes": 30,
+   "title": "把 calibrate 裡「排題目」的部分拆成一個函式",
+   "why": "calibrate 有七十幾行，連做六件事。最前面六行是排出暖身和正式的題目清單，和畫面、作答無關，最適合先拆出來。",
+   "task": "寫一個函式 calib_plan(levels)，回傳 (warmup_plan, plan) 兩個清單；calibrate 改成呼叫它。拆完 calibrate 不超過 66 行。",
+   "hint": "函式要用到的東西從參數傳進去（levels）；設定（N_WARMUP 等）和 rng 是最外層的名字，函式裡可以直接讀。回傳兩樣東西：return warmup_plan, plan。",
+   "hint2": "def calib_plan(levels):\n    \"\"\"…\"\"\"\n    easiest = levels[-1]\n    warmup_plan = …\n    plan = …\n    …\n    return warmup_plan, plan\n\ncalibrate 裡： warmup_plan, plan = calib_plan(levels)",
+   "learn": "拆函式的三步：圈出要搬的幾行 → 看它們用到哪些外面的名字（變成參數）→ 看後面還要用它們算出的哪些名字（變成回傳值）。",
+   "needs": [
+    "S05",
+    "S22"
+   ],
+   "checks": [
+    {
+     "type": "function_defined",
+     "name": "calib_plan",
+     "min_calls": 1
+    },
+    {
+     "type": "function_max_lines",
+     "name": "calibrate",
+     "max": 66
+    }
+   ],
+   "where": {
+    "function": "calibrate"
+   }
+  },
+  {
+   "id": "S25",
+   "file": "SFT_WM_nochange_EN.py",
+   "criterion": "D",
+   "skill": "函式",
+   "level": 3,
+   "minutes": 40,
+   "title": "把 calibrate 裡「擬合」的部分也拆出去",
+   "why": "calibrate 的後半（從挑出要擬合的題，到組出 out）是另一件獨立的事：拿做完的題算出 H 和 L。",
+   "task": "寫一個函式 fit_calibration(dim, levels, log_rows)，回傳 out；calibrate 的最後改成呼叫它。拆完 calibrate 不超過 52 行。「Calculating…」的畫面和最後給實驗者的提醒留在 calibrate 裡。",
+   "hint": "先用上一題的三步找出參數和回傳值。in_range 在後面還會用到：可以從 out[\"in_range\"] 讀。",
+   "hint2": "",
+   "learn": "",
+   "needs": [
+    "S24"
+   ],
+   "checks": [
+    {
+     "type": "function_defined",
+     "name": "fit_calibration",
+     "min_calls": 1
+    },
+    {
+     "type": "function_max_lines",
+     "name": "calibrate",
+     "max": 52
+    }
+   ],
+   "where": {
+    "function": "calibrate"
+   }
+  },
+  {
+   "id": "S26",
+   "file": "SFT_WM_nochange_EN.py",
+   "criterion": "B",
+   "skill": "類別",
+   "level": 3,
+   "minutes": 30,
+   "title": "讀一個小類別：HoldTracker（不用改程式）",
+   "why": "要寫類別之前先讀一個。mouse_measures.py 裡的 HoldTracker 只有四十幾行，做的事你在 Code Component 裡做過：Begin Routine 設幾個變數，Each Frame 更新它們。",
+   "task": "打開專案根目錄的 mouse_measures.py，找到 class HoldTracker，讀完回答四個問題（寫在紙上或註解裡都行）：\n(1) __init__ 裡設了哪幾個變數？如果寫在 Code Component，它們會放在哪個分頁？\n(2) update 每一幀被呼叫一次，它相當於哪個分頁？\n(3) self. 開頭的名字和沒有 self. 的名字（例如 on）差在哪裡？\n(4) ready 上面有 @property，所以用的時候寫 tracker.ready 而不是 tracker.ready()。它每次被讀的時候做了什麼？",
+   "hint": "self 就是「這一個追蹤器自己」。self.held 是它記著的東西，下一幀還在；on 只是這一次 update 裡暫時算的。",
+   "hint2": "",
+   "learn": "類別 = 幾個變數 + 更新它們的規則，包在一起。",
+   "needs": [],
+   "checks": [
+    {
+     "type": "manual"
+    }
+   ],
+   "where": {},
+   "answers": "(1) radius、held、out、prev_down、press_t、ignored、broken；相當於 Begin Routine（每題開始時歸零）。\n(2) Each Frame。\n(3) self.x 存在物件裡，函式結束後還在，下一次呼叫讀得到；on 是區域變數，函式結束就沒了。\n(4) 每次讀都重新算一次 self.held and not self.out，不另外存一份，所以不會和 held、out 不同步。"
+  },
+  {
+   "id": "S27",
+   "file": "SFT_WM_nochange_EN.py",
+   "criterion": "B",
+   "skill": "類別",
+   "level": 4,
+   "minutes": 45,
+   "title": "把機器人那一組函式包成一個類別 RobotScreen",
+   "why": "else: 底下那組機器人用的函式（show、study、feedback、record）其實是「一個不開視窗的假螢幕」。把它們包成類別，是把 S23 寫的那句說明變成程式的結構。",
+   "task": "在 else: 底下寫 class RobotScreen:，裡面有 show、study、feedback、record 四個方法（每個方法第一個參數是 self，內容照搬原本的）。然後建立一個物件 screen = RobotScreen()，再讓原本的名字指向它的方法：show = screen.show（另外三個同理），這樣下面的程式完全不用改。原本那四個獨立的 def 就可以刪掉。probe_trial 和 one_trial 先不要動。",
+   "hint": "方法就是寫在 class 裡面、多一個 self 參數的函式。show = screen.show 是把「這個物件的 show 方法」取一個短名字。",
+   "hint2": "class RobotScreen:\n    \"\"\"不開視窗的假螢幕：只印出每一頁的第一行，其他什麼都不做。\"\"\"\n    def show(self, text):\n        print(\"[screen]\", text.split(\"\\n\")[0])\n    def record(self, row):\n        pass\n    …\n\nscreen = RobotScreen()\nshow, record, study, feedback = screen.show, screen.record, screen.study, screen.feedback",
+   "learn": "同一組方法名字、不同的做法：之後真人那一組也包成 RealScreen，主流程就只認得「一個螢幕」，不必知道是哪一種。",
+   "needs": [
+    "S19",
+    "S23",
+    "S26"
+   ],
+   "checks": [
+    {
+     "type": "class_defined",
+     "name": "RobotScreen",
+     "methods": [
+      "show",
+      "study",
+      "feedback",
+      "record"
+     ]
+    },
+    {
+     "type": "text_present",
+     "pattern": "=\\s*RobotScreen\\(\\)",
+     "say": "建立物件：screen = RobotScreen()"
+    },
+    {
+     "type": "text_present",
+     "pattern": "^\\s*show = \\w+\\.show\\s*$",
+     "say": "show = screen.show"
+    }
+   ],
+   "where": {
+    "pattern": "^else:"
+   }
+  }
+ ]
+}

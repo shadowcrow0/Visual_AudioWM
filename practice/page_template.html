@@ -1,0 +1,236 @@
+<title>程式練習場</title>
+<meta name="claude:search" content="程式練習場：在實驗程式的複本上一次改一點的練習清單。可以用易讀程度評分的七個項目（找得到東西、對得上 Builder、改數字、每一塊多大、命名、註解、殘留）、技巧（常數命名、for 迴圈、函式、類別）、難度和完成狀態來篩選，每一題有原因、要做的事、提示和檢查用的指令。A practice bench of small refactoring exercises for a PsychoPy experiment script, filtered by readability criterion, skill and level.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one column, 760px; a status band on top (overall bar + seven criterion meters that double as filters),
+   then the next exercise, then filters and the list. A workbench, not a brochure. */
+:root {
+  --bg: #f6f7f5; --surface: #ffffff; --ink: #1d2623; --muted: #5d6965; --line: #dde2de;
+  --accent: #0f6b5c; --accent-ink: #ffffff; --accent-soft: #e2f1ed;
+  --done: #2e7d4f; --done-soft: #e3f2e8; --later: #8a9390; --warn-soft: #fbf1dc; --warn-ink: #6b4e0a;
+  --code-bg: #eef1ee;
+  --font: "Inter", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #121715; --surface: #1a211e; --ink: #e6ece9; --muted: #9aa7a2; --line: #2c3632;
+  --accent: #55c2ad; --accent-ink: #0b1a17; --accent-soft: #17332d;
+  --done: #6fcf97; --done-soft: #183226; --later: #6f7b77; --warn-soft: #33290f; --warn-ink: #ecd08a;
+  --code-bg: #212a27; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #121715; --surface: #1a211e; --ink: #e6ece9; --muted: #9aa7a2; --line: #2c3632;
+  --accent: #55c2ad; --accent-ink: #0b1a17; --accent-soft: #17332d;
+  --done: #6fcf97; --done-soft: #183226; --later: #6f7b77; --warn-soft: #33290f; --warn-ink: #ecd08a;
+  --code-bg: #212a27; color-scheme: dark }
+
+body { background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 15px; line-height: 1.65;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 56px; }
+.wrap { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
+h1 { font-size: 26px; font-weight: 700; margin: 0; letter-spacing: .01em; text-wrap: balance; }
+h2 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 0; letter-spacing: .08em; }
+p { margin: 0; }
+.lede { color: var(--muted); max-width: 60ch; }
+code, .mono { font-family: var(--mono); font-size: .9em; }
+code { background: var(--code-bg); padding: .08em .35em; border-radius: 4px; overflow-wrap: anywhere; }
+
+.status { display: flex; flex-direction: column; gap: 14px; }
+.overall { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.overall .big { font-size: 30px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.overall .of { color: var(--muted); }
+.bar { height: 8px; background: var(--line); border-radius: 99px; overflow: hidden; }
+.bar > i { display: block; height: 100%; background: var(--done); border-radius: 99px; }
+.meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.meter { text-align: left; font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+  padding: 8px 10px; cursor: pointer; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.meter:hover { border-color: var(--accent); }
+.meter[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.meter .top { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+.meter .letter { font-family: var(--mono); font-weight: 500; color: var(--accent); }
+.meter .n { color: var(--muted); font-variant-numeric: tabular-nums; }
+.meter .name { font-size: 13px; }
+.meter .bar { height: 4px; }
+
+.next { background: var(--surface); border: 1px solid var(--accent); border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; }
+.next .label { font-size: 12px; font-weight: 600; color: var(--accent); letter-spacing: .08em; }
+.next .t { font-size: 18px; font-weight: 600; text-wrap: balance; }
+
+.filters { display: flex; flex-direction: column; gap: 10px; }
+.row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.row .cap { font-size: 12px; color: var(--muted); width: 3.2em; flex: none; }
+.chip { font: inherit; font-size: 13px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 99px; padding: 3px 11px; cursor: pointer; }
+.chip:hover { border-color: var(--accent); }
+.chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+input[type="search"] { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 7px 11px; width: 100%; box-sizing: border-box; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.count { font-size: 13px; color: var(--muted); }
+
+.list { display: flex; flex-direction: column; gap: 8px; }
+details.ex { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+details.ex[open] { border-color: var(--muted); }
+details.ex > summary { list-style: none; cursor: pointer; padding: 12px 14px; display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; align-items: baseline; }
+details.ex > summary::-webkit-details-marker { display: none; }
+.id { font-family: var(--mono); font-size: 13px; color: var(--muted); }
+.title { font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
+.state { font-size: 12px; border-radius: 99px; padding: 1px 9px; white-space: nowrap; }
+.state.done { background: var(--done-soft); color: var(--done); }
+.state.open { background: var(--accent-soft); color: var(--accent); }
+.state.later { color: var(--later); border: 1px dashed var(--line); }
+.tags { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; color: var(--muted); }
+.body { padding: 2px 14px 16px; display: flex; flex-direction: column; gap: 12px; border-top: 1px solid var(--line); margin-top: 2px; padding-top: 14px; }
+.body h3 { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: .08em; margin: 0 0 2px; }
+.body .txt { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 66ch; }
+.hint { background: var(--warn-soft); color: var(--warn-ink); border-radius: 8px; padding: 10px 12px; }
+details.more > summary { cursor: pointer; font-size: 13px; color: var(--accent); }
+details.more .txt { font-family: var(--mono); font-size: 13px; background: var(--code-bg); border-radius: 8px; padding: 10px 12px; margin-top: 6px; overflow-x: auto; white-space: pre; max-width: none; }
+.cmd { display: flex; gap: 8px; align-items: stretch; min-width: 0; }
+.cmd code { flex: 1; min-width: 0; padding: 7px 10px; overflow-x: auto; white-space: nowrap; }
+.cmd button { font: inherit; font-size: 13px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 0 12px; cursor: pointer; flex: none; }
+.cmd button:hover { border-color: var(--accent); }
+.how { border-top: 1px solid var(--line); padding-top: 18px; display: flex; flex-direction: column; gap: 8px; color: var(--muted); font-size: 14px; }
+.how ol { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column; gap: 4px; }
+.empty { color: var(--muted); padding: 18px 4px; }
+@media (max-width: 480px) { details.ex > summary { grid-template-columns: auto 1fr; } .state { grid-column: 1 / -1; justify-self: start; } .tags { grid-column: 1 / -1; } }
+@media (prefers-reduced-motion: no-preference) { .bar > i { transition: width .3s ease; } }
+</style>
+
+<div class="wrap">
+  <header class="status">
+    <div>
+      <h1>程式練習場</h1>
+      <p class="lede">在實驗程式的複本上一次改一點。每一題都出自易讀程度評分裡被扣分的地方，只改寫法，不改實驗。</p>
+    </div>
+    <div>
+      <div class="overall"><span class="big" id="done-n">0</span><span class="of" id="done-of"></span><span class="count" id="built"></span></div>
+      <div class="bar" aria-hidden="true"><i id="done-bar" style="width:0"></i></div>
+    </div>
+    <div>
+      <h2>評分的七個項目（點一下只看那一項）</h2>
+      <div class="meters" id="meters" style="margin-top:8px"></div>
+    </div>
+  </header>
+
+  <section class="next" id="next" hidden>
+    <span class="label">下一題</span>
+    <span class="t" id="next-title"></span>
+    <span class="tags" id="next-tags"></span>
+    <div class="cmd"><code id="next-cmd"></code><button type="button" data-copy="next-cmd">複製</button></div>
+  </section>
+
+  <section class="filters" aria-label="篩選">
+    <input type="search" id="q" placeholder="搜尋：例如 for、註解、calibrate、秒" aria-label="搜尋題目">
+    <div class="row" id="f-skill"><span class="cap">技巧</span></div>
+    <div class="row" id="f-level"><span class="cap">難度</span></div>
+    <div class="row" id="f-status"><span class="cap">狀態</span></div>
+    <span class="count" id="count"></span>
+  </section>
+
+  <section class="list" id="list" aria-live="polite"></section>
+
+  <footer class="how">
+    <h2>怎麼用</h2>
+    <ol>
+      <li>只改 <code>practice/work/</code> 裡的複本。實驗真正用的檔案不會被動到。</li>
+      <li>看一題：<code>python practice/practice.py show S10</code>　卡住時加 <code>--hint</code>。</li>
+      <li>改完檢查：<code>python practice/practice.py check S10</code>。通過會自動記下來。</li>
+      <li>每次檢查都會先確認四件事：程式讀得進去、設定的值沒變、畫面上的字沒變、別的程式要讀的名字還在。</li>
+      <li>這一頁是從題庫和進度產生的；做完幾題後執行 <code>python practice/practice.py page</code> 更新。</li>
+    </ol>
+  </footer>
+</div>
+
+<script>
+const DATA = /*DATA*/null;
+(function () {
+  if (!DATA) { document.getElementById("list").textContent = "沒有資料。請執行 python practice/practice.py page 產生這一頁。"; return; }
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const STATE = { done: "做完了", open: "可以做", later: "先做完別題" };
+  const items = DATA.items, crit = DATA.criteria, levels = DATA.levels;
+  const sel = { criterion: null, skill: null, level: null, status: null, q: "" };
+  try { Object.assign(sel, JSON.parse(localStorage.getItem("practice-filters") || "{}")); } catch (e) {}
+  const remember = () => { try { localStorage.setItem("practice-filters", JSON.stringify(sel)); } catch (e) {} };
+
+  const done = items.filter(i => i.status === "done").length;
+  $("done-n").textContent = done;
+  $("done-of").textContent = "/ " + items.length + " 題做完";
+  $("built").textContent = "更新於 " + DATA.built;
+  $("done-bar").style.width = (items.length ? 100 * done / items.length : 0) + "%";
+
+  // the seven criteria: meters that are also filters
+  Object.keys(crit).forEach(k => {
+    const mine = items.filter(i => i.criterion === k), d = mine.filter(i => i.status === "done").length;
+    const b = el("button", "meter"); b.type = "button"; b.dataset.k = k; b.id = "m-" + k;
+    const top = el("span", "top"); top.append(el("span", "letter", k), el("span", "n", mine.length ? d + " / " + mine.length : "這一批沒有題目"));
+    const bar = el("span", "bar"); const fill = el("i"); fill.style.width = (mine.length ? 100 * d / mine.length : 0) + "%"; bar.append(fill);
+    b.append(top, el("span", "name", crit[k]), bar);
+    b.addEventListener("click", () => { sel.criterion = sel.criterion === k ? null : k; remember(); render(); });
+    $("meters").append(b);
+  });
+
+  const chips = (host, key, options) => options.forEach(([value, label]) => {
+    const c = el("button", "chip", label); c.type = "button"; c.dataset.v = value; c.id = "c-" + key + "-" + value;
+    c.addEventListener("click", () => { sel[key] = String(sel[key]) === String(value) ? null : value; remember(); render(); });
+    $(host).append(c);
+  });
+  chips("f-skill", "skill", [...new Set(items.map(i => i.skill))].map(s => [s, s]));
+  chips("f-level", "level", Object.keys(levels).map(l => [l, "第 " + l + " 級 " + levels[l]]));
+  chips("f-status", "status", [["open", "可以做"], ["later", "先做完別題"], ["done", "做完了"]]);
+  $("q").value = sel.q || "";
+  $("q").addEventListener("input", (e) => { sel.q = e.target.value; remember(); render(); });
+
+  const cmdFor = (i) => "python practice/practice.py " + (i.manual ? "show " : "check ") + i.id;
+  const tagsFor = (i) => [i.criterion + " " + crit[i.criterion], i.skill, "第 " + i.level + " 級 " + levels[i.level], "約 " + i.minutes + " 分鐘",
+    i.file + (i.line ? " 第 " + i.line + " 行" : "")];
+
+  const nx = items.find(i => i.id === DATA.next);
+  if (nx) {
+    $("next").hidden = false;
+    $("next-title").textContent = nx.id + "　" + nx.title;
+    tagsFor(nx).forEach(t => $("next-tags").append(el("span", null, t)));
+    $("next-cmd").textContent = "python practice/practice.py show " + nx.id;
+  }
+
+  function block(body, heading, text, cls) {
+    if (!text) return;
+    const d = el("div"); d.append(el("h3", null, heading), el("div", "txt" + (cls ? " " + cls : ""), text)); body.append(d);
+  }
+  function card(i) {
+    const d = el("details", "ex"); d.id = "ex-" + i.id;
+    const s = el("summary");
+    const tags = el("span", "tags"); tagsFor(i).forEach(t => tags.append(el("span", null, t)));
+    s.append(el("span", "id", i.id), el("span", "title", i.title), el("span", "state " + i.status, STATE[i.status] + (i.done_on ? " " + i.done_on : "")), tags);
+    const body = el("div", "body");
+    if (i.needs.length) block(body, "先做完", i.needs.join("、"));
+    block(body, "為什麼", i.why); block(body, "要做的", i.task); block(body, "學到的", i.learn); block(body, "提示", i.hint, "hint");
+    if (i.hint2) { const m = el("details", "more"); m.append(el("summary", null, "卡住了，看更直接的提示"), el("div", "txt", i.hint2)); body.append(m); }
+    const c = el("div", "cmd"); const code = el("code", null, cmdFor(i)); code.id = "cmd-" + i.id;
+    const btn = el("button", null, "複製"); btn.type = "button"; btn.dataset.copy = code.id; c.append(code, btn);
+    const w = el("div"); w.append(el("h3", null, i.manual ? "這一題沒有自動檢查" : "改完後檢查"), c); body.append(w);
+    d.append(s, body); return d;
+  }
+
+  function render() {
+    const q = (sel.q || "").trim().toLowerCase();
+    const shown = items.filter(i => (!sel.criterion || i.criterion === sel.criterion) && (!sel.skill || i.skill === sel.skill)
+      && (!sel.level || String(i.level) === String(sel.level)) && (!sel.status || i.status === sel.status)
+      && (!q || JSON.stringify(i).toLowerCase().includes(q)));
+    const open = new Set([...document.querySelectorAll("details.ex[open]")].map(d => d.id));
+    const list = $("list"); list.textContent = "";
+    shown.slice().sort((a, b) => a.level - b.level || items.indexOf(a) - items.indexOf(b)).forEach(i => { const c = card(i); if (open.has(c.id)) c.open = true; list.append(c); });
+    if (!shown.length) list.append(el("p", "empty", "沒有符合的題目。把上面的篩選拿掉一些試試看。"));
+    $("count").textContent = "顯示 " + shown.length + " / " + items.length + " 題";
+    document.querySelectorAll(".meter").forEach(b => b.setAttribute("aria-pressed", String(sel.criterion === b.dataset.k)));
+    ["skill", "level", "status"].forEach(k => document.querySelectorAll("#f-" + k + " .chip").forEach(c => c.setAttribute("aria-pressed", String(String(sel[k]) === c.dataset.v))));
+  }
+  render();
+
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-copy]"); if (!b) return;
+    const src = document.getElementById(b.dataset.copy), text = src.textContent;
+    const ok = () => { b.textContent = "已複製"; setTimeout(() => { b.textContent = "複製"; }, 1400); };
+    const select = () => { const r = document.createRange(); r.selectNodeContents(src); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = "已選取，請按複製"; };
+    try { navigator.clipboard.writeText(text).then(ok, select); } catch (err) { select(); }
+  });
+})();
+</script>
