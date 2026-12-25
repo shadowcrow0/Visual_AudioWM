@@ -532,7 +532,21 @@
 - **共用與分開**：線上的建置共用 `make_grt_calib_stimuli.py`（`online/make_grt_nocue_stimuli.py:158` `configured()` 換設定、跑完還原）；`psi.js`、`index.html`、`js/` 是從 `grt_calib/` 複製的；`experiment.js` 各自一份。為了共用，原本的產生器多了兩個具名常數（`online/make_grt_calib_stimuli.py:103-104`）和兩處不改變輸出的寫法；`grt_calib` 的題目表測試照過，表示它的輸出沒有變。轉檔程式看 `design` 選題目表（`online/pavlovia_to_grt_calib_csv.py:45`），瀏覽器驅動程式多了 `--dir=`（`online/grt_calib_browser_test.js:53`）。
 - **一個要知道的差別**：實驗室裡如果起始圈出現時左鍵已經按在中央，會直接通過（`HoldTracker` 原本的規則）；線上要有一次新的按下。兩邊原本就是這樣。
 - **驗證**：見 `online/grt_nocue/README.md`「驗證」。**實驗室程式只編譯過、邏輯用替身測過（`tests/test_grt_nocue_lab.py`），沒有在 PsychoPy 裡跑過**；畫面長什麼樣、探測的聲音和框是不是同一幀開始，要在實驗機上看。
+- **12-25 獨立檢查後的更正** → 第 47 條（`POS_cue` 的值、少掉的時間戳欄位清單、練習題的組成、實驗室與線上的差異）。
 - **沒做的**：`make_run_bundle.py` 沒有把 `GRTv3_nocue_EN.py` 加進實驗機用的公開包（沒有要求更新 VAWM_run）；Pavlovia 上還沒有 `grt_nocue` 專案（新專案的名稱與建立等研究者說）。
+
+## 47. no_cue 的獨立檢查：沒有找到會讓資料出錯的問題；一個欄位改了，文件補上沒寫的差異（2026-12-25）
+- **做了什麼**（使用者 12-25 要試用量報告的建議，其中兩項是用獨立的代理人檢查）：兩個只能讀、不能改檔的代理人，一個逐項比對實驗室與線上（原本與 no_cue 各一組），一個逐段比對 no_cue 與原本（實驗室 855 行差異、線上 246 行），並用替身把實驗室 no_cue 的 `:1811-2267`（等按住、作答畫面、計分、Psi、回饋）實際跑了 31 題。
+- **結論**：只有預期的地方不同；沒有用到卻沒定義的名稱，沒有還在引用已拿掉的元件。原本的 `GRTv3_ada_EN.py` 在第 985 行之前、和學習、遮蔽那幾段與 no_cue 逐字相同。
+- **改了一個欄位**：實驗室 no_cue 的 `POS_cue` 原本寫螢幕中央 `(0.0, 0.0)`，而線上轉檔後寫的是目標的角落（`online/pavlovia_to_grt_calib_csv.py:228`），同一欄兩種意思。現在實驗室也寫目標的角落（`GRTv3_nocue_EN.py:1825`），和第 46 條說的「提示欄位填提示正確時的值」一致；探測仍然畫在中央（`PROBE_POS`）。`analyze/` 沒有讀這一欄。線上題目表因為記了實驗室腳本的指紋而重建，內容只有那一行不同。
+- **第 46 條要補的**：
+  - 實驗室 no_cue 少掉的時間戳欄位完整清單是 `cue.started/stopped`、`Cue.started/stopped`、`targetC.stopped`、`BOX.started`、`UL/UR/BL/BR.started`、`vUL/vUR/vBL/vBR.started`；多的是 `procedure`、`ready.started/stopped`、`frameUR/UL/BL/BR.started`。
+  - 練習 15 題的組成變了：原本 10 題提示正確 + 5 題提示錯誤，現在是 16 個（項目 × 序位）格裡抽 15 格各一題（`GRTv3_nocue_EN.py:527-529`）。題數沒變。
+  - 實驗室的 `hold_ok` 永遠是 1、`hold_broken` 永遠是 0（等到按住才往下），所以「請按住」那句提醒在實驗室不會出現。
+- **實驗室與線上的差異，之前沒寫下來的**（程式沒有改，寫進兩個 README）：線上把「speed is not important」換成 3 秒時限的句子；起始圈出現時左鍵已按著，實驗室直接通過、線上要重按；很快作答時實驗室會把探測的聲音停掉、線上讓它播完；線上的時間零點比畫面早約一次更新【推】；線上聲音排在畫面後 20 毫秒。清單在 `online/grt_calib/README.md` 第 31–37 項與 `online/grt_nocue/README.md`「和實驗室程式不同的地方」。
+- **順便更正 `online/grt_calib/README.md` 四處過時的說明**：作答時限現在是 3 秒（原寫第 3 版 2.5 秒）；全螢幕是按鈕頁（原寫第一次按空白鍵）；回饋後空白的行號 `:2606`（原寫 `:2613`）；滑鼠作答的行號 `:2381-2389`（原寫按鍵那一支的 `:2391`）。
+- **測試的缺口**（檢查的人指出的）：`tests/test_grt_nocue_lab.py` 真的從原始碼執行的是題目計畫、等按住、角落對項目與計分、Psi 更新、回饋；**作答畫面那個逐幀迴圈（`GRTv3_nocue_EN.py:1949-2075`）只檢查了字串在不在**，滑鼠練習的計分、滑鼠欄位、提醒文字也沒有測試。檢查的人用臨時的替身跑過一次沒有錯，但那不是 repo 裡的測試。
+- **驗證**：`python -m py_compile GRTv3_nocue_EN.py` 通過；`pytest -q tests/test_grt_nocue_plan.py tests/test_grt_nocue_lab.py tests/test_grt_nocue_browser.py tests/test_grt_calib_plan.py tests/test_online_manifest.py` 通過（數字見提交訊息）。兩份檢查都沒有跑 PsychoPy，也沒有跑瀏覽器。
 
 ## 還沒決定的
 - ~~反解負根與 clip 規則~~ → 第 25 條定案（中位數、50% 點、L ≥ H 時推 H）。
@@ -548,7 +562,7 @@
 - **SFT 的干擾色要不要改用 ΔE00 選**：程式一直是 ΔE76。改了同一層級看起來比較一致，但已收的 pilot 是 ΔE76（第 42 條）。
 - ~~線上 SFT 的指導語要不要也改成「又快又準」~~ → 第 45 條已改。
 - ~~SFT 校準的說明頁要不要也提速度~~ → 第 45 條已加。
-- **GRT no_cue（第 46 條）等研究者決定的**：主實驗題數（現在 16 格 × 36 = 576）；要不要設新的起動時限（現在關掉）；線上作答時限（現在 3 秒，含探測聲音的時間）；探測方塊留多久（現在留到作答）；遮蔽要不要留（現在留）；說明文字（我寫的草稿）；要不要建 Pavlovia 專案 `grt_nocue`、要不要放進 VAWM_run。
+- **GRT no_cue（第 46 條）等研究者決定的**：主實驗題數（現在 16 格 × 36 = 576）；要不要設新的起動時限（現在關掉）；線上作答時限（現在 3 秒，含探測聲音的時間）；探測方塊留多久（現在留到作答）；很快作答時探測的聲音要不要停（實驗室停、線上不停，第 47 條）；遮蔽要不要留（現在留）；說明文字（我寫的草稿）；要不要建 Pavlovia 專案 `grt_nocue`、要不要放進 VAWM_run。
 - **Prolific 上中途被篩掉的人**：現在請他退回這次參加、不付款。可以改用 Prolific 的篩掉（screen-out）付一小筆（第 43 條）。
 - **等研究者提供或確認的**（不是設計決定，但卡著收資料）：三個 Prolific 研究的完成碼；Pavlovia 上 `sft_main` 的狀態；用 RUNNING 跑一場 `?maxtrials=2`，看同名重複上傳在伺服器上是一個檔還是很多個、一場扣幾個額度（第 40、43 條，`online/PROLIFIC.md`）。
 

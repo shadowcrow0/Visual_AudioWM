@@ -253,7 +253,7 @@ def test_with_the_key_answer_there_is_no_circle_and_no_wait():
     # the block between the mask and the response screen has no frame loop of its own and shows no cue
     ready = block('        # --- Routine "ready": what is left of the cue routine', '        # --- Prepare to start Routine "task" ---\n')
     assert "while continueRoutine" not in ready and "setAutoDraw" not in ready and ready.count("win.flip()") == 1
-    assert "targetC.setPos(POS_cue)" in ready and "POS_cue = (0.0, 0.0)" in ready and "routineTimer.reset()" in ready
+    assert "targetC.setPos(PROBE_POS)" in ready and "PROBE_POS = (0.0, 0.0); POS_cue = POS[cue_idx]" in ready and "routineTimer.reset()" in ready
 
 
 # ---- (d) a corner stands for the item studied there: mapping, scoring, Psi, feedback ----
