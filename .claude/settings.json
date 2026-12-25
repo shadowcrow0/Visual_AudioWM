@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=$(jq -r \".tool_input.file_path // empty\"); case \"$f\" in *.py) python3 -c \"import sys; compile(open(sys.argv[1], encoding=\\\"utf-8\\\").read(), sys.argv[1], \\\"exec\\\")\" \"$f\" || exit 2 ;; *.js) node --check \"$f\" || exit 2 ;; esac",
+            "timeout": 30,
+            "statusMessage": "Checking syntax"
+          }
+        ]
+      }
+    ]
+  }
+}
