@@ -1,8 +1,28 @@
-# PROGRAM_MAP.md — 每支程式裡面有什麼（細部，按程式語言分開）
+# PROGRAM_MAP.md — 每支程式裡面有什麼（索引，按程式語言分開；細部在 `program_map/`）
 
 2026-12-25。行號是用 `grep -n` 對現在的檔案抓的（提交 `4e9284f` 之後）。**改過檔案行號就會移**：每一段都附了可以搜尋的標記字串
 （例如 `# --- Prepare to start Routine "task" ---`），行號對不上時用標記找。
 這份只講「東西在哪、分成哪幾塊」；誰擁有哪個常數看 `ARCHITECTURE.md` §3，為什麼是這個值看 `DECISIONS.md`。
+
+## 細部（每支程式一份，各自分開寫，2026-12-25）
+
+這一頁只到「每個函式／段落在哪一行」。函式**裡面**的每一步、每個分支、設了哪些變數、畫什麼播什麼多久、寫哪些資料欄位，在 `program_map/`：
+
+| 檔案 | 寫的是 | 行數 | 引用數 |
+|---|---|---|---|
+| `program_map/01_lab_SFT.md` | 實驗室 SFT：`SFT_WM_nochange_EN.py`、它用到的 `adaptive_vawm_EN.py`、`sft_noise.py` | 769 | 553 |
+| `program_map/02_lab_GRT_cue.md` | 實驗室 GRT（有提示）：`GRTv3_ada_EN.py` | 1179 | 813 |
+| `program_map/03_lab_GRT_nocue.md` | 實驗室 GRT（沒有提示）：`GRTv3_nocue_EN.py`，含和上一支的逐段差異 | 949 | 877 |
+| `program_map/04_shared_python_modules.md` | 共用模組：`AGRT.py`、`snr_audio.py`、`snr_runtime.py`、`mouse_measures.py`、`audio_pick.py`、`agrt_setup.py` | 820 | 742 |
+| `program_map/05_online_GRT_cue.md` | 線上 GRT（有提示）：`online/grt_calib/`、產生器、轉檔、測試用的模擬受試者 | 1020 | 1085 |
+| `program_map/06_online_GRT_nocue.md` | 線上 GRT（沒有提示）：`online/grt_nocue/`、它的建置工具，含和上一支的逐段差異 | 858 | 838 |
+| `program_map/07_online_SFT.md` | 線上 SFT：`online/sft_calib/`、`sft_main/`、產生器、轉檔、離線擬合 | 808 | 765 |
+| `program_map/08_rust_wasm.md` | Rust 的兩個 WebAssembly 模組、建置、JavaScript 怎麼呼叫 | 813 | 645 |
+
+- 行數與引用數是各份完成時回報的。放進來之前另外用一支腳本把其中 5413 個引用對過現在的檔案：沒有一個行號超出檔案範圍；另外隨機抽了 17 句和它引用的程式行並排讀過，都相符。**沒有**逐句人工核對全部內容。
+- 02、03 裡單寫 `:123` 的是該份主檔的行號（各份開頭有說明）；05–08 的短檔名（`experiment.js`、`psi/lib.rs` 等）指哪個檔，也寫在各份開頭。
+- 每份最後一節「看到但沒有動的地方」列了過時的註解、用不到的程式、看起來不一致的地方，附行號；**程式都沒有改**。
+- 改過程式行號就會移。這 8 份是 2026-12-25 的紀錄，之後不逐次更新；要查現在的位置，用各段附的函式名或標記字串搜尋。
 
 目錄：1 Python（1.1 實驗室程式 → 1.2 共用模組 → 1.3 工具）｜2 JavaScript（線上頁面）｜3 Rust（WebAssembly）｜4 R / Stan
 
@@ -138,7 +158,7 @@ Builder 的寫法：每個「routine」（畫面段落）都是同一個樣板�
 
 | 檔案 | 行 | 內容 |
 |---|---|---|
-| `online/make_grt_calib_stimuli.py`（551） | 62–111 | 線上才有的設定（版本、樣本數、作答時限、全螢幕、Prolific 完成碼）；要從實驗室程式讀的名稱清單（`CONSTANTS` 等） |
+| `online/make_grt_calib_stimuli.py`（551） | 63–117 | 線上才有的設定（版本、樣本數、作答時限、全螢幕、Prolific 完成碼）；要從實驗室程式讀的名稱清單（`CONSTANTS` 等） |
 | | 124–236 | **讀實驗室程式而不執行它**：`lab_exec` `:143`（執行定義某些名稱的那幾行）、`lab_strings` `:164`（說明文字）、`component_kwargs` `:187`（元件的大小）、`load_agrt` `:201`、`lab_namespace` `:236` |
 | | 270–339 | `mask_file` `:270`、`psi_wasm_sha256` `:294`、`adapt_text` `:307`（把說明文字改成線上的說法）、**`plan_static`** `:339`（題目表裡不含聲音的部分） |
 | | 419 | **`main`**：混所有聲音 → 遮蔽 → 耳機檢查音 → 寫 `conditions.json` → 畫時間軸；`timeline_figure` `:511` |
@@ -227,9 +247,9 @@ SFT 的頁面不是「一個函式畫一題」，而是把一題拆成好幾個 
 
 | 檔案 | 內容 |
 |---|---|
-| `online/grt_calib/psi.js`（140） | `Psi` 類別（`:58` 起）：`nextIntensity`、`update`、`estimateLambda`、`estimateThreshold`，實際計算都交給 WebAssembly；`makeDimension` `:111`；`grtIntensities` `:124`；檔尾是編譯好的模組（`WASM_B64`，不要手改） |
+| `online/grt_calib/psi.js`（140） | `Psi` 類別（`:58` 起）：`nextIntensity`、`update`、`estimateLambda`、`estimateThreshold`，實際計算都交給 WebAssembly；`makeDimension` `:111`；`grtIntensities` `:124`；編譯好的模組嵌在 `:44`（`WASM_B64`，不要手改） |
 | `online/sft_calib/js/sft_fit.js`（137） | `pointsFromSummary` `:40`（由擬合摘要算 H / L 與警告）；`load` `:71`；`fitRaw` `:94`；`logp` `:113`；`fitPoints` `:122` |
-| `online/grt_calib_browser_test.js`（323） | 測試用：`answer(task)` `:61`（模擬受試者）、`glide` `:70`（移動滑鼠）、`serve` `:78`（本機伺服器）、`failures` `:91`、主迴圈（按住起始圈、拖到選項、點擊） |
+| `online/grt_calib_browser_test.js`（323） | 測試用：`answer(task)` `:67`（模擬受試者）、`glide` `:76`（移動滑鼠）、`serve` `:84`（本機伺服器）、`failures` `:97`、主迴圈（按住起始圈、拖到選項、點擊） |
 | `online/sft_calib_browser_test.js`（185） | 同上，SFT 版（按 y / n） |
 
 ---
