@@ -20,7 +20,7 @@ SFT 實驗的聲音維度需要一把尺。受試者記住兩個子音，之後�
 
 ## 出處與確認的範圍
 
-- 讀自程式碼：六張表的檔案與讀法（`consonant_distance.py:98`、`:136`）；只用 −12、−6、0 dB（`consonant_distance.py:119`）；相似度與偏好的模型（`consonant_distance.py:322`）；手算版的公式與加 0.5（`consonant_distance.py:308-319`）；距離是負對數、三個 SNR 平均、相似度壓回 1（`consonant_distance.py:384-395`）；乘 0.911 與它的來歷（`make_sound_pairs.py:19-23`、`:37`）；240 列的表怎麼寫（`make_sound_pairs.py:58-76`）；實驗讀表（`SFT_WM_nochange_EN.py:64`、`adaptive_vawm_EN.py:204`）；六個難度（`adaptive_vawm_EN.py:110`）；挑干擾的規則（`adaptive_vawm_EN.py:228`）；校準記實際的 d′（`SFT_WM_nochange_EN.py:278-279`）；主作業挑 H、L 的干擾（`SFT_WM_nochange_EN.py:388-391`）。
+- 讀自程式碼：六張表的檔案與讀法（`consonant_distance.py:98`、`:136`）；只用 −12、−6、0 dB（`consonant_distance.py:119`），以及不用另外三張的理由（`consonant_distance.py:49-52`：−18 dB 的回答接近均勻，+6 與 +12 dB 的 240 個錯誤格子裡有 175 與 199 個是零）；相似度與偏好的模型（`consonant_distance.py:322`）；手算版的公式與加 0.5（`consonant_distance.py:308-319`）；距離是負對數、三個 SNR 平均、相似度壓回 1（`consonant_distance.py:384-395`）；乘 0.911 與它的來歷（`make_sound_pairs.py:19-23`、`:37`）；240 列的表怎麼寫（`make_sound_pairs.py:58-76`）；實驗讀表（`SFT_WM_nochange_EN.py:64`、`adaptive_vawm_EN.py:204`）；六個難度（`adaptive_vawm_EN.py:110`）；挑干擾的規則（`adaptive_vawm_EN.py:228`）；校準記實際的 d′（`SFT_WM_nochange_EN.py:278-279`）；主作業挑 H、L 的干擾（`SFT_WM_nochange_EN.py:388-391`）。
 - 這次算的：b 的次數、三個 SNR 的相似度與距離、三張表的配適都有收斂、平均距離乘 0.911 之後和 `stimuli/consonant_dprime.csv` 裡的數字一致（b–v 1.10、b–d 2.579、b–p 4.129）、整張表的範圍 0.261–4.953、每個目標在六個難度下挑得到幾個不同的子音。
 - 沒有確認：0.911 沒有重算；JSON 裡的次數沒有拿去對原論文印的表；「我們的錄音下相似關係可能不同」是推論，沒有資料。
 - 當初為什麼把聲音軸換成 d′：`DECISIONS.md` 第 21 條。
