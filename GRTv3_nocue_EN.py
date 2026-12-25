@@ -13,7 +13,7 @@ If you publish work using this script the most relevant publication is:
 A copy of GRTv3_ada_EN.py with one part of the trial changed. The two files are maintained SEPARATELY: a change made
 in one is not made in the other unless the researcher asks for it.
 The same: the four study items, the mask, the sounds, the two Psi calibrations (72 + 72 trials), the practice, the
-blocks, the mouse procedure (hold the start circle, drag, let go, click to confirm), every data column.
+blocks, the mouse procedure (hold the start circle, drag, let go, click to confirm), the data columns (not the time stamps of the parts that are gone).
 Different: there is NO CUE. The frame at one corner and the item shown in it are gone, and so are the four options
 with a colour and a syllable label. After the mask the PROBE (one of the four studied items: its colour as a square
 on the screen centre, its sound played once) appears on the SAME screen as four EMPTY frames, one at each study
@@ -1822,13 +1822,13 @@ def run(expInfo, thisExp, win, globalClock=None, thisSession=None):
         cue_idx   = quad_content.index(cued_item)   # == target_quad
 
         target_posx, target_posy = POS[target_quad]
-        POS_cue = (0.0, 0.0)                    # where the probe is shown: the screen centre
+        PROBE_POS = (0.0, 0.0); POS_cue = POS[cue_idx]   # the probe is shown on the screen centre; POS_cue, like the other cue columns, holds the value of a valid trial (the target's corner), as the online converter writes it
 
         cue_color = itemColhex[target_item]
         cue_audi  = snd.make(SNR_LEVELS[ITEM_SNR[target_item]], tag='probe')
 
         targetC.setFillColor(cue_color)
-        targetC.setPos(POS_cue)
+        targetC.setPos(PROBE_POS)
         targetAudi.setSound(cue_audi, secs=1.0, hamming=True)
         targetAudi.setVolume(1.0, log=False)
         targetAudi.seek(0)
