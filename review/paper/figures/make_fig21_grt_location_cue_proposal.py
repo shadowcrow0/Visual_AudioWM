@@ -154,4 +154,5 @@ fig.text(0.035, 0.058, "The colours are an example pair; in a session the two co
 
 out = os.path.join(HERE, "fig21_grt_location_cue_proposal.png")
 fig.savefig(out, dpi=200, facecolor="white")
+fig.savefig(out[:-4] + ".pdf", facecolor="white")          # the same figure as a PDF (vector)
 print("wrote", out, "| correct option at", correct, "| timing", T)
