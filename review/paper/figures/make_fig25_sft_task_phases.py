@@ -112,8 +112,8 @@ for u, k in ((0.32, "Y"), (0.68, "N")):
 # the 16 probes of one set, as a 3 x 3 table inside a fourth "screen"
 x0, y0 = 0.725, 0.445
 p = screen(ax, x0, y0, f"{N_SET} probes per set", "number of probes of each kind\nafter one study phase, in random order", GREEN)
-counts = [[N_SAME, N_SINGLE, N_SINGLE], [N_SINGLE, N_DOUBLE, N_DOUBLE], [N_SINGLE, N_DOUBLE, N_DOUBLE]]      # rows: sound same / small / large
-cols, rows = ["same", "small", "large"], ["same", "small", "large"]
+counts = [[N_SAME, N_SINGLE, N_SINGLE], [N_SINGLE, N_DOUBLE, N_DOUBLE], [N_SINGLE, N_DOUBLE, N_DOUBLE]]      # rows: sound same / low salience / high salience
+cols, rows = ["same", "low", "high"], ["same", "low", "high"]
 gx, gy, gw, gh = 0.40, 0.06, 0.19, 0.22                        # the table inside the screen, in screen units
 for j, c in enumerate(cols):
     ax.text(*p(gx + (j + 0.5) * gw, gy + 3 * gh + 0.07), c, fontsize=10.5, color=INK, ha="center", va="center", zorder=6)
@@ -131,7 +131,7 @@ ax.add_patch(FancyArrowPatch((0.27 - 0.006, 0.43 + H / 2), (0.065 + W / 2, 0.715
                              mutation_scale=16, linewidth=1.3, color=GREEN, linestyle=(0, (4, 3)), zorder=2))
 ax.text(0.035, 0.575, f"next probe\n({N_SET} in a row)", fontsize=12.5, color=GREEN, ha="left", va="center", linespacing=1.2)
 footnote(ax, ["A probe takes its color and its syllable from one studied item; each is kept or replaced.",
-              "Small / large change: that participant's own two levels, set by the calibration.",
+              "Low / high = salience of the change: that participant's own two levels, set by the calibration.",
               "Same + same is the only kind with the answer Y. No feedback in the main task."])
 for ext in ("pdf", "png"):
     fig.savefig(os.path.join(HERE, "sft_fig_b_test_phase." + ext), facecolor="white")

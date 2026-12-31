@@ -601,6 +601,7 @@
 - **驗證過的**：引句逐句和 `review/papers/Houpt_etal_2014_SFT_tutorial.pdf` 的文字比對相同，頁碼由該檔的頁序算出（第一頁 = 307）；兩份 `.tex` 在這裡用 pdflatex 排過，沒有超出版面的行；引用的程式行逐行印出來看過。
 - **示意、不是資料的**：`fig_logic` 的 SIC 曲線是用指數分佈的通道算出來的形狀；`fig_sic_example` 的反應時間是編的（圖上與圖說都寫明），它呈現的是「同時檢查、找到一個就答」的樣子，不代表預期結果。
 - **推論、程式裡沒有寫的**：「答 N 只要找到一個改變就夠，所以作業允許但不強迫在第一個改變就停」是從作答規則推出來的。
+- **用詞（研究者指定，同一天）**：H / L 寫成 high salience / low salience，不寫 large / small change。兩份 `.tex`、`make_figures.py` 的兩張圖、測驗階段那張圖的表格與註腳都已改。
 - **沒有驗證的**：這台機器沒有 Times New Roman 字型檔：PDF 圖用的是 PDF 內建的 Times（沒有嵌入），PNG 用的是字寬相同的 Liberation Serif；文件本文用 `mathptmx`（Times）。圖裡的顏色、畫面底色（實際是黑底）都是示意。
 
 ## 還沒決定的
