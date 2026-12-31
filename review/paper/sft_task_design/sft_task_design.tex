@@ -154,14 +154,25 @@ change is rejected faster than the low-salience change on each feature.
 A correct N can be given as soon as one change is found. The task therefore allows a stop at the first
 change (OR) and does not force it. The shape of the SIC shows which rule was used.
 
+\section{Design choices}
+
+\begin{itemize}[itemsep=2pt,topsep=2pt]
+\item memory load: two colors and two syllables per set
+% SFT_WM_nochange_EN.py:238-239
+\item participants: native speakers of English
+\item online main task: the same number of sets as the lab, 2 practice sets and 84 sets
+% SFT_WM_nochange_EN.py:43-46 ; the online page still has 1 practice set and 4 sets (DECISIONS 53: to be confirmed)
+\item calibration fit outside the range of the tested levels: the nearest value inside the range is used
+% adaptive_vawm_EN.py:374-377
+\item the changed colors are chosen by $\Delta E_{76}$
+% adaptive_vawm_EN.py:164
+\end{itemize}
+
 \section{Not decided yet}
 
 \begin{itemize}[itemsep=2pt,topsep=2pt]
-\item memory load: at two colors and two syllables, the sound was at chance in the pilot of November 3
-\item whether participants must be native speakers of English
-\item number of sets in the online main task (now 1 practice set and 4 sets, the lab has 2 and 84)
-\item what happens when the calibration fit is poor
-\item whether the changed colors are chosen by $\Delta E_{76}$ (now) or by $\Delta E_{00}$
+\item how the online main task delivers 84 sets (about 380~MB of sound, about one hour): loading during the
+session, one session or two
 \end{itemize}
 
 \section*{References}
