@@ -87,6 +87,13 @@ build; the two differ only in conditions.json (sft_main has `dfp`).
   build, `snr_audio.py` or `snr_runtime.py` changes the checksums in ALL THREE plans: rebuild, repack and rewrite the
   manifest of all three, and run `tests/test_grt_retrocue_plan.py` too. Unlike the other two, this page goes on after
   the calibration (practice, main blocks): a full session is about 110 minutes.
+- **`online/sft_retrocue/` is built by ONE command** (DECISIONS 55): `python online/make_sft_retrocue_stimuli.py` writes the
+  sounds, the plan, the bundles AND the manifest. `pack_stimuli.py sft_retrocue` refuses. Its `experiment.js` is its own
+  source (it started as a copy of `sft_calib`'s; a fix both need is made twice); `index.html` and `js/` are copies from
+  `sft_calib/`. The calibration part is `sft_main`'s, file for file: a change to `make_sft_calib_stimuli.py` needs this
+  project rebuilt too (`tests/test_sft_retrocue_online.py` fails while they differ). The shapes, noise kinds and cue type
+  of every probe are fixed in the plan, one for everybody. Converter: `online/pavlovia_to_sft_retrocue_csv.py`;
+  `online/fit_sft_calib.py` does not find its calibration file yet (it reads `<CODE>_simple_calib_trials.csv`).
 - **Do not edit `online/sft_main/experiment.js`, `index.html` or `js/`.** They are
   copies; the source is `online/sft_calib/`. After editing there: re-run
   `online/make_sft_calib_stimuli.py`, `pack_stimuli.py` for both folders and both

@@ -25,6 +25,8 @@ ROWS_PER_PART = 54
 def main():
     os.makedirs(OUT, exist_ok=True)
     cond = json.load(open(os.path.join(HERE, PILOT, "conditions.json"), encoding="utf-8"))
+    if cond.get("design") == "sft_retrocue":            # its generator packs the bundles itself (the cue noises have a bundle of their own)
+        raise SystemExit("online/sft_retrocue is packed by its own generator: python online/make_sft_retrocue_stimuli.py")
     groups = {"hp": [f for t in cond["headphone_check"] for f in t["files"]]}
     if cond.get("design") in ("sft_calib", "sft_main"):   # three files per trial (two studied sounds + the probe), always six parts: experiment.js names them
         per = -(-len(cond["trials"]) // 6)
