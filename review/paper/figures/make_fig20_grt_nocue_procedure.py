@@ -159,5 +159,6 @@ fig.text(0.035, 0.040, "The two sounds are one recording of /bi/ at a high and a
 
 out = os.path.join(HERE, "fig20_grt_nocue_procedure.png")
 fig.savefig(out, dpi=200, facecolor="white")
+fig.savefig(out[:-4] + ".pdf", facecolor="white")          # the same figure as a PDF (vector)
 print("wrote", out, "|", dict(FIX=FIX, START=START, DUR=DUR, MASK=MASK, FB=FB, SIZE=SIZE, RADIUS=RADIUS, D=round(D, 3),
                               N=(N_MP, N_COL, N_SND, N_PRAC, N_MAIN, BLOCK), colours=C))

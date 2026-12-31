@@ -104,4 +104,5 @@ fig.text(0.035, 0.022, f"Distance between the clouds: from the program's calibra
 
 out = os.path.join(HERE, "fig22_grt_location_in_decision.png")
 fig.savefig(out, dpi=200, facecolor="white")
+fig.savefig(out[:-4] + ".pdf", facecolor="white")          # the same figure as a PDF (vector)
 print("wrote", out, "| half distance", round(HALF, 3), "| A", [round(100 * v, 1) for v in A], "| B", [round(100 * v, 1) for v in B], "| C", [round(100 * v, 1) for v in C])

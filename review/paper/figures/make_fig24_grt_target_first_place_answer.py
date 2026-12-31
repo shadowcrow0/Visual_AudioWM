@@ -160,4 +160,5 @@ fig.text(0.035, 0.058, "The colours are an example pair; in a session the two co
 
 out = os.path.join(HERE, "fig24_grt_target_first_place_answer.png")
 fig.savefig(out, dpi=200, facecolor="white")
+fig.savefig(out[:-4] + ".pdf", facecolor="white")          # the same figure as a PDF (vector)
 print("wrote", out, "| target place", T_PLACE, "| others:", {w: WHERE[w] ^ TARGET for w in WHERE})
