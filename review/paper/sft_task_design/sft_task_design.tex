@@ -1,0 +1,176 @@
+% SFT task design: the counterpart of the note "Retro-cue task design" written for the GRT experiment.
+% Numbers are those of the lab program SFT_WM_nochange_EN.py; the line of each is given in a comment next to it.
+% Figures: fig_logic.pdf and fig_trial_types.pdf are made by make_figures.py in this folder;
+%          sft_fig_a_study_phase.pdf and sft_fig_b_test_phase.pdf are in ../figures (make_fig25_sft_task_phases.py).
+\documentclass[12pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage[letterpaper,margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{enumitem}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{./}{../figures/}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.6em}
+\newcommand{\quoteitem}[1]{\textbf{#1}\ }
+
+\begin{document}
+
+\begin{center}
+{\LARGE SFT task design}
+\end{center}
+\vspace{1em}
+
+\section{The logic of systems factorial technology}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\textwidth]{fig_logic.pdf}
+\caption{Three ways in which two sources of information can be processed, and the survivor interaction
+contrast (SIC) that each predicts. The curves are computed from channels with exponential completion times
+and show the shapes only. They are not data. The schematic is drawn from the text of Houpt et al.\ (2014).
+It is not a copy of their figures.}
+\label{fig:logic}
+\end{figure}
+
+Quotes from Houpt et al.\ (2014):
+
+\quoteitem{Framework.} ``Systems factorial technology (SFT) is a framework for studying how different
+sources of information combine in cognitive processing (Townsend \& Nozawa, 1995).'' (p.~307)
+
+\quoteitem{Selective influence.} ``An experimental manipulation selectively influences the processing of a
+source if that factor changes the processing of that source but processing of all other sources is
+unchanged.'' (p.~310)
+
+\quoteitem{Measures.} ``The MIC and the SIC are tools for analyzing architecture and stopping rules and can,
+in some cases, also be informative about stochastic dependencies.'' (p.~311)
+
+\quoteitem{Signatures.} ``A parallel model with an OR stopping rule has an entirely positive SIC. A parallel
+model with an AND stopping rule has the opposite, an entirely negative SIC. Serial processes with OR stopping
+rules have flat SICs, equal to zero for all times. A serial process with an AND stopping rule is first
+negative, then positive, producing an s-shaped signature.'' (p.~312)
+
+\quoteitem{Coactive.} ``serial-AND processes have equal positive and negative areas, while coactive
+processes have more positive area under the SIC curve'' (p.~312)
+
+\section{Trial sequence}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.80\textwidth]{sft_fig_a_study_phase.pdf}
+\caption{Study phase. The arrow is time, from the upper left to the lower right, and the screens alternate
+on its two sides. One set presents two colors and then two spoken syllables, for 1~s each.
+% fixation 0.3 s  SFT_WM_nochange_EN.py:126 ; left colour 1 s :128 ; right colour 1 s :130 ; sound 1 :131 ; sound 2 :132
+The first color appears left of the center and the second color right of the center. The two syllables have
+different consonants. They are written [C1] and [C2], where C stands for consonant, because the consonants
+change from set to set.
+% two colours at least 20 Delta E apart, two different consonants, one talker each  SFT_WM_nochange_EN.py:238-239
+Every sound is mixed with speech-shaped noise at a signal-to-noise ratio of 0~dB.
+% SND_SNR_DB = 0.0  SFT_WM_nochange_EN.py:51
+The study phase is shown once per set.}
+\label{fig:study}
+\end{figure}
+
+\clearpage
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{sft_fig_b_test_phase.pdf}
+\caption{Test phase, drawn the same way. Each probe is one color at the center, presented together with one
+syllable for 1~s.
+% fixation 0.3 s  SFT_WM_nochange_EN.py:141 ; colour + sound 1 s :148
+A probe is built from one of the two studied pairs (the first color with the first syllable, or the second
+color with the second syllable), chosen at random.
+% COND table  SFT_WM_nochange_EN.py:396-406 ; the pair is drawn in set_probes :415
+The participant presses Y if both the color and the syllable were studied, and N if at least one of them is
+different.
+% keys y / n  SFT_WM_nochange_EN.py:136
+The response window is 3~s, and the response time is counted from probe onset.
+% RESP_WINDOW = 3.0  SFT_WM_nochange_EN.py:47 ; counted from probe onset :140
+Sixteen probes follow one study phase, in random order.}
+% PROBES_PER_SET = 16  SFT_WM_nochange_EN.py:45 ; the sixteen probes :414 ; shuffled :416
+\label{fig:test}
+\end{figure}
+
+\clearpage
+\section{Three probe types}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig_trial_types.pdf}
+\caption{Three probe types. They differ only in which features of the studied item are replaced.}
+\label{fig:types}
+\end{figure}
+
+A replaced feature is either a small change (L) or a large change (H). The two sizes are set for each
+participant by the calibration that precedes the main task.
+% the H and L of each feature come from the calibration  SFT_WM_nochange_EN.py:373-374
+The main task has 6 blocks of 14 sets, 84 sets in all, after 2 practice sets with feedback. The main task
+gives no feedback.
+% N_BLOCKS = 6 :43 ; SETS_PER_BLOCK = 14 :44 ; N_PRACTICE_SETS = 2 :46 ; practice with feedback :462 ; main without :466
+
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+Probe type & Per set & Per session (84 sets) & Per kind, per session \\
+\midrule
+Same                  & 4 & 336 & 336 \\
+One changed (4 kinds) & 8 & 672 & 168 \\
+Both changed (4 cells) & 4 & 336 & 84 \\
+\midrule
+Total                 & 16 & 1344 & \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The four double-change cells are named by the size of the color change first and the size of the sound
+change second. HL is a large color change with a small sound change.
+
+\begin{align}
+\text{SIC}(t) &= \left[\,S_{LL}(t) - S_{LH}(t)\,\right] - \left[\,S_{HL}(t) - S_{HH}(t)\,\right] \\
+\text{MIC} &= \left[\,M_{LL} - M_{LH}\,\right] - \left[\,M_{HL} - M_{HH}\,\right]
+\end{align}
+
+$S(t)$ is the survivor function of the correct N response times of a cell, the share of responses that have
+not yet been given at time $t$. $M$ is the mean of those response times. The MIC is the area under the SIC
+(Houpt et al., 2014, p.~312).
+
+\section{Checking selective influence}
+
+Take one feature and compare the large change with the small change.
+
+\begin{align}
+\text{double-change probes:}\quad & S_{H}(t) < S_{L}(t), \ \text{the other feature pooled over its two sizes} \\
+\text{single-change probes:}\quad & S_{H\ \text{only}}(t) < S_{L\ \text{only}}(t)
+\end{align}
+
+Both orderings are checked for the color and for the sound. The SIC is read only if the large change is
+rejected faster than the small change on each feature.
+
+A correct N can be given as soon as one change is found. The task therefore allows a stop at the first
+change (OR) and does not force it. The shape of the SIC shows which rule was used.
+
+\section{Not decided yet}
+
+\begin{itemize}[itemsep=2pt,topsep=2pt]
+\item memory load: at two colors and two syllables, the sound was at chance in the pilot of November 3
+\item whether participants must be native speakers of English
+\item number of sets in the online main task (now 1 practice set and 4 sets, the lab has 2 and 84)
+\item what happens when the calibration fit is poor
+\item whether the changed colors are chosen by $\Delta E_{76}$ (now) or by $\Delta E_{00}$
+\end{itemize}
+
+\section*{References}
+
+Houpt, J. W., Blaha, L. M., McIntire, J. P., Havig, P. R., \& Townsend, J. T. (2014). Systems factorial
+technology with R. \textit{Behavior Research Methods, 46}(2), 307--330.
+\url{https://doi.org/10.3758/s13428-013-0377-3}
+
+Townsend, J. T., \& Nozawa, G. (1995). Spatio-temporal properties of elementary perception: An investigation
+of parallel, serial, and coactive theories. \textit{Journal of Mathematical Psychology, 39}(4), 321--359.
+\url{https://doi.org/10.1006/jmps.1995.1033}
+
+\end{document}
