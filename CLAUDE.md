@@ -111,7 +111,7 @@ uv pip install --python <dir>/bin/python numpy scipy pandas pymc nutpie "arviz<1
 | `pytest -q tests/test_grt_calib_browser.py` | the GRT page in headless Chromium | about 4 min |
 | `pytest -q tests/test_grt_nocue_plan.py tests/test_grt_nocue_lab.py tests/test_grt_nocue_browser.py` | the no-cue GRT: plan, lab logic with stand-ins, its page in headless Chromium | 40 s |
 | `pytest -q tests/test_grt_retrocue_plan.py tests/test_grt_retrocue_lab.py tests/test_grt_retrocue_browser.py` | the retro-cue GRT: plan and sounds, lab logic with stand-ins, its page in headless Chromium | 80 s |
-| `pytest -q tests/test_sft_retrocue_lab.py tests/test_sft_retrocue_online.py tests/test_sft_retrocue_browser.py` | the retro-cue SFT: lab logic with stand-ins, plan and converter, its page in headless Chromium | see DECISIONS 55 |
+| `pytest -q tests/test_sft_retrocue_lab.py tests/test_sft_retrocue_online.py tests/test_sft_retrocue_browser.py` | the retro-cue SFT: lab logic with stand-ins, plan and converter, its page in headless Chromium | 8 min (the browser file 7.5 min) |
 | `pytest -q tests/test_sft_calib_browser.py` | both SFT pages in headless Chromium | 8 min |
 | `python online/sft_calib_robot.py --out answers.json`, then `node online/sft_calib_browser_test.js out.csv "order_seed=11" answers.json --dir=sft_main` | one full-length simulated SFT session | 25 min |
 | `node online/grt_calib_browser_test.js out.csv "order_seed=11"` (add `--dir=grt_nocue` for the no-cue page; `--dir=grt_retrocue` runs the whole retro-cue session, about 110 min, never run) | one full-length simulated GRT session | 26 min |

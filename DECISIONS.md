@@ -656,10 +656,12 @@
   - **介紹文件**（研究者要的）：`review/paper/retrocue_programs/retrocue_programs.tex` / `.pdf`（英文，4 頁，三張圖）。第一版 6 頁；研究者看過後要求從「The cue.」開始，刪掉「提示的兩個特徵」「線上版」「測過什麼」三節。
 - **為什麼提示時段在校準題也有**：【推】這樣學習到作答之間的時間在整場都一樣，校準量到的水準才是主實驗那個保留時間下的水準。這是預設，研究者沒有定。
 - **驗證過的**（都在開發容器，沒有人做過）：
-  - 兩支實驗室程式 `py_compile` 通過；**沒有在 PsychoPy 跑過**。題目表與提示規則用替身跑：`tests/test_grt_retrocue_lab.py` 11 項、`tests/test_sft_retrocue_lab.py`。
+  - 兩支實驗室程式 `py_compile` 通過；**沒有在 PsychoPy 跑過**。題目表與提示規則用替身跑：`tests/test_grt_retrocue_lab.py` 11 項、`tests/test_sft_retrocue_lab.py` 15 項（模擬一整場，每個條件的三種提示題數如上）。
   - 線上 GRT：`tests/test_grt_retrocue_plan.py` 10 項（題目表 = 實驗室程式現在的值；起伏與提示的聲音檔用記錄的種子重做後和實驗室的混音程式一致；
     提示的兩種噪音音量相差不到 5%、16 Hz 的起伏只有起伏的那種有）；`tests/test_grt_retrocue_browser.py` 6 項（無頭 Chromium 的縮短場：
     頁面排出的整份題目表每個區段每格 9 題、72 / 36 / 36；提示時段的長度和設定差不到一格畫面；計分；提示時段放開按鍵會記錄；頁面的 Psi 和 `AGRT.py` 重播一致）。
+  - 線上 SFT：`tests/test_sft_retrocue_online.py` 12 項（題目表、校準的檔案和 `sft_main` 逐位元相同、轉檔）；`tests/test_sft_retrocue_browser.py` 6 項
+    （無頭 Chromium 的縮短場，7 分 31 秒：每個探測前畫面上是灰色形狀或凝視十字、探測與學習的形狀、資料欄位、每題上傳）。
   - 另外兩個線上 GRT 沒有被影響：重建後題目表只有 `built_from` 的檢查碼變了（`snr_audio.py`、`snr_runtime.py` 改過）；
     `tests/test_grt_calib_browser.py`、`tests/test_grt_nocue_browser.py` 連同新的一共 26 項通過（6 分 37 秒）。
   - 不開瀏覽器的整套測試：229 項通過、1 項略過。第一次跑有 15 項失敗（`tests/test_adaptive_vawm.py`、`tests/test_sft_fit_wasm.py`），
