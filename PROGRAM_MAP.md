@@ -4,6 +4,11 @@
 （例如 `# --- Prepare to start Routine "task" ---`），行號對不上時用標記找。
 這份只講「東西在哪、分成哪幾塊」；誰擁有哪個常數看 `ARCHITECTURE.md` §3，為什麼是這個值看 `DECISIONS.md`。
 
+> **2026-12-31 之後多了四支程式，這份和 `program_map/` 還沒有寫到**（DECISIONS 55）：`GRTv3_retrocue_EN.py`、`SFT_WM_retrocue_EN.py`、
+> `online/grt_retrocue/`、`online/sft_retrocue/`。它們的說明先看 `online/grt_retrocue/README.md` 與 `review/paper/retrocue_programs/`。
+> 同一天 `snr_audio.py`、`sft_noise.py`、`snr_runtime.py` 加了噪音種類（`kind`）與只有噪音的提示聲；下面各份引用這些檔案的行號已對齊到新的位置，
+> 但新增的函式與參數沒有寫進細部說明，檔頭寫的總行數也是舊的。
+
 ## 細部（每支程式一份，各自分開寫，2026-12-25）
 
 這一頁只到「每個函式／段落在哪一行」。函式**裡面**的每一步、每個分支、設了哪些變數、畫什麼播什麼多久、寫哪些資料欄位，在 `program_map/`：

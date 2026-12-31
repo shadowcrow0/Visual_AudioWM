@@ -9,8 +9,9 @@ written from the repository root.
 
 ```
 1 edit      the SOURCE: online/grt_calib/experiment.js (GRT with a cue), online/grt_nocue/experiment.js
-            (GRT without a cue: its own program, not a copy to keep in step), or online/sft_calib/ for both SFT
-            projects (online/sft_main/ holds copies). Settings and texts that the lab owns
+            (GRT without a cue: its own program, not a copy to keep in step), online/grt_retrocue/experiment.js
+            (GRT with a retro-cue: its own program too), online/sft_retrocue/ (SFT with a retro-cue), or
+            online/sft_calib/ for the two original SFT projects (online/sft_main/ holds copies). Settings and texts that the lab owns
             are read from the lab script by the generator, not typed again.
 2 version   raise the plan version in the generator (VERSION in make_grt_calib_stimuli.py,
             version= in make_sft_calib_stimuli.py) when the participant's experience or the
@@ -79,6 +80,13 @@ build; the two differ only in conditions.json (sft_main has `dfp`).
   `grt_calib/`, then rebuild BOTH projects (a new `psi.js` changes both plans' checksum). `experiment.js` is NOT a
   copy: a fix that both pages need is made twice, by hand. A change to `online/make_grt_calib_stimuli.py` runs for
   both: run `tests/test_grt_calib_plan.py` and `tests/test_grt_nocue_plan.py`.
+- **`online/grt_retrocue/` is the third project on that build** (DECISIONS 55; `online/make_grt_retrocue_stimuli.py`,
+  then `pack_stimuli.py grt_retrocue` and its manifest). Same rules: copies of `psi.js`, `index.html`, `js/`; its own
+  `experiment.js`. Its extra sounds (every level again in pulsing noise, the cue noises) come from the hook
+  `EXTRA_SOUNDS` of `make_grt_calib_stimuli.py`, which the two other projects leave unset. A change to the shared
+  build, `snr_audio.py` or `snr_runtime.py` changes the checksums in ALL THREE plans: rebuild, repack and rewrite the
+  manifest of all three, and run `tests/test_grt_retrocue_plan.py` too. Unlike the other two, this page goes on after
+  the calibration (practice, main blocks): a full session is about 110 minutes.
 - **Do not edit `online/sft_main/experiment.js`, `index.html` or `js/`.** They are
   copies; the source is `online/sft_calib/`. After editing there: re-run
   `online/make_sft_calib_stimuli.py`, `pack_stimuli.py` for both folders and both

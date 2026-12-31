@@ -14,7 +14,7 @@
 2. 和有提示的版本只差一題的後半：學習、遮蔽之後出現起始圈，左鍵一按住，作答畫面馬上出現（中央是探測的顏色方塊、聲音播一次、四個角落各一個空框），受試者拖到「這個項目剛才出現的角落」再點那個框（`experiment.js:9-12`、`experiment.js:16-19`）。
 3. 答案是一個位置；計分用的是「學習時在那個角落的項目」，所以 `opt_perm` 就是 `quad_content`（`experiment.js:13-14`、`experiment.js:385`）。
 4. 專案由這些檔案組成：`experiment.js`（頁面程式，人手寫的原始檔，`make_grt_nocue_stimuli.py:21`）；`index.html`、`psi.js`、`js/` 五個檔（建置時從 `online/grt_calib/` 複製，`make_grt_nocue_stimuli.py:49-50`、`make_grt_nocue_stimuli.py:175-179`）。
-5. `conditions.json`（題目表）、`stim/*.wav`、`timeline.png` 由共用的產生器寫出（`make_grt_calib_stimuli.py:493`、`make_grt_calib_stimuli.py:495`），這裡是 `make_grt_nocue_stimuli.py` 換上自己的設定去跑它（`make_grt_nocue_stimuli.py:186-187`）。
+5. `conditions.json`（題目表）、`stim/*.wav`、`timeline.png` 由共用的產生器寫出（`make_grt_calib_stimuli.py:499`、`make_grt_calib_stimuli.py:501`），這裡是 `make_grt_nocue_stimuli.py` 換上自己的設定去跑它（`make_grt_nocue_stimuli.py:186-187`）。
 6. `bundles/stim_*.json` 與 `bundles/index.json` 由 `pack_stimuli.py` 寫（`pack_stimuli.py:48-53`）；`MANIFEST.sha256` 由 `check_pavlovia_deploy.py --write-manifest` 寫（`MANIFEST.sha256:2`）；`README.md` 是人手寫的說明。
 7. 一場的順序：載入題目表與聲音包 → 建兩個 Psi 物件並和題目表核對 →（Pavlovia 才有）初始化 → 歡迎頁 → 全螢幕頁 → 三個是非題 → 滑鼠是非題與滑鼠檢查 → 耳機檢查 → 說明 → 6 題滑鼠練習 → 72 題顏色校準 → 休息 → 72 題聲音校準 →（Pavlovia 才有）存檔 → 結束頁（`experiment.js:697-827`）。
 8. 每做完一題工作記憶試次，就把到目前為止的全部資料上傳一次（`experiment.js:298`）。
@@ -710,23 +710,23 @@
 
 | 被換的名稱 | 換成什麼（`make_grt_nocue_stimuli.py:161-164`） | 產生器原本的值 | 產生器在哪裡用它 |
 |---|---|---|---|
-| `OUT` | 這裡的 `OUT` | `make_grt_calib_stimuli.py:58` | 讀 `psi.js`（`make_grt_calib_stimuli.py:300`）、寫 `conditions.json`（`make_grt_calib_stimuli.py:493`）、畫 `timeline.png`（`make_grt_calib_stimuli.py:495`） |
-| `STIM` | `OUT/stim` | `make_grt_calib_stimuli.py:59` | 清掉舊檔再重建（`make_grt_calib_stimuli.py:426-429`）、放 wav（`make_grt_calib_stimuli.py:446`） |
-| `LAB_SCRIPT` | `GRTv3_nocue_EN.py` | `make_grt_calib_stimuli.py:60` | 讀實驗室程式（`make_grt_calib_stimuli.py:125`） |
-| `DESIGN` | `"grt_nocue"` | `make_grt_calib_stimuli.py:63` | 噪音種子的一部分（`make_grt_calib_stimuli.py:456`、`make_grt_calib_stimuli.py:458`、`make_grt_calib_stimuli.py:464`）、題目表的 `design`（`make_grt_calib_stimuli.py:486`） |
-| `VERSION` | 1 | `make_grt_calib_stimuli.py:64` | 題目表的 `version`（`make_grt_calib_stimuli.py:486`） |
-| `BUILT` | `"2026-12-24"` | `make_grt_calib_stimuli.py:70` | 題目表的 `built`（`make_grt_calib_stimuli.py:486`） |
-| `IMAGES` | 空的 | `make_grt_calib_stimuli.py:103` | 要複製的圖片（`make_grt_calib_stimuli.py:469`） |
-| `FB_FRAMED` | 這裡的 `FB_FRAMED` | `make_grt_calib_stimuli.py:104` | 檢查這句在實驗室程式裡，並放進文字（`make_grt_calib_stimuli.py:180-183`） |
-| `PROLIFIC_COMPLETION_CODE` | 這裡的（空字串） | `make_grt_calib_stimuli.py:93` | 題目表的 `prolific`（`make_grt_calib_stimuli.py:382`） |
-| `CONSTANTS` | 原清單去掉 `NOT_HERE` 裡的名稱 | `make_grt_calib_stimuli.py:107` | 要從實驗室程式讀哪些常數（`make_grt_calib_stimuli.py:240`、`make_grt_calib_stimuli.py:342`） |
-| `adapt_text` | 這裡的函式 | `make_grt_calib_stimuli.py:307` | 改寫說明文字（`make_grt_calib_stimuli.py:367`） |
-| `plan_static` | 這裡的函式 | `make_grt_calib_stimuli.py:339` | 題目表裡不含聲音的部分（`make_grt_calib_stimuli.py:477`） |
-| `timeline_figure` | 這裡的函式 | `make_grt_calib_stimuli.py:511` | 畫時間軸（`make_grt_calib_stimuli.py:495`） |
-| `component_kwargs` | 這裡的函式 | `make_grt_calib_stimuli.py:187` | 讀畫面元件的大小（`make_grt_calib_stimuli.py:358-363`） |
+| `OUT` | 這裡的 `OUT` | `make_grt_calib_stimuli.py:58` | 讀 `psi.js`（`make_grt_calib_stimuli.py:304`）、寫 `conditions.json`（`make_grt_calib_stimuli.py:499`）、畫 `timeline.png`（`make_grt_calib_stimuli.py:501`） |
+| `STIM` | `OUT/stim` | `make_grt_calib_stimuli.py:59` | 清掉舊檔再重建（`make_grt_calib_stimuli.py:430-433`）、放 wav（`make_grt_calib_stimuli.py:450`） |
+| `LAB_SCRIPT` | `GRTv3_nocue_EN.py` | `make_grt_calib_stimuli.py:60` | 讀實驗室程式（`make_grt_calib_stimuli.py:129`） |
+| `DESIGN` | `"grt_nocue"` | `make_grt_calib_stimuli.py:63` | 噪音種子的一部分（`make_grt_calib_stimuli.py:460`、`make_grt_calib_stimuli.py:462`、`make_grt_calib_stimuli.py:469`）、題目表的 `design`（`make_grt_calib_stimuli.py:492`） |
+| `VERSION` | 1 | `make_grt_calib_stimuli.py:64` | 題目表的 `version`（`make_grt_calib_stimuli.py:492`） |
+| `BUILT` | `"2026-12-24"` | `make_grt_calib_stimuli.py:70` | 題目表的 `built`（`make_grt_calib_stimuli.py:492`） |
+| `IMAGES` | 空的 | `make_grt_calib_stimuli.py:103` | 要複製的圖片（`make_grt_calib_stimuli.py:474`） |
+| `FB_FRAMED` | 這裡的 `FB_FRAMED` | `make_grt_calib_stimuli.py:104` | 檢查這句在實驗室程式裡，並放進文字（`make_grt_calib_stimuli.py:184-187`） |
+| `PROLIFIC_COMPLETION_CODE` | 這裡的（空字串） | `make_grt_calib_stimuli.py:93` | 題目表的 `prolific`（`make_grt_calib_stimuli.py:386`） |
+| `CONSTANTS` | 原清單去掉 `NOT_HERE` 裡的名稱 | `make_grt_calib_stimuli.py:111` | 要從實驗室程式讀哪些常數（`make_grt_calib_stimuli.py:244`、`make_grt_calib_stimuli.py:346`） |
+| `adapt_text` | 這裡的函式 | `make_grt_calib_stimuli.py:311` | 改寫說明文字（`make_grt_calib_stimuli.py:371`） |
+| `plan_static` | 這裡的函式 | `make_grt_calib_stimuli.py:343` | 題目表裡不含聲音的部分（`make_grt_calib_stimuli.py:482`） |
+| `timeline_figure` | 這裡的函式 | `make_grt_calib_stimuli.py:517` | 畫時間軸（`make_grt_calib_stimuli.py:501`） |
+| `component_kwargs` | 這裡的函式 | `make_grt_calib_stimuli.py:191` | 讀畫面元件的大小（`make_grt_calib_stimuli.py:362-367`） |
 
 - 因為 `DESIGN` 是噪音種子的一部分，兩個專案播的不是同一批波形（`make_grt_nocue_stimuli.py:23-24`）。
-- `IMAGES` 是空的時，產生器會把 `img` 這一組從 `bundle_groups` 拿掉（`make_grt_calib_stimuli.py:480-481`）。
+- `IMAGES` 是空的時，產生器會把 `img` 這一組從 `bundle_groups` 拿掉（`make_grt_calib_stimuli.py:485-486`）。
 - 沒有被換、沿用產生器的值：作答時限 `RESP_LIMIT_S`（`make_grt_nocue_stimuli.py:26`、`make_grt_calib_stimuli.py:75`）。
 
 ### 3.4 自己的函式
@@ -745,7 +745,7 @@
   - 加上 `procedure = "no_cue"`（`make_grt_nocue_stimuli.py:106`）。
 - `component_kwargs(name)`（`make_grt_nocue_stimuli.py:115-119`）
   - 收到：元件名稱。名稱在 `NO_COMPONENT` 裡 → 回傳一組空值（`make_grt_nocue_stimuli.py:117-118`）；否則交給產生器原本的函式（存在 `_component_kwargs_calib`，`make_grt_nocue_stimuli.py:112`、`make_grt_nocue_stimuli.py:119`）。
-  - 用途：產生器原本的 `plan_static` 會去讀 `Cue`、`BOX`、`UL` 三個元件（`make_grt_calib_stimuli.py:358`、`make_grt_calib_stimuli.py:360`），這支實驗室程式沒有它們；回空值讓它不會停下，之後那幾項再被拿掉（`make_grt_nocue_stimuli.py:116`）。
+  - 用途：產生器原本的 `plan_static` 會去讀 `Cue`、`BOX`、`UL` 三個元件（`make_grt_calib_stimuli.py:362`、`make_grt_calib_stimuli.py:364`），這支實驗室程式沒有它們；回空值讓它不會停下，之後那幾項再被拿掉（`make_grt_nocue_stimuli.py:116`）。
 - `timeline_figure(cond, path)`（`make_grt_nocue_stimuli.py:122-154`）
   - 收到：題目表與輸出路徑。不回傳；存一張 PNG（`make_grt_nocue_stimuli.py:154`）。
   - 三列：畫面、聲音、滑鼠（`make_grt_nocue_stimuli.py:133-138`）。時刻由題目表的 `timing` 算（`make_grt_nocue_stimuli.py:128-132`）。
@@ -766,14 +766,14 @@
 
 - `online/pavlovia_to_grt_calib_csv.py`（把資料檔轉成 `data/` 裡的格式）
   - `DESIGNS`：兩個專案各一組設定。`grt_nocue` 的是 `exp_name="GRTv3_nocue"`、`lab="GRTv3_nocue_EN.py"`、`suffix="_grt_nocue_online"`、`extra_cols=["procedure"]`（`pavlovia_to_grt_calib_csv.py:45-46`）。
-  - 選哪一組：讀第一題那一列的 `design`；不在 `DESIGNS` 裡就停下（`pavlovia_to_grt_calib_csv.py:190-193`）。題目表讀 `online/<design>/conditions.json`（`pavlovia_to_grt_calib_csv.py:194`）。
-  - `procedure` 欄：輸出的欄位 = 共同欄位 + `extra_cols`，所以只有 `grt_nocue` 的檔多這一欄（`pavlovia_to_grt_calib_csv.py:223`、`pavlovia_to_grt_calib_csv.py:327`）。
-  - `expName` 與輸出檔名用這一組的 `exp_name`、`suffix`（`pavlovia_to_grt_calib_csv.py:224`、`pavlovia_to_grt_calib_csv.py:325`）。
-  - 重跑 `replay(rows, finals, design)`：`design` 是 `"grt_nocue"` 時，在 `configured()` 裡取實驗室的名稱空間，也就是用 `GRTv3_nocue_EN.py` 的設定建 `AGRT.py` 的物件；否則直接取（`pavlovia_to_grt_calib_csv.py:100-108`）。呼叫的地方：`pavlovia_to_grt_calib_csv.py:264`。
-  - 印出的摘要：`hold_wait_ms` 超過 50 毫秒的題數，`grt_nocue` 印成「circle held more than 50 ms after it came on」，另一個印成「cue item delayed」（`pavlovia_to_grt_calib_csv.py:351-352`）。
+  - 選哪一組：讀第一題那一列的 `design`；不在 `DESIGNS` 裡就停下（`pavlovia_to_grt_calib_csv.py:201-204`）。題目表讀 `online/<design>/conditions.json`（`pavlovia_to_grt_calib_csv.py:205`）。
+  - `procedure` 欄：輸出的欄位 = 共同欄位 + `extra_cols`，所以只有 `grt_nocue` 的檔多這一欄（`pavlovia_to_grt_calib_csv.py:239`、`pavlovia_to_grt_calib_csv.py:383`）。
+  - `expName` 與輸出檔名用這一組的 `exp_name`、`suffix`（`pavlovia_to_grt_calib_csv.py:240`、`pavlovia_to_grt_calib_csv.py:381`）。
+  - 重跑 `replay(rows, finals, design)`：`design` 是 `"grt_nocue"` 時，在 `configured()` 裡取實驗室的名稱空間，也就是用 `GRTv3_nocue_EN.py` 的設定建 `AGRT.py` 的物件；否則直接取（`pavlovia_to_grt_calib_csv.py:111-119`）。呼叫的地方：`pavlovia_to_grt_calib_csv.py:286`。
+  - 印出的摘要：`hold_wait_ms` 超過 50 毫秒的題數，`grt_nocue` 印成「circle held more than 50 ms after it came on」，另一個印成「cue item delayed」（`pavlovia_to_grt_calib_csv.py:408-409`）。
 - `online/grt_calib_browser_test.js`（用無頭瀏覽器加模擬受試者跑一場）
-  - `--dir=grt_nocue`：從命令列找出 `--dir=`，取後面的名稱當專案資料夾 `NAME`，沒有就是 `grt_calib`；再把這個參數從命令列拿掉（`grt_calib_browser_test.js:52-54`）。
-  - `NAME` 用在三處：載入那個資料夾的 `psi.js`（`grt_calib_browser_test.js:55`）、要服務的資料夾（`grt_calib_browser_test.js:60`）、假的 Pavlovia 設定裡的實驗名稱（`grt_calib_browser_test.js:149`）。
+  - `--dir=grt_nocue`：從命令列找出 `--dir=`，取後面的名稱當專案資料夾 `NAME`，沒有就是 `grt_calib`；再把這個參數從命令列拿掉（`grt_calib_browser_test.js:58-60`）。
+  - `NAME` 用在三處：載入那個資料夾的 `psi.js`（`grt_calib_browser_test.js:61`）、要服務的資料夾（`grt_calib_browser_test.js:66`）、假的 Pavlovia 設定裡的實驗名稱（`grt_calib_browser_test.js:162`）。
   - 註解寫明：這一頁的 `opt_perm` 是每個角落學習時的項目，所以模擬受試者不用改就能作答（`grt_calib_browser_test.js:40-42`）。
 - `online/pack_stimuli.py`
   - `design` 是 `grt_calib` 或 `grt_nocue` 時走同一個分支：分組直接用題目表的 `bundle_groups`（`pack_stimuli.py:38-39`）。
@@ -850,9 +850,9 @@
 11. 題目表裡有些項目這一頁沒有讀（推論，依對 `experiment.js` 的 grep）：`constants` 的 `KEY_TO_SLOT`、`FEEDBACK_PRE_MAIN`、`SND_FEEDBACK` 等；`geometry` 的 `text_height`、`text_wrap`、`background`；`images`（空的）。
 12. `index.html:31`（`.keys`）與 `index.html:38`（`#stage .label`）：這兩條樣式是給按鍵圖片與選項文字用的，這一頁的 `experiment.js` 沒有用到這兩個類別（推論，依 grep）。`index.html` 是複製品，所以和 `grt_calib` 一樣。
 13. `.gitignore:1`：註解說 wav 檔由 `online/make_grt_calib_stimuli.py` 重建；在這個資料夾，實際下的指令是 `make_grt_nocue_stimuli.py`（`make_grt_nocue_stimuli.py:4`）。
-14. `make_grt_calib_stimuli.py:295` 與 `make_grt_calib_stimuli.py:303`：說明與錯誤訊息寫「online/grt_calib/psi.js」，但實際讀的是 `OUT` 裡的 `psi.js`（`make_grt_calib_stimuli.py:300`），替這個專案建置時是 `online/grt_nocue/psi.js`（推論）。`make_grt_calib_stimuli.py:440` 的暫存資料夾前綴也是 `grt_calib_snd_`。
+14. `make_grt_calib_stimuli.py:299` 與 `make_grt_calib_stimuli.py:307`：說明與錯誤訊息寫「online/grt_calib/psi.js」，但實際讀的是 `OUT` 裡的 `psi.js`（`make_grt_calib_stimuli.py:304`），替這個專案建置時是 `online/grt_nocue/psi.js`（推論）。`make_grt_calib_stimuli.py:444` 的暫存資料夾前綴也是 `grt_calib_snd_`。
 15. `make_grt_nocue_stimuli.py:137`：時間軸圖裡聲音的長度 `0.609` 秒是直接寫的數字，不是從題目表讀的。
-16. `pavlovia_to_grt_calib_csv.py:45-46`：`DESIGNS` 裡的 `lab=` 這個鍵，在這支檔案裡 grep 不到讀它的地方（推論）。`pavlovia_to_grt_calib_csv.py:47` 的 `PLAN` 固定指向 `grt_calib` 的題目表，在這支檔案裡 grep 也只找到定義的那一行；`convert()` 實際讀的是 `pavlovia_to_grt_calib_csv.py:194`。
-17. `pavlovia_to_grt_calib_csv.py:352`：摘要裡的鍵叫 `cue_item_delayed_trials`，對 `grt_nocue` 的檔它數的是「起始圈出現到按住超過 50 毫秒」的題數（`pavlovia_to_grt_calib_csv.py:351` 的註解有寫），名稱沒有跟著換。
-18. `grt_calib_browser_test.js:207`：截圖的名稱 `4_cue_frame`、`5_cue_item` 對兩個專案都用；`make_procedure_figure.py:22` 就是拿 `adapt_col_4_cue_frame` 這張當「起始圈」那一格。`grt_calib_browser_test.js:56` 的預設輸出檔名也是 `grt_calib_browser_test.csv`。
+16. `pavlovia_to_grt_calib_csv.py:45-46`：`DESIGNS` 裡的 `lab=` 這個鍵，在這支檔案裡 grep 不到讀它的地方（推論）。`pavlovia_to_grt_calib_csv.py:54` 的 `PLAN` 固定指向 `grt_calib` 的題目表，在這支檔案裡 grep 也只找到定義的那一行；`convert()` 實際讀的是 `pavlovia_to_grt_calib_csv.py:205`。
+17. `pavlovia_to_grt_calib_csv.py:409`：摘要裡的鍵叫 `cue_item_delayed_trials`，對 `grt_nocue` 的檔它數的是「起始圈出現到按住超過 50 毫秒」的題數（`pavlovia_to_grt_calib_csv.py:408` 的註解有寫），名稱沒有跟著換。
+18. `grt_calib_browser_test.js:220`：截圖的名稱 `4_cue_frame`、`5_cue_item` 對兩個專案都用；`make_procedure_figure.py:22` 就是拿 `adapt_col_4_cue_frame` 這張當「起始圈」那一格。`grt_calib_browser_test.js:62` 的預設輸出檔名也是 `grt_calib_browser_test.csv`。
 19. `experiment.js:188`：練習題的序列位置計畫是 6 題取除以 4 的餘數，所以四個位置不會一樣多（推論，算術）；校準的 72 題是 4 的倍數，沒有這個情況。

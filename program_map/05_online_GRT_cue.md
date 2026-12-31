@@ -102,7 +102,7 @@
    - 顯示 `Preparing…`（`experiment.js:147`）。
    - 先比對 `GrtPsi.WASM_SHA256` 和題目表的 `cond.psi.wasm_sha256`，不同就丟錯（`experiment.js:151`）。
    - `psiCol = GrtPsi.makeDimension(範圍, 格點數, lapse, beta 範圍)`，用 `cond.psi.colour` 的值（`experiment.js:152`）；`psiSnd` 同樣用 `cond.psi.sound`（`experiment.js:153`）。
-   - 對兩個物件各做兩個檢查（`experiment.js:156-159`）：格點 `p.x` 的長度與每一個值都要和題目表的 `ref.x` 完全相等（`experiment.js:157`）；第一題的提議 `p.nextIntensityIndex` 要等於 `ref.first_index`（`experiment.js:158`）。題目表裡的 `x` 與 `first_index` 是產生器用實驗室的 `AGRT.py` 算出來的（`make_grt_calib_stimuli.py:351-353`），所以這是「和實驗室的格點是否一樣」的檢查。
+   - 對兩個物件各做兩個檢查（`experiment.js:156-159`）：格點 `p.x` 的長度與每一個值都要和題目表的 `ref.x` 完全相等（`experiment.js:157`）；第一題的提議 `p.nextIntensityIndex` 要等於 `ref.first_index`（`experiment.js:158`）。題目表裡的 `x` 與 `first_index` 是產生器用實驗室的 `AGRT.py` 算出來的（`make_grt_calib_stimuli.py:355-357`），所以這是「和實驗室的格點是否一樣」的檢查。
    - 任一個丟錯 → `fatal`（`experiment.js:160`）。
 8. **聲音裝置**：`AC = jsPsych.pluginAPI.audioContext()`（`experiment.js:161`）；沒有就 `fatal`（`experiment.js:162`）。
 9. 測試用掛鉤 `window.__psi`、`window.__hp`（`experiment.js:163-164`）；清空 `body`（`experiment.js:165`）。
@@ -670,30 +670,30 @@
 
 | 鍵 | 內容 | 產生器哪裡寫的 |
 |---|---|---|
-| `design`、`version`、`built`、`plan_seed` | `"grt_calib"`、7、`"2026-12-17"`、20261206 | `make_grt_calib_stimuli.py:486` |
-| `built_from` | 六個來源檔的 SHA-256（實驗室程式、`AGRT.py`、`snr_audio.py`、`snr_runtime.py`、顏色表、語音檔） | `make_grt_calib_stimuli.py:487-488` |
-| `sound` | `token`、`n_per_level`、`levels`（50 筆）、`fixed`、`mask` | `make_grt_calib_stimuli.py:489-490` |
-| `images` | `box` → `box.png` | `make_grt_calib_stimuli.py:491` |
-| `headphone_check` | 6 題，每題 `trial`、`files`（三個檔）、`answer`、`kinds` | `make_grt_calib_stimuli.py:492` |
-| `bundle_groups` | 14 組：組名 → 檔名清單 | `make_grt_calib_stimuli.py:478-483` |
-| `constants` | 從實驗室程式讀出的常數（35 個） | `make_grt_calib_stimuli.py:373-375` |
-| `mouse` | `start_radius`、`hit`、`init_dist`、`init_limit`、`min_interval_ms`、`hold_hint_after_ms` | `make_grt_calib_stimuli.py:376-377` |
-| `practice` | `n`、`k_lo`、`k_hi` | `make_grt_calib_stimuli.py:379` |
-| `display` | `require_fullscreen`、`zoom_tolerance`、`poll_ms` | `make_grt_calib_stimuli.py:380` |
-| `save` | `every_trial` | `make_grt_calib_stimuli.py:381` |
-| `prolific` | `completion_code`（現值是空字串） | `make_grt_calib_stimuli.py:382` |
-| `timing` | `fix_dur`、`start`、`dur`、`mask_dur`、`cue_frame`、`cue_item`、`resp_limit`、`feedback`、`feedback_blank` | `make_grt_calib_stimuli.py:368-371` |
-| `geometry` | 19 個值，單位是度（位置、大小、線寬、`px_per_deg_lab`） | `make_grt_calib_stimuli.py:355-365` |
-| `psi` | `lapse`、`delta`、`overall_acc`、`wasm_sha256`、`colour`、`sound` | `make_grt_calib_stimuli.py:384-385` |
-| `colour` | `lut`、`arc_range`、`fixed_arc`、`fixed_hex`、`lo_hex`（100 個）、`hi_hex`（100 個） | `make_grt_calib_stimuli.py:346-349` |
-| `text` | 30 段給受試者看的文字 | `make_grt_calib_stimuli.py:387-416` |
+| `design`、`version`、`built`、`plan_seed` | `"grt_calib"`、7、`"2026-12-17"`、20261206 | `make_grt_calib_stimuli.py:492` |
+| `built_from` | 六個來源檔的 SHA-256（實驗室程式、`AGRT.py`、`snr_audio.py`、`snr_runtime.py`、顏色表、語音檔） | `make_grt_calib_stimuli.py:493-494` |
+| `sound` | `token`、`n_per_level`、`levels`（50 筆）、`fixed`、`mask` | `make_grt_calib_stimuli.py:495-496` |
+| `images` | `box` → `box.png` | `make_grt_calib_stimuli.py:497` |
+| `headphone_check` | 6 題，每題 `trial`、`files`（三個檔）、`answer`、`kinds` | `make_grt_calib_stimuli.py:498` |
+| `bundle_groups` | 14 組：組名 → 檔名清單 | `make_grt_calib_stimuli.py:483-488` |
+| `constants` | 從實驗室程式讀出的常數（35 個） | `make_grt_calib_stimuli.py:377-379` |
+| `mouse` | `start_radius`、`hit`、`init_dist`、`init_limit`、`min_interval_ms`、`hold_hint_after_ms` | `make_grt_calib_stimuli.py:380-381` |
+| `practice` | `n`、`k_lo`、`k_hi` | `make_grt_calib_stimuli.py:383` |
+| `display` | `require_fullscreen`、`zoom_tolerance`、`poll_ms` | `make_grt_calib_stimuli.py:384` |
+| `save` | `every_trial` | `make_grt_calib_stimuli.py:385` |
+| `prolific` | `completion_code`（現值是空字串） | `make_grt_calib_stimuli.py:386` |
+| `timing` | `fix_dur`、`start`、`dur`、`mask_dur`、`cue_frame`、`cue_item`、`resp_limit`、`feedback`、`feedback_blank` | `make_grt_calib_stimuli.py:372-375` |
+| `geometry` | 19 個值，單位是度（位置、大小、線寬、`px_per_deg_lab`） | `make_grt_calib_stimuli.py:359-369` |
+| `psi` | `lapse`、`delta`、`overall_acc`、`wasm_sha256`、`colour`、`sound` | `make_grt_calib_stimuli.py:388-389` |
+| `colour` | `lut`、`arc_range`、`fixed_arc`、`fixed_hex`、`lo_hex`（100 個）、`hi_hex`（100 個） | `make_grt_calib_stimuli.py:350-353` |
+| `text` | 30 段給受試者看的文字 | `make_grt_calib_stimuli.py:391-420` |
 
 最接近「一筆」的幾種項目：
 
-- `sound.levels` 的一筆（一個音量大小，`make_grt_calib_stimuli.py:453`）：`j`（第幾個大小，0 到 49）、`db`（正半邊格點的值）、`db_mirror`（對稱格點的絕對值）、`hi`（正號那一側的 3 個樣本）、`lo`（負號那一側的 3 個樣本）。
-- 一個樣本（`make_grt_calib_stimuli.py:447`）：`file`、`db`、`seed`（字串）、`realised_db`、`peak_scale`。固定水準的 30 個樣本是同樣的格式（`make_grt_calib_stimuli.py:458`）。
-- 一個遮蔽樣本（`make_grt_calib_stimuli.py:466`）：`file`、`db`、`seed`、`rms`、`scale`；共 48 個。
-- `psi.colour` 與 `psi.sound`（`make_grt_calib_stimuli.py:351-353`）：`range`、`steps`、`beta_range`、`x`（100 個格點）、`first_index`。
+- `sound.levels` 的一筆（一個音量大小，`make_grt_calib_stimuli.py:457`）：`j`（第幾個大小，0 到 49）、`db`（正半邊格點的值）、`db_mirror`（對稱格點的絕對值）、`hi`（正號那一側的 3 個樣本）、`lo`（負號那一側的 3 個樣本）。
+- 一個樣本（`make_grt_calib_stimuli.py:451`）：`file`、`db`、`seed`（字串）、`realised_db`、`peak_scale`。固定水準的 30 個樣本是同樣的格式（`make_grt_calib_stimuli.py:462`）。
+- 一個遮蔽樣本（`make_grt_calib_stimuli.py:471`）：`file`、`db`、`seed`、`rms`、`scale`；共 48 個。
+- `psi.colour` 與 `psi.sound`（`make_grt_calib_stimuli.py:355-357`）：`range`、`steps`、`beta_range`、`x`（100 個格點）、`first_index`。
 
 ### 2.3 `online/grt_calib/bundles/`
 
@@ -778,27 +778,27 @@
 | `LEVELS_PER_BUNDLE` | `make_grt_calib_stimuli.py:100` | 5 | 一個聲音包放幾個大小 |
 | `IMAGES`、`FB_FRAMED` | `make_grt_calib_stimuli.py:103-104` | `box.png`；回饋的那一行字 | 給 `online/make_grt_nocue_stimuli.py` 換值用 |
 
-- 要從實驗室程式讀的名稱清單：`CONSTANTS`（`make_grt_calib_stimuli.py:107-114`）、`COLOUR`（`:115`）、`MASK`（`:116`）、`PSI`（`:117`）。
+- 要從實驗室程式讀的名稱清單：`CONSTANTS`（`make_grt_calib_stimuli.py:111-118`）、`COLOUR`（`:115`）、`MASK`（`:116`）、`PSI`（`:117`）。
 
 ### 3.2 讀實驗室程式而不執行它（124–254 行）
 
 實驗室程式要有 PsychoPy 才能匯入，所以這裡用 `ast`（Python 內建、把原始碼解析成語法樹的模組）只取出需要的那幾句來執行（`make_grt_calib_stimuli.py:8-10`）。
 
-- `_lab_tree()`（`make_grt_calib_stimuli.py:124-126`）：讀 `LAB_SCRIPT` 並解析成語法樹。回傳語法樹。
-- `_target_names(node)`（`make_grt_calib_stimuli.py:129-140`）：一個語法節點「定義了哪些名字」。函式定義 → 函式名（`:131-132`）；單一目標的指定 → 那個名字（`:136-137`）；一組名字的指定 → 全部（`:138-139`）；其他（屬性、索引）→ `None`（`:140`）。
-- `lab_exec(names, ns)`（`make_grt_calib_stimuli.py:143-161`）
+- `_lab_tree()`（`make_grt_calib_stimuli.py:128-130`）：讀 `LAB_SCRIPT` 並解析成語法樹。回傳語法樹。
+- `_target_names(node)`（`make_grt_calib_stimuli.py:133-144`）：一個語法節點「定義了哪些名字」。函式定義 → 函式名（`:131-132`）；單一目標的指定 → 那個名字（`:136-137`）；一組名字的指定 → 全部（`:138-139`）；其他（屬性、索引）→ `None`（`:140`）。
+- `lab_exec(names, ns)`（`make_grt_calib_stimuli.py:147-165`）
   - 收到：要取的名字、執行用的命名空間。回傳：同一個命名空間。
   - 找出實驗室程式裡所有「只定義這些名字」的語句（`:148`），依行號順序一句一句執行（`:149-150`）。
   - 同一個名字被定義兩次而且值不同 → 停下並報錯（`:155-156`）；函式定義不做這個比較（`:152-153`）。
   - 有名字找不到 → 停下並報錯（`:158-160`）。
-- `lab_strings()`（`make_grt_calib_stimuli.py:164-184`）
+- `lab_strings()`（`make_grt_calib_stimuli.py:168-188`）
   - 回傳：文字的字典。
   - 取兩個元件的 `text=`：`text`（歡迎頁）與 `instruction_normal_text`（說明頁）（`:169-171`）。
   - 取所有字面的 `rest_msg`，選開頭是 `Part 1` 的那一個當 `rest_after_colour`（`:173-178`）。
   - 檢查原始碼裡還有四段回饋文字，沒有就停（`:180-182`）；然後把它們放進結果（`:183`）。
-- `component_kwargs(name)`（`make_grt_calib_stimuli.py:187-198`）：找到 `name = visual.X(...)` 這一句，回傳它的關鍵字參數中能直接算出值的那些；找不到元件就停。用來讀各元件的大小。
-- `load_agrt()`（`make_grt_calib_stimuli.py:201-233`）：把 `AGRT.py` 當模組載入。沒有 PsychoPy 時，先在 `sys.modules` 放替身（`StairHandler`、`TrialHandler` 等，`:209-229`），`AGRT.py` 本身不動。回傳模組。
-- `lab_namespace(colour, mask, psi)`（`make_grt_calib_stimuli.py:236-254`）
+- `component_kwargs(name)`（`make_grt_calib_stimuli.py:191-202`）：找到 `name = visual.X(...)` 這一句，回傳它的關鍵字參數中能直接算出值的那些；找不到元件就停。用來讀各元件的大小。
+- `load_agrt()`（`make_grt_calib_stimuli.py:205-237`）：把 `AGRT.py` 當模組載入。沒有 PsychoPy 時，先在 `sys.modules` 放替身（`StairHandler`、`TrialHandler` 等，`:209-229`），`AGRT.py` 本身不動。回傳模組。
+- `lab_namespace(colour, mask, psi)`（`make_grt_calib_stimuli.py:240-258`）
   - 回傳：裝著實驗室程式的值與函式的命名空間。
   - 一定做：執行 `CONSTANTS`（`:240`）。
   - `colour` 或 `psi`：讀顏色表放進 `_LUT`，執行 `COLOUR`（`:241-244`）。
@@ -807,12 +807,12 @@
 
 ### 3.3 其他小函式（257–336 行）
 
-- `_FixedSeed`（`make_grt_calib_stimuli.py:257-267`）：包住 `snr_audio`，讓 `new_seed()` 回傳指定的種子，其他照舊。
-- `mask_file(ns, seed, path)`（`make_grt_calib_stimuli.py:270-282`）：用實驗室程式自己的 `make_mask_noise`，以指定的種子做一個遮蔽音，搬到 `path`。回傳 `(db, rms, scale)`；`scale` 是從實驗室的摘要字串裡切出來的（`:282`）。
-- `sha256(path)`（`make_grt_calib_stimuli.py:285-287`）。
-- `level_name(j, sign, n)`（`make_grt_calib_stimuli.py:290-291`）：聲音檔名 `s<兩位數 j><p 或 m>_<n>.wav`。
-- `psi_wasm_sha256()`（`make_grt_calib_stimuli.py:294-304`）：從 `psi.js` 讀出 `WASM_SHA256` 與 `WASM_B64`，自己算一次雜湊，不符就停。回傳檢查碼，寫進題目表的 `psi.wasm_sha256`（`:384`）。
-- `adapt_text(strings, C)`（`make_grt_calib_stimuli.py:307-336`）
+- `_FixedSeed`（`make_grt_calib_stimuli.py:261-271`）：包住 `snr_audio`，讓 `new_seed()` 回傳指定的種子，其他照舊。
+- `mask_file(ns, seed, path)`（`make_grt_calib_stimuli.py:274-286`）：用實驗室程式自己的 `make_mask_noise`，以指定的種子做一個遮蔽音，搬到 `path`。回傳 `(db, rms, scale)`；`scale` 是從實驗室的摘要字串裡切出來的（`:282`）。
+- `sha256(path)`（`make_grt_calib_stimuli.py:289-291`）。
+- `level_name(j, sign, n)`（`make_grt_calib_stimuli.py:294-295`）：聲音檔名 `s<兩位數 j><p 或 m>_<n>.wav`。
+- `psi_wasm_sha256()`（`make_grt_calib_stimuli.py:298-308`）：從 `psi.js` 讀出 `WASM_SHA256` 與 `WASM_B64`，自己算一次雜湊，不符就停。回傳檢查碼，寫進題目表的 `psi.wasm_sha256`（`:384`）。
+- `adapt_text(strings, C)`（`make_grt_calib_stimuli.py:311-340`）
   - 回傳：`(歡迎文字, 說明文字)`。
   - 把實驗室文字裡講「這一場的結構」的句子換成線上的說法：歡迎頁一句（`:310-315`）、說明頁的結構一句（`:316-319`）、「速度不重要」換成作答時限（`:321-323`）。
   - 實驗室的 `RESPONSE_MODE` 不是 `mouse` 就停（`:326-327`）。
@@ -823,7 +823,7 @@
 ### 3.4 `plan_static(ns)`（339–416 行）
 
 - 收到：`lab_namespace` 的結果。回傳：題目表裡不需要聲音的那一部分（字典）。
-- `C`（`make_grt_calib_stimuli.py:342`）；`col`、`snd`：實驗室的兩個 Psi 物件（`:343`）。
+- `C`（`make_grt_calib_stimuli.py:346`）；`col`、`snd`：實驗室的兩個 Psi 物件（`:343`）。
 - `colour`（`:346-349`）：顏色表的幾個參數、`arc_range`、固定色，以及用實驗室的 `colour_for` 對每個顏色格點算出的 `lo_hex` / `hi_hex`。
 - `dim(psi, rng_)`（`:351-353`）：一個維度的 `range`、`steps`、`beta_range`、`x`、`first_index`。
 - `geometry`（`:355-365`）：位置與離心度來自常數；各元件的大小用 `component_kwargs` 讀。`gap` 用 `C.get("GAP")`，因為沒有提示的程式沒有這個常數（`:356`）。
@@ -835,7 +835,7 @@
 
 依序：
 
-1. 切到 repo 根目錄，匯入 `sft_noise`（只用它的種子規則）、`SNRStimulus`（實驗室的混音器）、`make_snr_pilot_stimuli`（耳機檢查音）（`make_grt_calib_stimuli.py:420-424`）。
+1. 切到 repo 根目錄，匯入 `sft_noise`（只用它的種子規則）、`SNRStimulus`（實驗室的混音器）、`make_snr_pilot_stimuli`（耳機檢查音）（`make_grt_calib_stimuli.py:424-428`）。
 2. 刪掉舊的 `stim/` 與 `bundles/`，重建 `stim/`（`:426-429`）。
 3. `ns = lab_namespace(colour=True, mask=True, psi=True)`（`:430`）。
 4. 檢查聲音格點是偶數個、上半全正、下半全負，否則停（`:434-436`）。
@@ -854,7 +854,7 @@
 
 ### 3.6 `timeline_figure`、`snr_audio_token`、進入點（511–551 行）
 
-- `timeline_figure(cond, path)`（`make_grt_calib_stimuli.py:511-539`）：用題目表的 `timing` 畫一題的時間軸（畫面、聲音、滑鼠三列），存成 PNG。
+- `timeline_figure(cond, path)`（`make_grt_calib_stimuli.py:517-545`）：用題目表的 `timing` 畫一題的時間軸（畫面、聲音、滑鼠三列），存成 PNG。
 - `snr_audio_token(token)`（`:542-544`）：回傳語音檔的相對路徑（給 `built_from` 用）。
 - 進入點（`:547-551`）：帶 `--timeline` 只重畫時間軸；否則跑 `main()`。
 
@@ -958,7 +958,7 @@
 - 有 `plot_path` 就畫圖（`:337-338`）。
 - 印出摘要（`:340-367`）：題數與是否完整、兩段的 Psi 估計與滑鼠量數、主實驗的水準、重跑結果（不一致時加警告，`:360`）、全螢幕與縮放、時間品質、耳機檢查與總時間。
 
-**頁面有但 CSV 不帶的欄位**（比對 `experiment.js:627-661` 與 `pavlovia_to_grt_calib_csv.py:50-77`，用程式比過）：`task`、`psi_ties`、`save_last_error`、`fs_gate_clicks`、`hp_correct`、`hp_pass`，以及整場層級的 `id_source`、`design`、`version`、`built`、`test_maxtrials`、`test_speed`、`user_agent`、三個 Prolific 值。其中整場層級的值大多進了 JSON 摘要（`pavlovia_to_grt_calib_csv.py:297-299`、`pavlovia_to_grt_calib_csv.py:308`、`pavlovia_to_grt_calib_csv.py:321`）。頁面的 `mt_n` 會被量數算出的 `mt_n` 蓋掉（`pavlovia_to_grt_calib_csv.py:247`；推論）。
+**頁面有但 CSV 不帶的欄位**（比對 `experiment.js:627-661` 與 `pavlovia_to_grt_calib_csv.py:57-84`，用程式比過）：`task`、`psi_ties`、`save_last_error`、`fs_gate_clicks`、`hp_correct`、`hp_pass`，以及整場層級的 `id_source`、`design`、`version`、`built`、`test_maxtrials`、`test_speed`、`user_agent`、三個 Prolific 值。其中整場層級的值大多進了 JSON 摘要（`pavlovia_to_grt_calib_csv.py:351-353`、`pavlovia_to_grt_calib_csv.py:364`、`pavlovia_to_grt_calib_csv.py:377`）。頁面的 `mt_n` 會被量數算出的 `mt_n` 蓋掉（`pavlovia_to_grt_calib_csv.py:268`；推論）。
 
 ### 4.6 命令列（371–384 行）
 
@@ -1008,13 +1008,13 @@
 5. `make_grt_calib_stimuli.py:34-35` 的檔頭說作答時限「2.5 s since the answer is given with the mouse」，`make_grt_calib_stimuli.py:65` 的版本註解也寫 2.5 s；實際的 `RESP_LIMIT_S` 是 3.0（`make_grt_calib_stimuli.py:75`）。
 6. `make_grt_calib_stimuli.py:100` 的註解寫「5 magnitudes x 2 signs x 6 samples = 60 files, about 4.3 MB」；`N_PER_LEVEL` 是 3（`make_grt_calib_stimuli.py:72`），目前每個聲音包是 30 個檔、約 2.15 MB（`bundles/index.json` 現值）。
 7. `make_grt_calib_stimuli.py:101` 寫「The three names below」，下面只有兩個名字：`IMAGES`（`make_grt_calib_stimuli.py:103`）與 `FB_FRAMED`（`make_grt_calib_stimuli.py:104`）。
-8. `make_grt_calib_stimuli.py:320` 的註解寫「online the options take a key」；線上現在是用滑鼠作答（`make_grt_calib_stimuli.py:326-327`）。
-9. `make_grt_calib_stimuli.py:468` 的註解提到「the key picture on the instruction page」；`IMAGES` 只有 `box`（`make_grt_calib_stimuli.py:103`，同一行的註解說按鍵圖從第 3 版起不顯示）。題目表仍有 `geometry.keys_image`（`make_grt_calib_stimuli.py:363`），`index.html:31` 仍有 `.keys` 樣式；`experiment.js` 裡兩者都沒有用到（用 grep 查過）。`geometry` 的 `text_height`、`text_wrap`、`background` 在 `experiment.js` 裡也沒有用到（用 grep 查過）。
-10. `make_grt_calib_stimuli.py:525` 的時間軸圖，滑鼠那一列在作答階段的標籤是「let go, move, click an option」（先放開再移動）；頁面現在的做法是按著拖到選項上才放開、再點一下（`experiment.js:567-570`）。
-11. `make_grt_calib_stimuli.py:357` 是一行只有空白的行，夾在 `geometry = dict(...)` 的參數中間。
-12. `pavlovia_to_grt_calib_csv.py:47` 的 `PLAN`、`pavlovia_to_grt_calib_csv.py:78` 的 `EXP_NAME`、`pavlovia_to_grt_calib_csv.py:79` 的 `SUFFIX` 在這個檔裡沒有被使用（`convert` 用的是 `DESIGNS`：`pavlovia_to_grt_calib_csv.py:193-194`、`pavlovia_to_grt_calib_csv.py:224`、`pavlovia_to_grt_calib_csv.py:325`）；在 `tests/` 與 `analyze/` 裡也沒有找到對這三個名字的引用（用 grep 查過）。
-13. `pavlovia_to_grt_calib_csv.py:69` 的註解寫「the two yes/no questions」；頁面現在有四題是非題（`experiment.js:740-743`、`experiment.js:754`），四個答案的欄位分散在 `pavlovia_to_grt_calib_csv.py:69`、`pavlovia_to_grt_calib_csv.py:71`、`pavlovia_to_grt_calib_csv.py:77`。
-14. 頁面每題寫的 `psi_ties`（`experiment.js:651`）、`save_last_error`（`experiment.js:656`）與全螢幕頁填的 `fs_gate_clicks`（`experiment.js:721`）不在轉換器的欄位清單裡（`pavlovia_to_grt_calib_csv.py:50-77`），轉出的 CSV 沒有這三欄（用程式比過）。
-15. `grt_calib_browser_test.js:9` 的檔頭寫觀察者「presses the key of one of the two options」；實際是用滑鼠點（`grt_calib_browser_test.js:266-269`）。`grt_calib_browser_test.js:65` 的 `SLOT_KEY` 定義後沒有被使用（用 grep 查過）。`grt_calib_browser_test.js:12-13` 的「clicks the start circle」和 `grt_calib_browser_test.js:18-19` 的「presses … holds」是兩個版本的說法並存。
-16. `grt_calib_browser_test.js:277` 的註解寫「the two requirement questions」；這個分支現在回答的是四題是非題（`experiment.js:740-743`、`experiment.js:754`）。
-17. `PROGRAM_MAP.md` 第 232 行（「小檔」表）寫 `grt_calib_browser_test.js` 的 `answer`、`glide`、`serve`、`failures` 在 61、70、78、91 行；現在是 `grt_calib_browser_test.js:67`、`grt_calib_browser_test.js:76`、`grt_calib_browser_test.js:84`、`grt_calib_browser_test.js:97`（各差 6）。第 230 行說 `psi.js`「檔尾是編譯好的模組」；`WASM_B64` 現在在 `psi.js:44`，不在檔尾。第 141 行（工具表）寫產生器的設定在「62–111」；現在是 `make_grt_calib_stimuli.py:63-117`。
+8. `make_grt_calib_stimuli.py:324` 的註解寫「online the options take a key」；線上現在是用滑鼠作答（`make_grt_calib_stimuli.py:330-331`）。
+9. `make_grt_calib_stimuli.py:473` 的註解提到「the key picture on the instruction page」；`IMAGES` 只有 `box`（`make_grt_calib_stimuli.py:103`，同一行的註解說按鍵圖從第 3 版起不顯示）。題目表仍有 `geometry.keys_image`（`make_grt_calib_stimuli.py:367`），`index.html:31` 仍有 `.keys` 樣式；`experiment.js` 裡兩者都沒有用到（用 grep 查過）。`geometry` 的 `text_height`、`text_wrap`、`background` 在 `experiment.js` 裡也沒有用到（用 grep 查過）。
+10. `make_grt_calib_stimuli.py:531` 的時間軸圖，滑鼠那一列在作答階段的標籤是「let go, move, click an option」（先放開再移動）；頁面現在的做法是按著拖到選項上才放開、再點一下（`experiment.js:567-570`）。
+11. `make_grt_calib_stimuli.py:361` 是一行只有空白的行，夾在 `geometry = dict(...)` 的參數中間。
+12. `pavlovia_to_grt_calib_csv.py:54` 的 `PLAN`、`pavlovia_to_grt_calib_csv.py:85` 的 `EXP_NAME`、`pavlovia_to_grt_calib_csv.py:86` 的 `SUFFIX` 在這個檔裡沒有被使用（`convert` 用的是 `DESIGNS`：`pavlovia_to_grt_calib_csv.py:204-205`、`pavlovia_to_grt_calib_csv.py:240`、`pavlovia_to_grt_calib_csv.py:381`）；在 `tests/` 與 `analyze/` 裡也沒有找到對這三個名字的引用（用 grep 查過）。
+13. `pavlovia_to_grt_calib_csv.py:76` 的註解寫「the two yes/no questions」；頁面現在有四題是非題（`experiment.js:740-743`、`experiment.js:754`），四個答案的欄位分散在 `pavlovia_to_grt_calib_csv.py:76`、`pavlovia_to_grt_calib_csv.py:78`、`pavlovia_to_grt_calib_csv.py:84`。
+14. 頁面每題寫的 `psi_ties`（`experiment.js:651`）、`save_last_error`（`experiment.js:656`）與全螢幕頁填的 `fs_gate_clicks`（`experiment.js:721`）不在轉換器的欄位清單裡（`pavlovia_to_grt_calib_csv.py:57-84`），轉出的 CSV 沒有這三欄（用程式比過）。
+15. `grt_calib_browser_test.js:9` 的檔頭寫觀察者「presses the key of one of the two options」；實際是用滑鼠點（`grt_calib_browser_test.js:280-283`）。`grt_calib_browser_test.js:71` 的 `SLOT_KEY` 定義後沒有被使用（用 grep 查過）。`grt_calib_browser_test.js:12-13` 的「clicks the start circle」和 `grt_calib_browser_test.js:18-19` 的「presses … holds」是兩個版本的說法並存。
+16. `grt_calib_browser_test.js:291` 的註解寫「the two requirement questions」；這個分支現在回答的是四題是非題（`experiment.js:740-743`、`experiment.js:754`）。
+17. `PROGRAM_MAP.md` 第 232 行（「小檔」表）寫 `grt_calib_browser_test.js` 的 `answer`、`glide`、`serve`、`failures` 在 61、70、78、91 行；現在是 `grt_calib_browser_test.js:73`、`grt_calib_browser_test.js:89`、`grt_calib_browser_test.js:97`、`grt_calib_browser_test.js:110`（各差 6）。第 230 行說 `psi.js`「檔尾是編譯好的模組」；`WASM_B64` 現在在 `psi.js:44`，不在檔尾。第 141 行（工具表）寫產生器的設定在「62–111」；現在是 `make_grt_calib_stimuli.py:63-121`。

@@ -98,7 +98,7 @@ P(r=1 | α, β, x)  =  1 − P(r=0 | α, β, x)
 | 概似表形狀 | (2, 100, 100, 100) | (2, 100, 100, 100) |
 | 第一題提出的格點 | 索引 50（從 0 數），x = +0.2438 | 索引 50（從 0 數），x = +0.1818 |
 
-  - 100 是偶數，所以格點裡沒有 0（推論；線上產生器也檢查這一點，`online/make_grt_calib_stimuli.py:435-436`）。
+  - 100 是偶數，所以格點裡沒有 0（推論；線上產生器也檢查這一點，`online/make_grt_calib_stimuli.py:439-440`）。
 
 #### `update(self, response=None)`（`AGRT.py:140`）
 
@@ -238,10 +238,10 @@ overallAccuracy^(1/4)        0.64 → 0.8944 ；兩維相乘 0.8944² = 0.80
 | `GRTv3_ada_EN.py:2550-2551` | 校準最後一題：`estimateLambda()`、`estimateGRTintensities(OVERALL_ACC, _lams)` |
 | `GRTv3_ada_EN.py:2559` | `savePosterior(filename + '_posterior')` |
 | `GRTv3_nocue_EN.py:880`、`GRTv3_nocue_EN.py:973`、`GRTv3_nocue_EN.py:1183`、`GRTv3_nocue_EN.py:1191`、`GRTv3_nocue_EN.py:2177`、`GRTv3_nocue_EN.py:2180`、`GRTv3_nocue_EN.py:2194-2195`、`GRTv3_nocue_EN.py:2203` | 無提示版，同樣的用法 |
-| `online/make_grt_calib_stimuli.py:201-233` | `load_agrt()`：沒有 PsychoPy 時，先把那四個匯入要用到的 PsychoPy 模組換成替身，再 `import AGRT`（不改 `AGRT.py`） |
-| `online/make_grt_calib_stimuli.py:251-253` | `lab_namespace(psi=True)`：照實驗室腳本那幾行建出同一個 `AGRTHandler` |
-| `online/make_grt_calib_stimuli.py:432-433` | 產生器取 `agrt._psi1`、`agrt._psi2` 的格點來排聲音檔 |
-| `online/pavlovia_to_grt_calib_csv.py:100-145` | `replay()`：把線上一整場的刺激與答案逐題餵給 `_psi1` / `_psi2`，比對頁面的提案與估計，最後取兩個後驗 |
+| `online/make_grt_calib_stimuli.py:205-237` | `load_agrt()`：沒有 PsychoPy 時，先把那四個匯入要用到的 PsychoPy 模組換成替身，再 `import AGRT`（不改 `AGRT.py`） |
+| `online/make_grt_calib_stimuli.py:255-257` | `lab_namespace(psi=True)`：照實驗室腳本那幾行建出同一個 `AGRTHandler` |
+| `online/make_grt_calib_stimuli.py:436-437` | 產生器取 `agrt._psi1`、`agrt._psi2` 的格點來排聲音檔 |
+| `online/pavlovia_to_grt_calib_csv.py:111-156` | `replay()`：把線上一整場的刺激與答案逐題餵給 `_psi1` / `_psi2`，比對頁面的提案與估計，最後取兩個後驗 |
 | `tests/test_grt_calib_psi.py:120-122`、`tests/test_grt_calib_psi.py:152-153` | 拿 `_psi1`、`_psi2` 與瀏覽器端的 Psi 逐題比對；用 `estimateThreshold` 比最後的水準 |
 
 - 實驗腳本只用到 `AGRTHandler` 的建構、兩個 `_psi` 的 `nextIntensity` 與 `update`、`estimateLambda`、`estimateGRTintensities`、`savePosterior`。`addResponse`、`__next__`、`intensities`、`finished` 都沒用到，所以傳進去的 `nTrials` 對實驗沒有作用（推論）。
@@ -266,96 +266,96 @@ overallAccuracy^(1/4)        0.64 → 0.8944 ；兩維相乘 0.8944² = 0.80
 | `NOISE_TAIL_MS` | 200.0 ms | 語音結束後噪音再持續多久 | `snr_audio.py:59` |
 | `LTAS_NFFT` | 1024 點 | 估長時平均頻譜的窗長 | `snr_audio.py:60` |
 | `PEAK_LIMIT` | 0.95 | 寫檔時允許的最大峰值 | `snr_audio.py:61` |
-| `_SPEECH_CACHE` | 起始 `None` | 載入並對齊好的語音（快取） | `snr_audio.py:105` |
-| `_LTAS_CACHE` | 起始 `None` | 算好的頻譜（快取） | `snr_audio.py:199` |
+| `_SPEECH_CACHE` | 起始 `None` | 載入並對齊好的語音（快取） | `snr_audio.py:113` |
+| `_LTAS_CACHE` | 起始 `None` | 算好的頻譜（快取） | `snr_audio.py:207` |
 
 - 語音檔實際是 44100 Hz、16-bit、單聲道、12983 點（294 ms）（本次用 `wave` 讀檔頭）。
 
 ### 2.2 基本工具
 
-- `_rms(x)`（`snr_audio.py:68-69`）：收一段波形，回傳 RMS（float）。
-- `_read_wav(path)`（`snr_audio.py:72-81`）
+- `_rms(x)`（`snr_audio.py:76-77`）：收一段波形，回傳 RMS（float）。
+- `_read_wav(path)`（`snr_audio.py:80-89`）
   - 收：wav 路徑。回傳：`(取樣率, 波形)`，波形是 −1 到 1 之間的 float64。
-  - 步驟：不是 16-bit 就丟 `ValueError`（`snr_audio.py:74-76`）；不是單聲道也丟（`snr_audio.py:77-78`）；讀出整數樣本後除以 32768（`snr_audio.py:80-81`）。
-- `write_wav(path, sr, y)`（`snr_audio.py:84-98`）
-  - 收：路徑、取樣率、波形。回傳：縮放量 `scale`（沒壓就是 1.0，`snr_audio.py:88`）。
-  - 步驟：峰值超過 `PEAK_LIMIT` 就整段等比例縮小（`snr_audio.py:89-91`）；需要時建立上層資料夾（`snr_audio.py:92`）；寫成單聲道 16-bit，樣本乘 32767 後取整（`snr_audio.py:93-97`）。
+  - 步驟：不是 16-bit 就丟 `ValueError`（`snr_audio.py:82-84`）；不是單聲道也丟（`snr_audio.py:85-86`）；讀出整數樣本後除以 32768（`snr_audio.py:88-89`）。
+- `write_wav(path, sr, y)`（`snr_audio.py:92-106`）
+  - 收：路徑、取樣率、波形。回傳：縮放量 `scale`（沒壓就是 1.0，`snr_audio.py:96`）。
+  - 步驟：峰值超過 `PEAK_LIMIT` 就整段等比例縮小（`snr_audio.py:97-99`）；需要時建立上層資料夾（`snr_audio.py:100`）；寫成單聲道 16-bit，樣本乘 32767 後取整（`snr_audio.py:101-105`）。
   - 寫到磁碟：一個 wav 檔。
 
 ### 2.3 語音：載入、對齊
 
-- `_acoustic_onset(x, sr)`（`snr_audio.py:108-116`）
+- `_acoustic_onset(x, sr)`（`snr_audio.py:116-124`）
   - 收：波形、取樣率。回傳：聲學起點的樣本索引（int）。
-  - 步驟：用 5 ms 的窗、每 1 ms 移一次（`snr_audio.py:110-111`），算每個窗的能量（dB，`snr_audio.py:112-113`）；沒有任何窗就回 0（`snr_audio.py:114-115`）；回傳第一個能量高於「最大窗能量 + `ONSET_THRESH_DB`」的窗的位置（`snr_audio.py:116`）。
-- `_voiced_rms(x, sr, thr=0.5)`（`snr_audio.py:119-139`）
+  - 步驟：用 5 ms 的窗、每 1 ms 移一次（`snr_audio.py:118-119`），算每個窗的能量（dB，`snr_audio.py:120-121`）；沒有任何窗就回 0（`snr_audio.py:122-123`）；回傳第一個能量高於「最大窗能量 + `ONSET_THRESH_DB`」的窗的位置（`snr_audio.py:124`）。
+- `_voiced_rms(x, sr, thr=0.5)`（`snr_audio.py:127-147`）
   - 收：波形、取樣率、門檻。回傳：只算「有聲（有週期性）」那些窗的 RMS。
-  - 步驟：25 ms 的窗、每 5 ms 移一次（`snr_audio.py:125-126`）；每個窗先減掉平均（`snr_audio.py:129`），太小聲（RMS < 1e-4）就跳過（`snr_audio.py:130-131`）；算自相關並除以零延遲的值（`snr_audio.py:132-133`）；在相當於 70–300 Hz 的延遲範圍內，最大值超過 `thr` 就算有聲（`snr_audio.py:134-136`）；一個有聲窗都沒有就丟 `ValueError`（`snr_audio.py:137-138`）；回傳所有有聲窗接起來的 RMS（`snr_audio.py:139`）。
-- `_load_speech()`（`snr_audio.py:142-188`）
-  - 不收參數。回傳：`(取樣率, {token 名稱: 波形})`；第二次以後直接回快取（`snr_audio.py:153-155`）。
+  - 步驟：25 ms 的窗、每 5 ms 移一次（`snr_audio.py:133-134`）；每個窗先減掉平均（`snr_audio.py:137`），太小聲（RMS < 1e-4）就跳過（`snr_audio.py:138-139`）；算自相關並除以零延遲的值（`snr_audio.py:140-141`）；在相當於 70–300 Hz 的延遲範圍內，最大值超過 `thr` 就算有聲（`snr_audio.py:142-144`）；一個有聲窗都沒有就丟 `ValueError`（`snr_audio.py:145-146`）；回傳所有有聲窗接起來的 RMS（`snr_audio.py:147`）。
+- `_load_speech()`（`snr_audio.py:150-196`）
+  - 不收參數。回傳：`(取樣率, {token 名稱: 波形})`；第二次以後直接回快取（`snr_audio.py:161-163`）。
   - 步驟
-    1. 以這個檔所在的資料夾為基準（`snr_audio.py:157`），逐一讀 `SPEECH_FILES`：檔案不在丟 `FileNotFoundError`（`snr_audio.py:161-162`），取樣率不一致丟 `ValueError`（`snr_audio.py:166-167`）。
-    2. 對齊起點：算 `lead`（10 ms 對應的樣本數，`snr_audio.py:171`）；起點比 `lead` 晚就切掉前面多的（`snr_audio.py:175-176`），比 `lead` 早就在前面補零（`snr_audio.py:177-178`）。
-    3. 補到同樣長（`snr_audio.py:182`、`snr_audio.py:185`）。
-    4. 乘上 `TARGET_RMS ÷ 有聲段 RMS`（`snr_audio.py:186`）。
-    5. 存進 `_SPEECH_CACHE` 並回傳（`snr_audio.py:187-188`）。
+    1. 以這個檔所在的資料夾為基準（`snr_audio.py:165`），逐一讀 `SPEECH_FILES`：檔案不在丟 `FileNotFoundError`（`snr_audio.py:169-170`），取樣率不一致丟 `ValueError`（`snr_audio.py:174-175`）。
+    2. 對齊起點：算 `lead`（10 ms 對應的樣本數，`snr_audio.py:179`）；起點比 `lead` 晚就切掉前面多的（`snr_audio.py:183-184`），比 `lead` 早就在前面補零（`snr_audio.py:185-186`）。
+    3. 補到同樣長（`snr_audio.py:190`、`snr_audio.py:193`）。
+    4. 乘上 `TARGET_RMS ÷ 有聲段 RMS`（`snr_audio.py:194`）。
+    5. 存進 `_SPEECH_CACHE` 並回傳（`snr_audio.py:195-196`）。
   - 目前只有一個 token，對齊後是 9200 點（208.6 ms）（本次實算）。
-- `speech_names()`（`snr_audio.py:191-192`）：回傳 token 名稱的 tuple，目前是 `('bi',)`。
+- `speech_names()`（`snr_audio.py:199-200`）：回傳 token 名稱的 tuple，目前是 `('bi',)`。
 
 ### 2.4 噪音
 
-- `_ltas()`（`snr_audio.py:202-223`）
-  - 回傳：`(取樣率, 平均振幅頻譜, 對應的頻率)`；有快取（`snr_audio.py:208-210`）。LTAS 是「長時平均頻譜」：語音在各頻率平均有多少能量。
-  - 步驟：Hann 窗、每次移半個窗（`snr_audio.py:213-214`）；對所有 token 的每個窗取頻譜的絕對值並累加（`snr_audio.py:216-219`）；一個窗都湊不出來丟 `ValueError`（`snr_audio.py:220-221`）；除以窗數得到平均（`snr_audio.py:222`）。
+- `_ltas()`（`snr_audio.py:210-231`）
+  - 回傳：`(取樣率, 平均振幅頻譜, 對應的頻率)`；有快取（`snr_audio.py:216-218`）。LTAS 是「長時平均頻譜」：語音在各頻率平均有多少能量。
+  - 步驟：Hann 窗、每次移半個窗（`snr_audio.py:221-222`）；對所有 token 的每個窗取頻譜的絕對值並累加（`snr_audio.py:224-227`）；一個窗都湊不出來丟 `ValueError`（`snr_audio.py:228-229`）；除以窗數得到平均（`snr_audio.py:230`）。
   - 頻譜有 513 個頻率點，0 到 22050 Hz（本次實算）。
-- `speech_shaped_noise(n_samples, rng=None)`（`snr_audio.py:226-240`）
-  - 收：要幾個樣本、亂數產生器（不給就新建一個，`snr_audio.py:232`）。回傳：RMS 為 1 的噪音，頻譜形狀跟語音的 LTAS 一樣。
-  - 步驟：抽常態白噪音（`snr_audio.py:235`）→ 轉到頻率域（`snr_audio.py:236`）→ 把 LTAS 內插到這段長度的頻率點（`snr_audio.py:237-238`）→ 相乘後轉回時間域（`snr_audio.py:239`）→ 除以自己的 RMS（`snr_audio.py:240`）。
+- `speech_shaped_noise(n_samples, rng=None)`（`snr_audio.py:234-249`）
+  - 收：要幾個樣本、亂數產生器（不給就新建一個，`snr_audio.py:240`）。回傳：RMS 為 1 的噪音，頻譜形狀跟語音的 LTAS 一樣。
+  - 步驟：抽常態白噪音（`snr_audio.py:243`）→ 轉到頻率域（`snr_audio.py:244`）→ 把 LTAS 內插到這段長度的頻率點（`snr_audio.py:245-246`）→ 相乘後轉回時間域（`snr_audio.py:247`）→ 除以自己的 RMS（`snr_audio.py:249`）。
 
 ### 2.5 混音
 
-- `mix_components(name, snr_db, rng=None)`（`snr_audio.py:247-273`）
-  - 收：token 名稱、SNR（dB）、亂數產生器。回傳：`(取樣率, 語音成分, 噪音成分, lead 樣本數)`；兩個成分相加就是要播的聲音（`snr_audio.py:250-251`）。
+- `mix_components(name, snr_db, rng=None)`（`snr_audio.py:282-308`）
+  - 收：token 名稱、SNR（dB）、亂數產生器。回傳：`(取樣率, 語音成分, 噪音成分, lead 樣本數)`；兩個成分相加就是要播的聲音（`snr_audio.py:285-286`）。
   - 步驟
-    1. 取語音；名稱不存在丟 `KeyError`（`snr_audio.py:254-256`）。
-    2. 總長 = 前導噪音 + 語音 + 尾端噪音（`snr_audio.py:260-262`）。
-    3. 產生整段噪音（`snr_audio.py:264`）。
-    4. 只看「和語音重疊的那一段」來定噪音大小（`snr_audio.py:265-267`）：
+    1. 取語音；名稱不存在丟 `KeyError`（`snr_audio.py:289-291`）。
+    2. 總長 = 前導噪音 + 語音 + 尾端噪音（`snr_audio.py:295-297`）。
+    3. 產生整段噪音（`snr_audio.py:299`）。
+    4. 只看「和語音重疊的那一段」來定噪音大小（`snr_audio.py:300-302`）：
 
        ```
-       噪音 ← 噪音 · ( RMS(語音) ÷ 10^(snr_db/20) ) ÷ RMS(噪音與語音重疊的那一段)        snr_audio.py:267
+       噪音 ← 噪音 · ( RMS(語音) ÷ 10^(snr_db/20) ) ÷ RMS(噪音與語音重疊的那一段)        snr_audio.py:302
        ```
 
-    5. 語音放進全零陣列的中段（`snr_audio.py:269-270`）。
-    6. 整段再乘一個增益，讓「語音 + 噪音」的 RMS 等於 `OUTPUT_RMS`（`snr_audio.py:272`）；兩個成分乘同一個增益，所以 SNR 不變（推論）。
+    5. 語音放進全零陣列的中段（`snr_audio.py:304-305`）。
+    6. 整段再乘一個增益，讓「語音 + 噪音」的 RMS 等於 `OUTPUT_RMS`（`snr_audio.py:307`）；兩個成分乘同一個增益，所以 SNR 不變（推論）。
   - 用 `bi` 混出來是 26840 點（608.6 ms），`lead` = 8820 點（本次實算）。
-- `mix_at_snr(name, snr_db, rng=None)`（`snr_audio.py:276-282`）：回傳 `(取樣率, 語音成分 + 噪音成分)`。
-- `realised_snr(name, snr_db, rng=None)`（`snr_audio.py:285-290`）：重混一次，在語音那一段量兩個成分的 RMS，回傳實際的 SNR（dB）。
-- `new_seed()`（`snr_audio.py:293-295`）：回傳一個新的整數種子，取自 `np.random.SeedSequence().entropy`；是 128 位元的整數（本次實算）。
-- `mix_at_snr_logged(name, snr_db, seed=None)`（`snr_audio.py:298-319`）：沒給種子就抽一個（`snr_audio.py:315-317`），用它建亂數產生器去混（`snr_audio.py:318`），回傳 `(取樣率, 波形, 種子)`（`snr_audio.py:319`）。
-- `render_at_snr(name, snr_db, path, seed=None)`（`snr_audio.py:322-330`）：混音後 `write_wav`，回傳種子。寫到磁碟：一個 wav。
+- `mix_at_snr(name, snr_db, rng=None)`（`snr_audio.py:311-317`）：回傳 `(取樣率, 語音成分 + 噪音成分)`。
+- `realised_snr(name, snr_db, rng=None)`（`snr_audio.py:320-325`）：重混一次，在語音那一段量兩個成分的 RMS，回傳實際的 SNR（dB）。
+- `new_seed()`（`snr_audio.py:328-330`）：回傳一個新的整數種子，取自 `np.random.SeedSequence().entropy`；是 128 位元的整數（本次實算）。
+- `mix_at_snr_logged(name, snr_db, seed=None)`（`snr_audio.py:333-354`）：沒給種子就抽一個（`snr_audio.py:350-352`），用它建亂數產生器去混（`snr_audio.py:353`），回傳 `(取樣率, 波形, 種子)`（`snr_audio.py:354`）。
+- `render_at_snr(name, snr_db, path, seed=None)`（`snr_audio.py:357-365`）：混音後 `write_wav`，回傳種子。寫到磁碟：一個 wav。
 
 ### 2.6 自我檢查
 
-- `validate()`（`snr_audio.py:337-394`）：只印報告，不寫檔。依序印：各 token 的長度與 RMS（`snr_audio.py:345-351`）、十個 SNR 的要求值對實際值（`snr_audio.py:355-362`）、0.001 dB 的差能不能分辨（`snr_audio.py:365-368`）、兩次呼叫的噪音是否不同（`snr_audio.py:371-374`）、四個 SNR 的峰值（`snr_audio.py:377-380`）、四個頻帶的語音與噪音頻譜（`snr_audio.py:383-393`）。
-- 直接執行這個檔就跑 `validate()`（`snr_audio.py:397-398`）。
+- `validate()`（`snr_audio.py:372-429`）：只印報告，不寫檔。依序印：各 token 的長度與 RMS（`snr_audio.py:380-386`）、十個 SNR 的要求值對實際值（`snr_audio.py:390-397`）、0.001 dB 的差能不能分辨（`snr_audio.py:400-403`）、兩次呼叫的噪音是否不同（`snr_audio.py:406-409`）、四個 SNR 的峰值（`snr_audio.py:412-415`）、四個頻帶的語音與噪音頻譜（`snr_audio.py:418-428`）。
+- 直接執行這個檔就跑 `validate()`（`snr_audio.py:432-433`）。
 
 ### 2.7 誰呼叫 `snr_audio.py`
 
 | 呼叫的地方 | 用了什麼 |
 |---|---|
-| `snr_runtime.py:54`、`snr_runtime.py:80`、`snr_runtime.py:95-96`、`snr_runtime.py:119`、`snr_runtime.py:124-126`、`snr_runtime.py:135`、`snr_runtime.py:206` | `speech_names`、`_load_speech`、`speech_shaped_noise`、`new_seed`、`mix_components`、`NOISE_TAIL_MS`、`write_wav`、`mix_at_snr` |
+| `snr_runtime.py:54`、`snr_runtime.py:80`、`snr_runtime.py:95-96`、`snr_runtime.py:119`、`snr_runtime.py:126-128`、`snr_runtime.py:138`、`snr_runtime.py:233` | `speech_names`、`_load_speech`、`speech_shaped_noise`、`new_seed`、`mix_components`、`NOISE_TAIL_MS`、`write_wav`、`mix_at_snr` |
 | `GRTv3_ada_EN.py:934-942` | `_mask_ref_rms`：用 `mix_components` 在 0 dB、16 個種子下量噪音的參考 RMS |
 | `GRTv3_ada_EN.py:950-957` | `make_mask_noise`：`new_seed`、`speech_shaped_noise`、`write_wav` 做每題的遮蔽噪音 |
 | `GRTv3_ada_EN.py:1280` | `new_seed()` 當視覺遮蔽的種子 |
 | `GRTv3_nocue_EN.py:913-921`、`GRTv3_nocue_EN.py:929-936`、`GRTv3_nocue_EN.py:1259` | 無提示版，同樣三處 |
-| `online/make_grt_calib_stimuli.py:248-250`、`online/make_grt_calib_stimuli.py:272-275`、`online/make_grt_calib_stimuli.py:542-544` | 讓實驗室的遮蔽函式在產生器裡照跑（種子固定）；查 token 的檔名 |
-| `sft_noise.py:30`、`sft_noise.py:52-53`、`sft_noise.py:85`、`sft_noise.py:97`、`sft_noise.py:100`、`sft_noise.py:117` | `_read_wav`、`ONSET_THRESH_DB`、`_rms`、`OUTPUT_RMS`、`write_wav`（SFT 的噪音混合借用這些） |
+| `online/make_grt_calib_stimuli.py:252-254`、`online/make_grt_calib_stimuli.py:276-279`、`online/make_grt_calib_stimuli.py:548-550` | 讓實驗室的遮蔽函式在產生器裡照跑（種子固定）；查 token 的檔名 |
+| `sft_noise.py:30`、`sft_noise.py:52-53`、`sft_noise.py:86`、`sft_noise.py:98`、`sft_noise.py:101`、`sft_noise.py:118` | `_read_wav`、`ONSET_THRESH_DB`、`_rms`、`OUTPUT_RMS`、`write_wav`（SFT 的噪音混合借用這些） |
 | `audio_pick.py:321-324` | `_read_wav`、`OUTPUT_RMS`、`write_wav`（音量校正用的噪音） |
 | `check_wav_levels.py:17`、`check_wav_levels.py:29-33` | `_read_wav`、`_acoustic_onset`、`_voiced_rms` |
 | `analyze/consonant_acoustics.py:29`、`analyze/stimuli_voice_check.py:25`、`analyze/acoustic_scale_compute.py:37` | 分析程式借用讀檔、起點、RMS |
 | `tests/test_audio_pick.py:85-95`、`tests/test_grt_calib_plan.py:142-150` | 測試：位準、由種子重建後寫檔比對 |
 
-- `mix_at_snr_logged`、`render_at_snr`、`realised_snr` 在上述呼叫者裡沒有人用，只有檔內的 `validate` 用到 `realised_snr`（本次 grep；`snr_audio.py:356`、`snr_audio.py:365-366`）。
+- `mix_at_snr_logged`、`render_at_snr`、`realised_snr` 在上述呼叫者裡沒有人用，只有檔內的 `validate` 用到 `realised_snr`（本次 grep；`snr_audio.py:391`、`snr_audio.py:400-401`）。
 
 ---
 
@@ -384,24 +384,24 @@ overallAccuracy^(1/4)        0.64 → 0.8944 ；兩維相乘 0.8944² = 0.80
 - 收：SNR（dB，任意實數）、標籤（這個聲音在這一題的角色，只進紀錄）、種子（要重建舊刺激才給）。回傳：wav 的路徑（字串）。
 - 步驟
   1. 開始計時；沒給種子就向 `snr_audio.new_seed()` 要一個（`snr_runtime.py:116-120`）。
-  2. 用 `snr_audio.mix_components` 混，拿到分開的語音與噪音成分（`snr_runtime.py:124-125`）。
-  3. 在語音那一段量這個檔實際的 SNR（`snr_runtime.py:126-128`）。
-  4. `n_made` 加 1，組檔名（`snr_runtime.py:130-132`）：
+  2. 用 `snr_audio.mix_components` 混，拿到分開的語音與噪音成分（`snr_runtime.py:126-127`）。
+  3. 在語音那一段量這個檔實際的 SNR（`snr_runtime.py:128-130`）。
+  4. `n_made` 加 1，組檔名（`snr_runtime.py:132-135`）：
 
      ```
-     <5 位數流水號>_<tag，沒給就是 na>_<SNR，帶正負號、兩位小數>dB.wav        snr_runtime.py:131
+     <5 位數流水號>_<tag，沒給就是 na>_<SNR，帶正負號、兩位小數>dB.wav        snr_runtime.py:133
      ```
 
-  5. `snr_audio.write_wav` 寫檔，拿到縮放量（`snr_runtime.py:135`）。
-  6. 停止計時並累加（`snr_runtime.py:137-138`）。
-  7. 往 `_log` 加一筆紀錄（`snr_runtime.py:139-150`）。
-  8. 路徑加進 `_written`；`keep_wavs` 是假就清舊檔（`snr_runtime.py:152-154`）；回傳路徑（`snr_runtime.py:155`）。
-- 一筆紀錄的欄位（`snr_runtime.py:139-150`）
+  5. `snr_audio.write_wav` 寫檔，拿到縮放量（`snr_runtime.py:138`）。
+  6. 停止計時並累加（`snr_runtime.py:140-141`）。
+  7. 往 `_log` 加一筆紀錄（`snr_runtime.py:142-154`）。
+  8. 路徑加進 `_written`；`keep_wavs` 是假就清舊檔（`snr_runtime.py:156-158`）；回傳路徑（`snr_runtime.py:159`）。
+- 一筆紀錄的欄位（`snr_runtime.py:142-154`）
 
 | 鍵 | 內容 |
 |---|---|
 | `n` | 流水號 |
-| `tag` | 標籤；沒給時是流水號的字串（注意檔名裡沒給時寫的是 `na`，`snr_runtime.py:131`、`snr_runtime.py:141`） |
+| `tag` | 標籤；沒給時是流水號的字串（注意檔名裡沒給時寫的是 `na`，`snr_runtime.py:133`、`snr_runtime.py:144`） |
 | `snr_db` | 要求的 SNR |
 | `realised_db` | 量回來的 SNR |
 | `seed` | 噪音種子 |
@@ -409,22 +409,22 @@ overallAccuracy^(1/4)        0.64 → 0.8944 ；兩維相乘 0.8944² = 0.80
 | `path` | wav 路徑 |
 | `peak_scale` | 寫檔時的縮放量 |
 | `ms` | 這一個花了幾毫秒 |
-| `summary` | 一行摘要：`<token>|<SNR>dB|seed=<種子>|<檔名>`（`snr_runtime.py:149`） |
+| `summary` | 一行摘要：`<token>|<SNR>dB|seed=<種子>|<檔名>`（`snr_runtime.py:153`） |
 
 - 寫到磁碟：`outdir` 裡每呼叫一次多一個 wav。
 
 #### 其他方法
 
-- `make_many(self, snr_db_list, tags=None)`（`snr_runtime.py:157-165`）：收一串 SNR 與同樣長的標籤（長度不同丟 `ValueError`，`snr_runtime.py:163-164`），逐一呼叫 `make`，回傳路徑的 list，順序不變（`snr_runtime.py:165`）。這裡不能指定種子，每個都抽新的（推論：呼叫 `make` 時沒有傳 `seed`）。
-- `drain_log(self)`（`snr_runtime.py:167-170`）：回傳目前累積的紀錄並清空。
-- `stats(self)`（`snr_runtime.py:172-180`）：回傳 dict：`n_made`、`total_s`、`mean_ms`、`outdir`、`on_disk`。
-- `_prune(self)`（`snr_runtime.py:186-197`）：`_written` 超過 `keep_last` 時，從最舊的開始刪；刪不掉就略過（`snr_runtime.py:192-197`）。
-- `rebuild(seed, snr_db, token='bi')`（靜態方法，`snr_runtime.py:199-207`）：用紀錄裡的種子與 SNR 呼叫 `snr_audio.mix_at_snr`，回傳 `(取樣率, 波形)`；不寫檔。
+- `make_many(self, snr_db_list, tags=None)`（`snr_runtime.py:161-189`）：收一串 SNR 與同樣長的標籤（長度不同丟 `ValueError`，`snr_runtime.py:187-188`），逐一呼叫 `make`，回傳路徑的 list，順序不變（`snr_runtime.py:189`）。這裡不能指定種子，每個都抽新的（推論：呼叫 `make` 時沒有傳 `seed`）。
+- `drain_log(self)`（`snr_runtime.py:194-197`）：回傳目前累積的紀錄並清空。
+- `stats(self)`（`snr_runtime.py:199-207`）：回傳 dict：`n_made`、`total_s`、`mean_ms`、`outdir`、`on_disk`。
+- `_prune(self)`（`snr_runtime.py:213-224`）：`_written` 超過 `keep_last` 時，從最舊的開始刪；刪不掉就略過（`snr_runtime.py:219-224`）。
+- `rebuild(seed, snr_db, token='bi')`（靜態方法，`snr_runtime.py:226-234`）：用紀錄裡的種子與 SNR 呼叫 `snr_audio.mix_at_snr`，回傳 `(取樣率, 波形)`；不寫檔。
 
 ### 3.2 自我檢查
 
-- `validate(outdir=None, cleanup=True)`（`snr_runtime.py:214-274`）：在暫存資料夾建一個 `SNRStimulus`（`snr_runtime.py:217`、`snr_runtime.py:222`），依序檢查六個 SNR 的誤差（`snr_runtime.py:226-233`）、同一個 dB 兩次的噪音不同（`snr_runtime.py:236-242`）、同種子重建兩次完全相同（`snr_runtime.py:245-249`）、兩個 SNR 的音量一致（`snr_runtime.py:252-254`）、五個刺激的耗時（`snr_runtime.py:257-262`）、印一筆紀錄（`snr_runtime.py:265-268`）；最後刪掉暫存資料夾（`snr_runtime.py:273-274`）。
-- 直接執行這個檔就跑它（`snr_runtime.py:277-278`）。
+- `validate(outdir=None, cleanup=True)`（`snr_runtime.py:241-301`）：在暫存資料夾建一個 `SNRStimulus`（`snr_runtime.py:244`、`snr_runtime.py:249`），依序檢查六個 SNR 的誤差（`snr_runtime.py:253-260`）、同一個 dB 兩次的噪音不同（`snr_runtime.py:263-269`）、同種子重建兩次完全相同（`snr_runtime.py:272-276`）、兩個 SNR 的音量一致（`snr_runtime.py:279-281`）、五個刺激的耗時（`snr_runtime.py:284-289`）、印一筆紀錄（`snr_runtime.py:292-295`）；最後刪掉暫存資料夾（`snr_runtime.py:300-301`）。
+- 直接執行這個檔就跑它（`snr_runtime.py:304-305`）。
 
 ### 3.3 誰呼叫 `snr_runtime.py`
 
@@ -437,8 +437,8 @@ overallAccuracy^(1/4)        0.64 → 0.8944 ；兩維相乘 0.8944² = 0.80
 | `GRTv3_ada_EN.py:2518-2519` | 每題結束 `drain_log()`，把每筆的 `summary` 寫進資料欄 `snd_<tag>` |
 | `GRTv3_nocue_EN.py:884`、`GRTv3_nocue_EN.py:900`、`GRTv3_nocue_EN.py:1200`、`GRTv3_nocue_EN.py:1828`、`GRTv3_nocue_EN.py:935`、`GRTv3_nocue_EN.py:2162-2163` | 無提示版，同樣的用法 |
 | `GRTv3_EN.py:481`、`GRTv3_EN.py:490`、`GRTv3_EN.py:1026`、`GRTv3_EN.py:1476`、`GRTv3_EN.py:2055` | 固定水準版，同樣的用法 |
-| `online/make_grt_calib_stimuli.py:423`、`online/make_grt_calib_stimuli.py:441`、`online/make_grt_calib_stimuli.py:443-447` | 產生器用同一個 `SNRStimulus` 預先混好線上要用的聲音（這裡有給 `seed`），再讀 `drain_log()` 的 `realised_db`、`peak_scale` |
-| `online/pavlovia_to_grt_calib_csv.py:208` | 轉檔時照 `summary` 的格式組出同樣的字串 |
+| `online/make_grt_calib_stimuli.py:427`、`online/make_grt_calib_stimuli.py:445`、`online/make_grt_calib_stimuli.py:447-451` | 產生器用同一個 `SNRStimulus` 預先混好線上要用的聲音（這裡有給 `seed`），再讀 `drain_log()` 的 `realised_db`、`peak_scale` |
+| `online/pavlovia_to_grt_calib_csv.py:219` | 轉檔時照 `summary` 的格式組出同樣的字串 |
 | `tests/test_grt_calib_plan.py:143-150` | `SNRStimulus.rebuild` 重建聲音，和線上的檔比對 |
 
 - `stats()` 在三支 GRT 腳本裡都沒有被呼叫（本次 grep）。
@@ -564,8 +564,8 @@ overallAccuracy^(1/4)        0.64 → 0.8944 ；兩維相乘 0.8944² = 0.80
 | `GRTv3_ada_EN.py:2515-2516` | 依 `columns(...)` 的順序把指標寫進資料檔，名稱前面補 `mt_` |
 | `GRTv3_ada_EN.py:2501`、`GRTv3_ada_EN.py:2507-2514` | 把 `_drag.clicks_outside`、`release_t`、`release_slot`、`releases`、`_hold.broken`、`press_t`、`ignored` 寫成欄位 |
 | `GRTv3_nocue_EN.py:56`、`GRTv3_nocue_EN.py:1837`、`GRTv3_nocue_EN.py:1926`、`GRTv3_nocue_EN.py:2138`、`GRTv3_nocue_EN.py:2159` | 無提示版，同樣的用法；判定框 4.0 × 4.0 deg（`GRTv3_nocue_EN.py:511`） |
-| `online/make_grt_calib_stimuli.py:57`、`online/make_grt_calib_stimuli.py:376` | 把 `INIT_DIST` 寫進線上的題目表，頁面用同一個距離 |
-| `online/pavlovia_to_grt_calib_csv.py:41`、`online/pavlovia_to_grt_calib_csv.py:49`、`online/pavlovia_to_grt_calib_csv.py:243-244` | 轉檔：欄位名稱用 `columns`；指標用 `measures_to_release` 從線上的原始樣本算 |
+| `online/make_grt_calib_stimuli.py:57`、`online/make_grt_calib_stimuli.py:380` | 把 `INIT_DIST` 寫進線上的題目表，頁面用同一個距離 |
+| `online/pavlovia_to_grt_calib_csv.py:41`、`online/pavlovia_to_grt_calib_csv.py:56`、`online/pavlovia_to_grt_calib_csv.py:264-265` | 轉檔：欄位名稱用 `columns`；指標用 `measures_to_release` 從線上的原始樣本算 |
 | `tests/test_mouse_measures.py:10` 起 | `measures`、`to_target_frame`、`side_of`、`resample`、`time_normalise`、`columns` 的測試 |
 | `tests/test_grt_mouse_lab.py:18-19`、`tests/test_grt_mouse_lab.py:44`、`tests/test_grt_mouse_lab.py:83`、`tests/test_grt_mouse_lab.py:106` | `HoldTracker`、`DragAnswer`、`measures_to_release` 的測試 |
 | `tests/test_grt_nocue_lab.py:23`、`tests/test_grt_nocue_lab.py:241` | 無提示版的同類測試 |
@@ -751,11 +751,11 @@ overallAccuracy^(1/4)        0.64 → 0.8944 ；兩維相乘 0.8944² = 0.80
 | `GRTv3_ada_EN.py:2552-2553` | 校準出的顏色水準夾在表的範圍內 |
 | `GRTv3_nocue_EN.py:547-557`、`GRTv3_nocue_EN.py:892`、`GRTv3_nocue_EN.py:2196-2197` | 無提示版，同樣的用法 |
 | `GRTv3_EN.py:463-473` | 固定水準版，同樣讀 JSON |
-| `online/make_grt_calib_stimuli.py:61`、`online/make_grt_calib_stimuli.py:242-244`、`online/make_grt_calib_stimuli.py:346` | 產生器讀同一個 JSON，並把六個數字鍵抄進線上的題目表 |
+| `online/make_grt_calib_stimuli.py:61`、`online/make_grt_calib_stimuli.py:246-248`、`online/make_grt_calib_stimuli.py:350` | 產生器讀同一個 JSON，並把六個數字鍵抄進線上的題目表 |
 | `make_run_bundle.py:25` | 打包清單裡有 JSON（沒有 `agrt_setup.py`） |
 
 - 沒有任何實驗腳本、線上工具或測試匯入 `agrt_setup.py`；匯入它的只有 `archive/lc_gamut_search.py:6` 與 `archive/lc_candidate_compare.py:6`（本次 grep）。
-- 實驗腳本沒有讀 `arc_max` 這個鍵（本次 grep：只有 `online/make_grt_calib_stimuli.py:346` 提到它）。
+- 實驗腳本沒有讀 `arc_max` 這個鍵（本次 grep：只有 `online/make_grt_calib_stimuli.py:350` 提到它）。
 - `SFT_WM_nochange_EN.py` 不用這條顏色軸（本次 grep）。
 
 ---
@@ -781,19 +781,19 @@ overallAccuracy^(1/4)        0.64 → 0.8944 ；兩維相乘 0.8944² = 0.80
 ### `snr_audio.py`
 
 12. `snr_audio.py:5-9`：docstring 說受試者報告的是「較吵 / 較清楚」。目前 `GRTv3_ada_EN.py:910` 的標籤是 `[bi]` / `[pi]`。
-13. `snr_audio.py:42-50`、`snr_audio.py:147-151`：註解用「be / pe 兩個 token」的實測數字說明為何要對齊；目前 `SPEECH_FILES` 只有 `bi` 一個（`snr_audio.py:33-37`），所以「補到等長」「取樣率要一致」這兩步現在沒有對象（推論）。
-14. `snr_audio.py:109`：docstring 寫「超過峰值 `ONSET_THRESH_DB`」；程式比的是各窗能量（dB）的最大值，不是波形峰值（`snr_audio.py:116`）。
-15. `snr_audio.py:298`、`snr_audio.py:322`：`mix_at_snr_logged`、`render_at_snr` 沒有呼叫者（本次 grep）。`snr_audio.py:325` 的 docstring 說「實驗執行期用這個」，實際用的是 `SNRStimulus` 的 `make_many` 與 `make`（`GRTv3_ada_EN.py:1221`、`GRTv3_ada_EN.py:1850`）。
-16. `snr_audio.py:139`：有聲窗每 5 ms 移一次、每窗 25 ms，接起來時同一段樣本會被算好幾次（推論）。
+13. `snr_audio.py:42-50`、`snr_audio.py:155-159`：註解用「be / pe 兩個 token」的實測數字說明為何要對齊；目前 `SPEECH_FILES` 只有 `bi` 一個（`snr_audio.py:33-37`），所以「補到等長」「取樣率要一致」這兩步現在沒有對象（推論）。
+14. `snr_audio.py:117`：docstring 寫「超過峰值 `ONSET_THRESH_DB`」；程式比的是各窗能量（dB）的最大值，不是波形峰值（`snr_audio.py:124`）。
+15. `snr_audio.py:333`、`snr_audio.py:357`：`mix_at_snr_logged`、`render_at_snr` 沒有呼叫者（本次 grep）。`snr_audio.py:360` 的 docstring 說「實驗執行期用這個」，實際用的是 `SNRStimulus` 的 `make_many` 與 `make`（`GRTv3_ada_EN.py:1221`、`GRTv3_ada_EN.py:1850`）。
+16. `snr_audio.py:147`：有聲窗每 5 ms 移一次、每窗 25 ms，接起來時同一段樣本會被算好幾次（推論）。
 
 ### `snr_runtime.py`
 
 17. `snr_runtime.py:14`：docstring 寫「22050 Hz、968 ms 的段落」。目前的 token 是 44100 Hz，混出來是 608.6 ms（本次實算）。
 18. `snr_runtime.py:10-12`、`snr_runtime.py:19-20`：docstring 提到「9 個檔案的 b/p 連續體」「24 個的噪音池」「`GRTv3_a.py`」，都是舊設計。
-19. `snr_runtime.py:133`：註解寫「>0 表示峰值超過上限被壓下來過」；`write_wav` 沒壓時回 1.0、有壓時回小於 1 的數（`snr_audio.py:88-90`），兩者都大於 0。
-20. `snr_runtime.py:131` 與 `snr_runtime.py:141`：沒給 `tag` 時，檔名用 `na`，紀錄裡的 `tag` 卻是流水號字串。
-21. `snr_runtime.py:172`：`stats()` 的 docstring 說「實驗結束時印出來」，三支 GRT 腳本都沒有呼叫它（本次 grep）。
-22. `snr_runtime.py:57-58`：自己再定義一次 `_rms`，內容和 `snr_audio.py:68-69` 相同。
+19. `snr_runtime.py:136`：註解寫「>0 表示峰值超過上限被壓下來過」；`write_wav` 沒壓時回 1.0、有壓時回小於 1 的數（`snr_audio.py:96-98`），兩者都大於 0。
+20. `snr_runtime.py:133` 與 `snr_runtime.py:144`：沒給 `tag` 時，檔名用 `na`，紀錄裡的 `tag` 卻是流水號字串。
+21. `snr_runtime.py:199`：`stats()` 的 docstring 說「實驗結束時印出來」，三支 GRT 腳本都沒有呼叫它（本次 grep）。
+22. `snr_runtime.py:57-58`：自己再定義一次 `_rms`，內容和 `snr_audio.py:76-77` 相同。
 
 ### `mouse_measures.py`
 

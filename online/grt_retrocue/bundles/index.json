@@ -1,0 +1,127 @@
+{
+ "hp": {
+  "file": "bundles/stim_hp.json",
+  "n": 18,
+  "mb": 4.23
+ },
+ "fix": {
+  "file": "bundles/stim_fix.json",
+  "n": 30,
+  "mb": 2.15
+ },
+ "mask": {
+  "file": "bundles/stim_mask.json",
+  "n": 48,
+  "mb": 1.7
+ },
+ "s0": {
+  "file": "bundles/stim_s0.json",
+  "n": 30,
+  "mb": 2.15
+ },
+ "s1": {
+  "file": "bundles/stim_s1.json",
+  "n": 30,
+  "mb": 2.15
+ },
+ "s2": {
+  "file": "bundles/stim_s2.json",
+  "n": 30,
+  "mb": 2.15
+ },
+ "s3": {
+  "file": "bundles/stim_s3.json",
+  "n": 30,
+  "mb": 2.15
+ },
+ "s4": {
+  "file": "bundles/stim_s4.json",
+  "n": 30,
+  "mb": 2.15
+ },
+ "s5": {
+  "file": "bundles/stim_s5.json",
+  "n": 30,
+  "mb": 2.15
+ },
+ "s6": {
+  "file": "bundles/stim_s6.json",
+  "n": 30,
+  "mb": 2.15
+ },
+ "s7": {
+  "file": "bundles/stim_s7.json",
+  "n": 30,
+  "mb": 2.15
+ },
+ "s8": {
+  "file": "bundles/stim_s8.json",
+  "n": 30,
+  "mb": 2.15
+ },
+ "s9": {
+  "file": "bundles/stim_s9.json",
+  "n": 30,
+  "mb": 2.15
+ },
+ "pfix": {
+  "file": "bundles/stim_pfix.json",
+  "n": 15,
+  "mb": 1.07
+ },
+ "cue": {
+  "file": "bundles/stim_cue.json",
+  "n": 24,
+  "mb": 2.82
+ },
+ "p0": {
+  "file": "bundles/stim_p0.json",
+  "n": 30,
+  "mb": 2.15
+ },
+ "p1": {
+  "file": "bundles/stim_p1.json",
+  "n": 30,
+  "mb": 2.15
+ },
+ "p2": {
+  "file": "bundles/stim_p2.json",
+  "n": 30,
+  "mb": 2.15
+ },
+ "p3": {
+  "file": "bundles/stim_p3.json",
+  "n": 30,
+  "mb": 2.15
+ },
+ "p4": {
+  "file": "bundles/stim_p4.json",
+  "n": 30,
+  "mb": 2.15
+ },
+ "p5": {
+  "file": "bundles/stim_p5.json",
+  "n": 30,
+  "mb": 2.15
+ },
+ "p6": {
+  "file": "bundles/stim_p6.json",
+  "n": 30,
+  "mb": 2.15
+ },
+ "p7": {
+  "file": "bundles/stim_p7.json",
+  "n": 30,
+  "mb": 2.15
+ },
+ "p8": {
+  "file": "bundles/stim_p8.json",
+  "n": 30,
+  "mb": 2.15
+ },
+ "p9": {
+  "file": "bundles/stim_p9.json",
+  "n": 30,
+  "mb": 2.15
+ }
+}

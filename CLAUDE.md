@@ -31,14 +31,15 @@ says which file owns which constant; `DECISIONS.md` says why a value is what it 
 
 | The request mentions | Files | Runs where |
 |---|---|---|
-| GRT in the lab | `GRTv3_ada_EN.py` (with a cue), `GRTv3_nocue_EN.py` (no cue, DECISIONS 46), `mouse_measures.py`, `AGRT.py` | PsychoPy, lab machine only |
-| SFT in the lab | `SFT_WM_nochange_EN.py`, `adaptive_vawm_EN.py`, the sibling repo `../adaptiveSFT` | PsychoPy, lab machine only |
-| online / Pavlovia / Prolific | `online/` (projects `grt_calib`, `grt_nocue`, `sft_calib`, `sft_main`; the pilots `snr_pilot`, `calib_pilot`) | a browser; headless Chromium here |
+| GRT in the lab | `GRTv3_ada_EN.py` (with a cue), `GRTv3_nocue_EN.py` (no cue, DECISIONS 46), `GRTv3_retrocue_EN.py` (retro-cue, DECISIONS 55), `mouse_measures.py`, `AGRT.py` | PsychoPy, lab machine only |
+| SFT in the lab | `SFT_WM_nochange_EN.py`, `SFT_WM_retrocue_EN.py` (retro-cue, DECISIONS 55), `adaptive_vawm_EN.py`, the sibling repo `../adaptiveSFT` | PsychoPy, lab machine only |
+| online / Pavlovia / Prolific | `online/` (projects `grt_calib`, `grt_nocue`, `grt_retrocue`, `sft_calib`, `sft_main`, `sft_retrocue`; the pilots `snr_pilot`, `calib_pilot`) | a browser; headless Chromium here |
 | analysis of collected data | `analyze/`, `data/` | here |
 | practice / 練習 / an exercise number (S10) | `practice/` (`practice/README.md`) | here or the researcher's machine (standard library only) |
 
-GRT exists as TWO programs since 2026-12-24: the original with a cue and the no-cue variant, each with its own lab
-script and its own online project. "Change GRT" names one of them; a change to one is not copied into the other.
+GRT exists as THREE programs: the original with a location cue, the no-cue variant (2026-12-24) and the retro-cue
+variant (2026-12-31), each with its own lab script and its own online project. SFT exists as TWO: the original and the
+retro-cue variant. "Change GRT" or "change SFT" names one of them; a change to one is not copied into the others.
 
 `practice/work/` is the researcher's own practice copy (DECISIONS 50): they are learning by making the edits. When asked for help with
 an exercise, explain and hint; do not make the edit or show `practice/_reference/solutions.py` unless they ask for the
@@ -96,7 +97,9 @@ A Python with the packages is not part of the container. Make one outside the re
 
 ```bash
 uv venv --python 3.12 <dir>
-uv pip install --python <dir>/bin/python numpy scipy pandas pymc nutpie arviz pytest matplotlib colour-science
+uv pip install --python <dir>/bin/python numpy scipy pandas pymc nutpie "arviz<1" numba pytest matplotlib colour-science
+# "arviz<1": with arviz 1.x PyMC 5.26 fails at import ("cannot import name 'concat' from 'arviz'") and 15 fit tests fail;
+# numba: ../adaptiveSFT imports it (adaptivesft/race.py)
 # the venv has no pip of its own: always `uv pip install --python <dir>/bin/python ...`
 # ../adaptiveSFT must be checked out next to this repository (the fit and its tests import it)
 ```
@@ -104,12 +107,14 @@ uv pip install --python <dir>/bin/python numpy scipy pandas pymc nutpie arviz py
 | Command | Covers | Time here |
 |---|---|---|
 | `pytest -q tests/test_sft_calib_online.py tests/test_grt_calib_plan.py tests/test_online_manifest.py` | plans, manifests, converters | 2 s |
-| `pytest -q --ignore=tests/test_sft_calib_browser.py --ignore=tests/test_grt_calib_browser.py --ignore=tests/test_grt_nocue_browser.py` | everything without a browser (PyMC fits, WebAssembly rebuild check) | 5 min |
+| `pytest -q --ignore=tests/test_sft_calib_browser.py --ignore=tests/test_grt_calib_browser.py --ignore=tests/test_grt_nocue_browser.py --ignore=tests/test_grt_retrocue_browser.py --ignore=tests/test_sft_retrocue_browser.py` | everything without a browser (PyMC fits, WebAssembly rebuild check) | 5 min |
 | `pytest -q tests/test_grt_calib_browser.py` | the GRT page in headless Chromium | about 4 min |
 | `pytest -q tests/test_grt_nocue_plan.py tests/test_grt_nocue_lab.py tests/test_grt_nocue_browser.py` | the no-cue GRT: plan, lab logic with stand-ins, its page in headless Chromium | 40 s |
+| `pytest -q tests/test_grt_retrocue_plan.py tests/test_grt_retrocue_lab.py tests/test_grt_retrocue_browser.py` | the retro-cue GRT: plan and sounds, lab logic with stand-ins, its page in headless Chromium | 80 s |
+| `pytest -q tests/test_sft_retrocue_lab.py tests/test_sft_retrocue_online.py tests/test_sft_retrocue_browser.py` | the retro-cue SFT: lab logic with stand-ins, plan and converter, its page in headless Chromium | see DECISIONS 55 |
 | `pytest -q tests/test_sft_calib_browser.py` | both SFT pages in headless Chromium | 8 min |
 | `python online/sft_calib_robot.py --out answers.json`, then `node online/sft_calib_browser_test.js out.csv "order_seed=11" answers.json --dir=sft_main` | one full-length simulated SFT session | 25 min |
-| `node online/grt_calib_browser_test.js out.csv "order_seed=11"` (add `--dir=grt_nocue` for the no-cue page) | one full-length simulated GRT session | 26 min |
+| `node online/grt_calib_browser_test.js out.csv "order_seed=11"` (add `--dir=grt_nocue` for the no-cue page; `--dir=grt_retrocue` runs the whole retro-cue session, about 110 min, never run) | one full-length simulated GRT session | 26 min |
 
 - Anything over two minutes runs in the background; write documents meanwhile. Two
   browser runs can go side by side (each driver takes a free port).
@@ -118,7 +123,7 @@ uv pip install --python <dir>/bin/python numpy scipy pandas pymc nutpie arviz py
 - A full-length session is run once for a change that touches the trial loop, the fit, or
   what is uploaded; its numbers go into the README. Compare the page's fit with an offline
   PyMC fit of the same file (`online/fit_sft_calib.py`).
-- A lab script (`GRTv3_ada_EN.py`, `GRTv3_nocue_EN.py`, `SFT_WM_nochange_EN.py`) can only be compiled here
+- A lab script (`GRTv3_ada_EN.py`, `GRTv3_nocue_EN.py`, `GRTv3_retrocue_EN.py`, `SFT_WM_nochange_EN.py`, `SFT_WM_retrocue_EN.py`) can only be compiled here
   (`python -m py_compile`). Say "compiled, not run".
 - The WebAssembly modules need Rust with the targets `wasm32-unknown-unknown` and
   `wasm32-wasip1` (`online/build_wasm.py`; `--check` is part of the tests).
@@ -287,6 +292,17 @@ frames at the study positions. The participant drags to the corner WHERE THAT IT
 answer is a place; `opt_perm` is `quad_content` there, so the item studied at the chosen corner is scored by the
 original's code. No invalid trials: main = 36 per item x serial cell (576). The cue columns are kept with the values of
 a valid trial and `procedure = 'no_cue'` tells the files apart: `cue_valid = 1` does NOT mean a cue was shown there.
+
+**The retro-cue programs** (2026-12-31, DECISIONS 54, 55): `GRTv3_retrocue_EN.py` (made from the no-cue program) and
+`SFT_WM_retrocue_EN.py` (made from `SFT_WM_nochange_EN.py`). Every studied item has a shape (square / circle) and a kind
+of noise (steady / pulsing, `snr_audio.NOISE_KINDS`: one spectrum, one level, the pulsing kind's loudness goes up and
+down 16 times a second). Before the test a 1 s cue interval shows a grey shape with the noise alone (no syllable, no
+colour): valid = it fits the tested item, invalid = another studied item, none = a fixation cross; mixed 2 : 1 : 1. GRT:
+the answer is still the corner where the probe was studied; calibration and mouse practice have no cue and a neutral
+probe; main = 18 valid / 9 invalid / 9 none per item x serial cell (576). SFT: the cue interval comes before each of the
+16 probes; the cue type is dealt per probe condition. `PROBE_FORM` ('as_studied' / 'neutral') says how the probe is
+drawn. `procedure = 'retro_cue'` in the data. Introduction for the researcher: `review/paper/retrocue_programs/`.
+⚠ Open and stated in every write-up: with a place as the answer, a valid GRT trial can be answered from the cue alone.
 
 ⛔ `GRTv3_a.py` asks "clear or noisy" and is kept only as the predecessor (`archive/`).
 

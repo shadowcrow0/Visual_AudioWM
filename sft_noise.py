@@ -78,21 +78,22 @@ def _ltas():
     return _LTAS_CACHE
 
 
-def _shaped_noise(n, sr, rng):
+def _shaped_noise(n, sr, rng, kind="steady"):
     f_ltas, ltas = _ltas()
     w = rng.standard_normal(n)
     y = np.fft.irfft(np.fft.rfft(w) * np.interp(np.fft.rfftfreq(n, 1.0 / sr), f_ltas, ltas, right=0.0), n=n)
+    y = sa.pulse(y, sr, rng, kind)       # "steady": unchanged, no extra draw, so every old seed gives its old sample
     return y / sa._rms(y)
 
 
-def mix_components(wav_rel, snr_db, seed):
+def mix_components(wav_rel, snr_db, seed, kind="steady"):
     """(sr, speech, noise, span): the two components already at output level, so speech + noise is the signal and the
     SNR can be measured on the components (snr_audio.mix_components does the same)."""
     sr, x, on, off = _load(wav_rel)
     lead = int(round(NOISE_LEAD_MS * sr / 1000.0))
     tail = int(round(NOISE_TAIL_MS * sr / 1000.0))
     total = lead + len(x) + tail
-    noise = _shaped_noise(total, sr, np.random.default_rng(int(seed)))
+    noise = _shaped_noise(total, sr, np.random.default_rng(int(seed)), kind)
     span = slice(lead + on, lead + off)
     noise *= (sa._rms(x[on:off]) / 10.0 ** (float(snr_db) / 20.0)) / sa._rms(noise[span])
     sp = np.zeros(total)
@@ -101,21 +102,37 @@ def mix_components(wav_rel, snr_db, seed):
     return sr, sp * gain, noise * gain, span
 
 
-def mix(wav_rel, snr_db, seed):
-    sr, sp, nz, _ = mix_components(wav_rel, snr_db, seed)
+def mix(wav_rel, snr_db, seed, kind="steady"):
+    sr, sp, nz, _ = mix_components(wav_rel, snr_db, seed, kind)
     return sr, sp + nz
 
 
-def realised_snr(wav_rel, snr_db, seed):
-    sr, sp, nz, span = mix_components(wav_rel, snr_db, seed)
+def realised_snr(wav_rel, snr_db, seed, kind="steady"):
+    sr, sp, nz, span = mix_components(wav_rel, snr_db, seed, kind)
     return 20.0 * np.log10(sa._rms(sp[span]) / sa._rms(nz[span]))
 
 
-def rebuild(wav_rel, snr_db, seed, path):
-    """Write the exact stimulus that was presented (same wav, dB and seed -> same bytes)."""
-    sr, y = mix(wav_rel, snr_db, seed)
+def rebuild(wav_rel, snr_db, seed, path, kind="steady"):
+    """Write the exact stimulus that was presented (same wav, dB, seed and noise kind -> same bytes)."""
+    sr, y = mix(wav_rel, snr_db, seed, kind)
     sa.write_wav(path, sr, y)
     return path
+
+
+CUE_SR = 44100
+
+
+def noise_alone(kind, dur_s, seed, sr=CUE_SR, fade_ms=20.0):
+    """The retro-cue sound (DECISIONS 55): `dur_s` seconds of noise of one kind WITHOUT speech, same spectrum as the
+    masking noise, at snr_audio.OUTPUT_RMS for both kinds, short fade in and out. Deterministic in (kind, dur_s, seed)."""
+    y = _shaped_noise(int(round(dur_s * sr)), sr, np.random.default_rng(int(seed)), kind) * sa.OUTPUT_RMS
+    k = int(round(fade_ms * sr / 1000.0))
+    if k > 0:
+        ramp = 0.5 - 0.5 * np.cos(np.pi * np.arange(k) / k)
+        y[:k] *= ramp
+        y[-k:] *= ramp[::-1]
+    peak = np.abs(y).max()
+    return sr, (y * (sa.PEAK_LIMIT / peak) if peak > sa.PEAK_LIMIT else y)
 
 
 class NoiseMixer:
@@ -127,11 +144,19 @@ class NoiseMixer:
         self.log = []
         os.makedirs(outdir, exist_ok=True)
 
-    def render(self, wav_rel, seed):
-        path = os.path.join(self.outdir, f"{int(seed)}_{os.path.basename(wav_rel)}")
+    def render(self, wav_rel, seed, kind="steady"):
+        tag = "" if kind == "steady" else kind + "_"          # steady keeps the file name it always had
+        path = os.path.join(self.outdir, f"{int(seed)}_{tag}{os.path.basename(wav_rel)}")
         if not os.path.exists(path):
-            rebuild(wav_rel, self.snr_db, seed, path)
+            rebuild(wav_rel, self.snr_db, seed, path, kind)
         self.log.append((wav_rel, self.snr_db, int(seed), path))
+        return path
+
+    def render_cue(self, kind, dur_s, seed):
+        """The retro-cue noise of one kind, rendered once per (kind, seed) into the same folder."""
+        path = os.path.join(self.outdir, f"cue_{kind}_{int(seed)}.wav")
+        if not os.path.exists(path):
+            sa.write_wav(path, *noise_alone(kind, dur_s, seed))
         return path
 
 

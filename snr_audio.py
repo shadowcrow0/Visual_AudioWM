@@ -59,6 +59,14 @@ NOISE_LEAD_MS = 200.0   # 噪音在語音之前先起來,否則噪音的起始�
 NOISE_TAIL_MS = 200.0   # 受試者語音在哪,變成額外線索
 LTAS_NFFT = 1024        # 估長時平均頻譜用的窗長
 PEAK_LIMIT = 0.95       # 輸出的峰值上限,避免削波
+# Two KINDS of noise with the same long-term spectrum (DECISIONS 55, retro-cue programs): "steady" is the noise this
+# module always made; "pulsing" is the same noise with its loudness going up and down PULSE_HZ times a second
+# (sinusoidal, depth PULSE_DEPTH, random starting phase). The kind is what the retro-cue plays; it is NOT a level:
+# the SNR rule below is the same for both kinds. Measured on the [bi] token: band SNRs of the two kinds agree within
+# 1.3 dB at the same overall SNR (review/paper/figures/fig26). Not measured: whether the dips make speech easier.
+NOISE_KINDS = ("steady", "pulsing")
+PULSE_HZ = 16.0
+PULSE_DEPTH = 1.0
 
 
 # ──────────────────────────────────────────────────────────────
@@ -223,7 +231,7 @@ def _ltas():
     return _LTAS_CACHE
 
 
-def speech_shaped_noise(n_samples, rng=None):
+def speech_shaped_noise(n_samples, rng=None, kind="steady"):
     """產生 n_samples 點、頻譜形狀符合語音 LTAS 的噪音,RMS 正規化為 1。
 
     每次呼叫都用新的隨機樣本(running noise)。不要改成 frozen noise ——
@@ -237,14 +245,41 @@ def speech_shaped_noise(n_samples, rng=None):
     f = np.fft.rfftfreq(n_samples, 1.0 / sr)
     shape = np.interp(f, ltas_f, ltas)
     y = np.fft.irfft(W * shape, n=n_samples)
+    y = pulse(y, sr, rng, kind)          # "steady": y unchanged and no extra draw from rng, so old seeds give old samples
     return y / _rms(y)
+
+
+def pulse(y, sr, rng, kind):
+    """Apply the loudness pulsing of `kind` to a noise sample. The phase is drawn from rng AFTER the noise itself, so a
+    steady sample is bit-identical to what this module made before kinds existed."""
+    if kind == "steady":
+        return y
+    if kind != "pulsing":
+        raise ValueError(f"unknown noise kind {kind!r}; use one of {NOISE_KINDS}")
+    phase = rng.uniform(0.0, 2.0 * np.pi)
+    return y * (1.0 + PULSE_DEPTH * np.sin(2.0 * np.pi * PULSE_HZ * np.arange(len(y)) / sr + phase))
+
+
+def noise_alone(kind, dur_s, rng=None, fade_ms=20.0):
+    """The retro-cue sound: `dur_s` seconds of noise of one kind WITHOUT speech, at OUTPUT_RMS (the same level for both
+    kinds, so loudness does not tell them apart), with a short fade in and out. Returns (sample_rate, waveform)."""
+    rng = np.random.default_rng() if rng is None else rng
+    sr = _ltas()[0]
+    y = speech_shaped_noise(int(round(dur_s * sr)), rng, kind) * OUTPUT_RMS
+    k = int(round(fade_ms * sr / 1000.0))
+    if k > 0:
+        ramp = 0.5 - 0.5 * np.cos(np.pi * np.arange(k) / k)
+        y[:k] *= ramp
+        y[-k:] *= ramp[::-1]
+    peak = np.abs(y).max()
+    return sr, (y * (PEAK_LIMIT / peak) if peak > PEAK_LIMIT else y)
 
 
 # ──────────────────────────────────────────────────────────────
 # 混音
 # ──────────────────────────────────────────────────────────────
 
-def mix_components(name, snr_db, rng=None):
+def mix_components(name, snr_db, rng=None, kind="steady"):
     """回傳 (sr, speech_component, noise_component, lead_samples)。
 
     兩個成分都已經套用最終的輸出位準縮放,所以 speech + noise 就是要播的
@@ -261,7 +296,7 @@ def mix_components(name, snr_db, rng=None):
     tail = int(round(NOISE_TAIL_MS * sr / 1000.0))
     total = lead + len(x) + tail
 
-    noise = speech_shaped_noise(total, rng)
+    noise = speech_shaped_noise(total, rng, kind)
     # 只用語音重疊的那一段去定 SNR;前後的引導噪音不計入,
     # 否則 SNR 會隨引導長度改變。
     noise *= (_rms(x) / (10.0 ** (snr_db / 20.0))) / _rms(noise[lead:lead + len(x)])
@@ -273,18 +308,18 @@ def mix_components(name, snr_db, rng=None):
     return sr, sp * gain, noise * gain, lead
 
 
-def mix_at_snr(name, snr_db, rng=None):
+def mix_at_snr(name, snr_db, rng=None, kind="steady"):
     """把 token `name` 以指定的 SNR(dB)混進語音頻譜噪音。
 
     回傳 (sample_rate, waveform)。waveform 為 float64。
     """
-    sr, sp, nz, _ = mix_components(name, snr_db, rng)
+    sr, sp, nz, _ = mix_components(name, snr_db, rng, kind)
     return sr, sp + nz
 
 
-def realised_snr(name, snr_db, rng=None):
+def realised_snr(name, snr_db, rng=None, kind="steady"):
     """量實際做出來的 SNR,用來驗證 mix_at_snr 沒有算錯。"""
-    sr, sp, nz, lead = mix_components(name, snr_db, rng)
+    sr, sp, nz, lead = mix_components(name, snr_db, rng, kind)
     n = len(sp) - lead - int(round(NOISE_TAIL_MS * sr / 1000.0))
     seg = slice(lead, lead + n)
     return 20.0 * np.log10(_rms(sp[seg]) / _rms(nz[seg]))

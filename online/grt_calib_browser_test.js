@@ -40,6 +40,12 @@
  *   node online/grt_calib_browser_test.js out.csv "maxtrials=6&speed=8" --dir=grt_nocue      the no-cue project (online/grt_nocue/):
  *        its response screen has four empty frames; opt_perm there is the item studied at each corner, so the
  *        simulated observer below answers it unchanged. --dir may stand anywhere on the command line.
+ *   node online/grt_calib_browser_test.js out.csv "maxtrials=3&speed=8" --dir=grt_retrocue   the retro-cue project (online/grt_retrocue/):
+ *        the calibration blocks are answered as above; its practice and main trials (phase "practice" / "main") are
+ *        answered by "main": [p_correct, p_cued] (default [0.75, 0.6]): the corner of the probed item with probability
+ *        p_correct; otherwise, on a trial with an invalid cue, the corner of the CUED item with probability p_cued; otherwise
+ *        one of the remaining corners. The button is held on the start circle through the cue; "letgo" lets it go
+ *        half-way through the cue.
  * What does the page show when an uploaded file is missing or damaged? (As online/calib_pilot_failure_test.js does for
  * that study.) Each case serves the folder with one file damaged; the page must stop with a message that names it:
  *   psi.js missing | a bundle missing | conditions.json cut short | a bundle swapped for another | js/jspsych.js cut short
@@ -55,7 +61,7 @@ if (dirArg) process.argv.splice(process.argv.indexOf(dirArg), 1);
 const Psi = require(`./${NAME}/psi.js`);
 const out = process.argv[2] || "grt_calib_browser_test.csv";
 const extra = process.argv[3] ? "&" + process.argv[3] : "";
-const OBS = Object.assign({ col: [2.0, 4.0], snd: [-1.5, 3.0], lapse: 0.04, seed: 1, rt: 350, miss: 0, move: 300, detour: 0, pause: 0, letgo: 0, latepress: 0, earlyrelease: 0, fsexit: [], zoom: [], pavlovia: null, failuploads: [], prolific: false }, process.argv[4] ? JSON.parse(process.argv[4]) : {});
+const OBS = Object.assign({ col: [2.0, 4.0], snd: [-1.5, 3.0], lapse: 0.04, seed: 1, rt: 350, miss: 0, move: 300, detour: 0, pause: 0, letgo: 0, latepress: 0, earlyrelease: 0, main: [0.75, 0.6], fsexit: [], zoom: [], pavlovia: null, failuploads: [], prolific: false }, process.argv[4] ? JSON.parse(process.argv[4]) : {});
 const SHOTS = process.argv[5] || null;
 const dir = path.join(__dirname, NAME);
 const speed = (/speed=([0-9.]+)/.exec(extra) || [0, 1])[1];
@@ -65,6 +71,13 @@ const rnd = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t 
 const SLOT_KEY = ["o", "i", "k", "l"];                                       // slots in the page's order UR, UL, BL, BR (KEY_TO_SLOT, GRTv3_ada_EN.py:2443)
 
 function answer(task) {
+  if (task.phase === "practice" || task.phase === "main") {                  // grt_retrocue: a trial that is scored as a memory trial
+    const at = it => task.opt_perm.indexOf(it), u = [rnd(), rnd(), rnd()];
+    if (u[0] < OBS.main[0]) return at(task.target_item);
+    if (task.cue_type === "invalid" && u[1] < OBS.main[1]) return at(task.cued_item);
+    const rest = [0, 1, 2, 3].filter(it => it !== task.target_item && !(task.cue_type === "invalid" && it === task.cued_item));
+    return at(rest[Math.floor(u[2] * rest.length)]);
+  }
   const col = task.phase !== "adapt_snd", [alpha, beta] = col ? OBS.col : OBS.snd;     // practice trials are colour trials
   const r = rnd() < OBS.lapse / 2 + (1 - OBS.lapse) * (1 - Psi.normCdf((alpha - task.adapt_x) / beta)) ? 1 : 0;
   // r = 1 is "pink" (colour bit 1) in the colour block and "[bi]" (sound bit 0) in the sound block
@@ -240,7 +253,8 @@ else (async () => {
       await page.mouse.down();
       if (SHOTS && lastGate % 72 === 0) await shot(`${st.hold.phase}_4b_start_circle_held`);
       // lets go while the cue item is on: half-way through it (it starts 1 s after the circle, or at the press if that came late)
-      if (hw[0] < OBS.letgo) { await page.waitForTimeout((late ? 500 : 1500) / speed); await page.mouse.up(); held = false; letgos++; }
+      // (grt_retrocue: the cue starts as soon as the button is held)
+      if (hw[0] < OBS.letgo) { await page.waitForTimeout((late || NAME === "grt_retrocue" ? 500 : 1500) / speed); await page.mouse.up(); held = false; letgos++; }
     } else if (st && st.task && st.task.trial_i !== lastTrial) {
       lastTrial = st.task.trial_i; wm++;
       if (SHOTS && st.task.block_trial === 1) await shot(`${st.task.phase}_6_options`);
@@ -291,13 +305,18 @@ else (async () => {
                 ` (${tr.filter(u => u.refused).length} refused on purpose), largest ${Math.max(0, ...tr.map(u => u.bytes))} bytes; complete file: ${finalKey || "none (pilot: offered for download)"}`);
   }
   fs.writeFileSync(out, csv);
+  // grt_retrocue: the plan of the practice and the main blocks as the page drew it (window.__plan), for the tests
+  const drawn = await page.evaluate(() => window.__plan ? { practice: window.__plan.practice, main: window.__plan.main } : null).catch(() => null);
+  if (drawn) fs.writeFileSync(out + ".plan.json", JSON.stringify(drawn));
   const endText = await page.evaluate(() => document.body.innerText.replace(/\s+/g, " ").trim().slice(0, 400)).catch(() => "");
   const fin = await page.evaluate(() => {
     const d = window.jsPsychInstance.data.get().filter({ task: "wm" }).values();
     const lastOf = ph => d.filter(r => r.phase === ph).slice(-1)[0] || {};
-    const f = d[d.length - 1] || {};
+    const f = d[d.length - 1] || {}, fl = lastOf("adapt_snd");               // the final levels are written with the last calibration trial
+    const mem = d.filter(r => r.phase === "practice" || r.phase === "main");   // grt_retrocue: the trials after the calibration
+    const tally = k => mem.reduce((o, r) => { o[r[k]] = (o[r[k]] || 0) + 1; return o; }, {});
     return { n: d.length, col: [lastOf("adapt_col").psi_alpha, lastOf("adapt_col").psi_beta], snd: [lastOf("adapt_snd").psi_alpha, lastOf("adapt_snd").psi_beta],
-             final: [f.final_colour_arc_lo, f.final_colour_arc_hi, f.final_snr_lo, f.final_snr_hi], late: Math.max(...d.map(r => r.late_max_ms)), gap: Math.max(...d.map(r => r.frame_gap_max_ms)),
+             final: [fl.final_colour_arc_lo, fl.final_colour_arc_hi, fl.final_snr_lo, fl.final_snr_hi], mem: mem.length ? { n: mem.length, cue: tally("cue_type"), outcome: tally("outcome"), played: [fl.main_snr_lo, fl.main_snr_hi] } : null, late: Math.max(...d.map(r => r.late_max_ms)), gap: Math.max(...d.map(r => r.frame_gap_max_ms)),
              noresp: d.filter(r => r.outcome === "noresp").length, voids: d.filter(r => r.outcome === "void").length, prac: d.filter(r => r.phase === "practice_mouse").length,
              fs: [f.fs_exits, f.zoom_events, d.filter(r => r.fullscreen === 1).length, f.viewport_w, f.viewport_h, f.device_pixel_ratio], save: [f.save_ok, f.save_fail], screen: [f.native_english, f.wired_headphones], ppd: f.px_per_deg, acc: [d.filter(r => r.phase === "adapt_col" && r.is_correct).length, d.filter(r => r.phase === "adapt_snd" && r.is_correct).length] };
   }).catch(() => null);
@@ -307,6 +326,7 @@ else (async () => {
     console.log(`observer  colour alpha ${f2(OBS.col[0])} beta ${f2(OBS.col[1])} | sound alpha ${f2(OBS.snd[0])} beta ${f2(OBS.snd[1])} | lapse ${OBS.lapse}`);
     console.log(`Psi (page) colour alpha ${f2(fin.col[0])} beta ${f2(fin.col[1])} | sound alpha ${f2(fin.snd[0])} beta ${f2(fin.snd[1])}`);
     console.log(`final levels: colour arc ${f2(fin.final[0])} / ${f2(fin.final[1])} dE00, SNR ${f2(fin.final[2])} / ${f2(fin.final[3])} dB; correct ${fin.acc[0]} + ${fin.acc[1]} of ${fin.n}`);
+    if (fin.mem) console.log(`after the calibration: ${fin.mem.n} practice + main trials at SNR ${f2(fin.mem.played[0])} / ${f2(fin.mem.played[1])} dB; kinds of trial ${JSON.stringify(fin.mem.cue)}; outcomes ${JSON.stringify(fin.mem.outcome)}`);
     console.log(`no response: ${fin.noresp} trials | native_english ${fin.screen[0]}, wired_headphones ${fin.screen[1]}`);
     console.log(`practice trials ${fin.prac} | full screen left ${fin.fs[0]}x (driver: ${fsExits}), zoom seen ${fin.fs[1]}x (driver: ${zooms}), void trials ${fin.voids}, covers clicked ${covers} | ` +
                 `${fin.fs[2]} of ${fin.n} trials in full screen, viewport ${fin.fs[3]}x${fin.fs[4]}, pixel ratio ${fin.fs[5]} | uploads before the last trial: ${fin.save[0]} ok, ${fin.save[1]} failed`);
