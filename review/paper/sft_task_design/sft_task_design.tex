@@ -105,7 +105,8 @@ Sixteen probes follow one study phase, in random order.}
 \label{fig:types}
 \end{figure}
 
-A replaced feature is either a small change (L) or a large change (H). The two sizes are set for each
+A replaced feature is a change of low salience (L) or of high salience (H). A low-salience change is hard to
+notice, and a high-salience change is easy to notice. The two levels are set for each
 participant by the calibration that precedes the main task.
 % the H and L of each feature come from the calibration  SFT_WM_nochange_EN.py:373-374
 The main task has 6 blocks of 14 sets, 84 sets in all, after 2 practice sets with feedback. The main task
@@ -126,8 +127,8 @@ Total                 & 16 & 1344 & \\
 \end{tabular}
 \end{center}
 
-The four double-change cells are named by the size of the color change first and the size of the sound
-change second. HL is a large color change with a small sound change.
+The four double-change cells are named by the salience of the color change first and the salience of the
+sound change second. HL is a high-salience color change with a low-salience sound change.
 
 \begin{align}
 \text{SIC}(t) &= \left[\,S_{LL}(t) - S_{LH}(t)\,\right] - \left[\,S_{HL}(t) - S_{HH}(t)\,\right] \\
@@ -140,15 +141,15 @@ not yet been given at time $t$. $M$ is the mean of those response times. The MIC
 
 \section{Checking selective influence}
 
-Take one feature and compare the large change with the small change.
+Take one feature and compare high salience with low salience.
 
 \begin{align}
-\text{double-change probes:}\quad & S_{H}(t) < S_{L}(t), \ \text{the other feature pooled over its two sizes} \\
+\text{double-change probes:}\quad & S_{H}(t) < S_{L}(t), \ \text{the other feature pooled over its two levels} \\
 \text{single-change probes:}\quad & S_{H\ \text{only}}(t) < S_{L\ \text{only}}(t)
 \end{align}
 
-Both orderings are checked for the color and for the sound. The SIC is read only if the large change is
-rejected faster than the small change on each feature.
+Both orderings are checked for the color and for the sound. The SIC is read only if the high-salience
+change is rejected faster than the low-salience change on each feature.
 
 A correct N can be given as soon as one change is found. The task therefore allows a stop at the first
 change (OR) and does not force it. The shape of the SIC shows which rule was used.

@@ -28,7 +28,8 @@ Each set has two studied pairs, a color with a spoken syllable, and sixteen prob
 together with one syllable, and the participant answers whether both were studied (Y) or at least one is
 different (N). In four of the sixteen probes, both the color and the syllable of a studied pair are replaced.
 % the sixteen probes: same x4, one changed x2 each, both changed x1 each  SFT_WM_nochange_EN.py:414
-Each replacement is either a small change (L) or a large change (H), which gives four cells, one probe of
+Each replacement has low salience (L) or high salience (H). A low-salience change is hard to notice, and a
+high-salience change is easy to notice. This gives four cells, one probe of
 each per set. This note is about these four cells.
 % the four double-change cells  SFT_WM_nochange_EN.py:401-402, 404-405
 
@@ -40,18 +41,18 @@ the probe color is from color~1 and in how far the probe syllable is from [C1] (
 \begin{figure}[H]
 \centering
 \includegraphics[width=\textwidth]{fig_four_cells.pdf}
-\caption{The four double-change probes for one studied pair. The first letter is the size of the color
-change, and the second letter is the size of the sound change.}
+\caption{The four double-change probes for one studied pair. The first letter is the salience of the
+color change, and the second letter is the salience of the sound change.}
 \label{fig:cells}
 \end{figure}
 
 \begin{description}[leftmargin=2.2em,itemsep=2pt,topsep=2pt]
-\item[HH.] Both changes are large. Either feature alone gives a fast N.
-\item[HL.] The color change is large and the sound change is small. The color gives a fast N, and the sound
+\item[HH.] Both changes have high salience. Either feature alone gives a fast N.
+\item[HL.] The color change has high salience and the sound change has low salience. The color gives a fast N, and the sound
 gives a slow one.
-\item[LH.] The color change is small and the sound change is large. The sound gives a fast N, and the color
+\item[LH.] The color change has low salience and the sound change has high salience. The sound gives a fast N, and the color
 gives a slow one.
-\item[LL.] Both changes are small. Neither feature gives a fast N.
+\item[LL.] Both changes have low salience. Neither feature gives a fast N.
 \end{description}
 
 The correct answer is N in all four cells. The cells differ only in how quickly each feature can show that
@@ -72,8 +73,8 @@ distributions of the correct N response times (Figure~\ref{fig:sic}).
 \end{align}
 
 $S(t)$ is the share of responses of a cell that have not yet been given at time $t$, and $M$ is the mean
-response time of the cell. The first bracket is the effect of the sound change when the color change is
-small. The second bracket is the same effect when the color change is large. The SIC is the difference
+response time of the cell. The first bracket is the effect of the salience of the sound change when the color change has low
+salience. The second bracket is the same effect when the color change has high salience. The SIC is the difference
 between the two at each moment, and the MIC is the same difference for the means.
 
 \begin{figure}[H]
@@ -88,7 +89,7 @@ one session.}
 
 In this example the SIC is positive at almost every moment, and the MIC is $+73$~ms.
 
-The comparison needs one condition. On each feature, the large change must be rejected faster than the small
+The comparison needs one condition. On each feature, the high-salience change must be rejected faster than the low-salience
 change. The single-change probes and the double-change probes pooled over the other feature are used to check
 this.
 

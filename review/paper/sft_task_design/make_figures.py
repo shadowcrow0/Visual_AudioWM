@@ -34,7 +34,7 @@ N_SETS = N_BLOCKS * SETS
 
 INK, GREY, FILL = "#1a1a1a", "#8a8a8a", "#f3f3f3"
 GREEN, RED, BLUE = "#2e7d4f", "#c0392b", "#2f5f8f"
-C_T, C_L, C_H = "#2a9d8f", "#3f9aa8", "#e07a3f"            # example colours: studied, small change, large change
+C_T, C_L, C_H = "#2a9d8f", "#3f9aa8", "#e07a3f"            # example colours: studied, low-salience change, high-salience change
 
 
 def save(fig, name):
@@ -138,7 +138,7 @@ def item(x, y, colour, label):
 
 
 kinds = [("Same", "both features kept", GREEN, C_T, "color 1\n[C1]", "Y", f"{N_SAME}", "accuracy; the only kind\nwith the answer Y"),
-         ("One changed", "color OR sound replaced", BLUE, C_L, "changed\n[C1]", "N", f"{4 * N_SINGLE}  (4 kinds x {N_SINGLE})", "check on one feature alone:\na larger change is rejected faster"),
+         ("One changed", "color OR sound replaced", BLUE, C_L, "changed\n[C1]", "N", f"{4 * N_SINGLE}  (4 kinds x {N_SINGLE})", "check on one feature alone:\nhigh salience is rejected faster"),
          ("Both changed", "color AND sound replaced", RED, C_H, "changed\n[other]", "N", "4  (4 kinds x 1)", "the four cells HH, HL, LH, LL:\nSIC and MIC")]
 for i, (name, sub, colour, pc, pl, ans, n, use) in enumerate(kinds):
     y = 0.76 - i * 0.29
@@ -160,15 +160,15 @@ ax.text(0.50, 0.905, "Studied item", fontsize=10, color=GREEN, ha="center", va="
 ax.add_patch(Rectangle((0.465, 0.79), 0.07, 0.07 * 9.6 / 4.9 * 0.55, facecolor=C_T, edgecolor="none"))
 ax.text(0.50, 0.755, "color 1, syllable [C1]", fontsize=9.5, color=INK, ha="center", va="center")
 ax.text(0.50, 0.66, "Probe on a double-change trial: both features are replaced", fontsize=10, color=INK, ha="center", va="center")
-cells = [("HH", "large", "large", C_H, "[far]"), ("HL", "large", "small", C_H, "[near]"), ("LH", "small", "large", C_L, "[far]"), ("LL", "small", "small", C_L, "[near]")]
+cells = [("HH", "high", "high", C_H, "[far]"), ("HL", "high", "low", C_H, "[near]"), ("LH", "low", "high", C_L, "[far]"), ("LL", "low", "low", C_L, "[near]")]
 for i, (name, cc, ss, colour, syl) in enumerate(cells):
     x = 0.04 + i * 0.235
     ax.add_patch(FancyBboxPatch((x, 0.07), 0.215, 0.52, boxstyle="round,pad=0,rounding_size=0.008", facecolor="white", edgecolor=RED if name == "HH" else BLUE, linewidth=1.0))
     ax.text(x + 0.1075, 0.535, name, fontsize=15, color=INK, ha="center", va="center")
     ax.add_patch(Rectangle((x + 0.0725, 0.385), 0.07, 0.07 * 9.6 / 4.9 * 0.55, facecolor=colour, edgecolor="none"))
     ax.text(x + 0.1075, 0.33, f"other color, syllable {syl}", fontsize=9.3, color=INK, ha="center", va="center")
-    ax.text(x + 0.1075, 0.235, f"color change: {cc}", fontsize=10, color=INK, ha="center", va="center")
-    ax.text(x + 0.1075, 0.165, f"sound change: {ss}", fontsize=10, color=INK, ha="center", va="center")
+    ax.text(x + 0.1075, 0.235, f"color: {cc} salience", fontsize=10, color=INK, ha="center", va="center")
+    ax.text(x + 0.1075, 0.165, f"sound: {ss} salience", fontsize=10, color=INK, ha="center", va="center")
     ax.text(x + 0.1075, 0.105, {"HH": "easiest to reject", "LL": "hardest to reject"}.get(name, "in between"), fontsize=9.3, color=GREY, ha="center", va="center")
 save(fig, "fig_four_cells")
 
