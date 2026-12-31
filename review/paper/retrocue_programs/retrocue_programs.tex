@@ -1,0 +1,207 @@
+% Retro-cue programs: an introduction. Written for the researcher as an overview of what was built on 2026-12-31
+% (DECISIONS 54 and 55): the GRT and the SFT program with a retro-cue, lab and online.
+% Every number is the one in the program now; the file and line of each is in a comment next to the sentence.
+% Figures: fig_grt_sequence, fig_grt_trial_types, fig_sft_sequence are made by make_figures.py in this folder.
+% 2026-12-31, on the researcher's word: the note starts at "The cue." and has no section on the two features of the cue,
+% on the online versions or on what has been checked (those are in DECISIONS 55 and online/grt_retrocue/README.md).
+\documentclass[12pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage[letterpaper,margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{enumitem}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{./}{../figures/}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.6em}
+\newcommand{\quoteitem}[1]{\textbf{#1}\ }
+\newcommand{\file}[1]{\texttt{\small #1}}
+
+\begin{document}
+
+\begin{center}
+{\LARGE Retro-cue programs: an introduction}
+\end{center}
+\vspace{1em}
+
+\quoteitem{The cue.} A gray shape at the center of the screen together with a short noise that has no speech
+in it. The shape and the kind of noise are the two features that the cue shares with exactly one studied item.
+The cue shows no color and plays no syllable, so it does not show the answer.
+
+\quoteitem{Valid.} The cue fits the item that is tested next.
+
+\quoteitem{Invalid.} The cue fits a different studied item.
+
+\quoteitem{No cue.} A fixation cross is shown for the same time and nothing is played.
+
+The three kinds are mixed 2 : 1 : 1.
+% CUE_MIX = {'valid': 2, 'invalid': 1, 'none': 1}  GRTv3_retrocue_EN.py:469 ; CUE_MIX = dict(valid=2, invalid=1, none=1)  SFT_WM_retrocue_EN.py:78
+The cue interval lasts 1~s in both programs and the test follows it at once.
+% CUE_DUR = 1.0  GRTv3_retrocue_EN.py:470 ; CUE_GAP = 0.0 :471 ; CUE_DUR = 1.0  SFT_WM_retrocue_EN.py:77
+
+\begin{align}
+\text{Retro-cue benefit} &= \text{accuracy (valid)} - \text{accuracy (no cue)} \\
+\text{Retro-cue cost} &= \text{accuracy (no cue)} - \text{accuracy (invalid)}
+\end{align}
+
+\section{GRT with a retro-cue}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig_grt_sequence.pdf}
+\caption{One trial of the GRT program, here with a valid cue. All four items (two colors crossed with two sound
+levels) are studied on every trial, one per corner, for 1~s each.
+% START = [0.3, 1.3, 2.3, 3.3]  GRTv3_retrocue_EN.py:1330 ; Fix_Dur = .3 :1322
+The four combinations of shape and kind of noise are dealt to the four items again on every trial, so that each
+trial has exactly one item of each combination.
+% item_feat = permutation(4) ; shape = f & 1 ; kind = f >> 1  GRTv3_retrocue_EN.py:1316-1318
+After the mask (0.3~s) a start circle appears. The participant presses the left mouse button on it and keeps it
+down. The cue interval then runs for 1~s, and the response screen follows.
+% MASK_DUR = 0.3  GRTv3_retrocue_EN.py:1020 ; the cue interval :1935, :2006
+The response screen shows the probe at the center and four empty frames at the study positions. The answer is
+the corner where the probed item was studied.}
+% opt_perm = quad_content  GRTv3_retrocue_EN.py:2083
+\label{fig:grtseq}
+\end{figure}
+
+The answer is a place, as in the no-cue program. The response screen no longer shows the four options with
+their colors and labels.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.94\textwidth]{fig_grt_trial_types.pdf}
+\caption{The three kinds of trial in the GRT program. They differ only in the cue interval. On an invalid trial
+the cued item differs from the probed item in color, in sound, or in both.}
+% cued_item = target_item ^ relation, relation 1 colour, 2 sound, 3 both  GRTv3_retrocue_EN.py:1942 (comment :465)
+\label{fig:grttypes}
+\end{figure}
+
+\quoteitem{Scoring.} A click on the corner of the probed item is \emph{correct}. On an invalid trial a click on
+the corner of the cued item is an \emph{intrusion}. Any other corner is \emph{other}.
+% outcome  GRTv3_retrocue_EN.py:2277-2283
+
+\quoteitem{Session.} The session has the parts of the no-cue program, in the same order.
+
+\begin{center}
+\begin{tabular}{llcl}
+\toprule
+Part & Trials & Cue & Feedback \\
+\midrule
+Mouse practice & 6 & none & correct corner framed \\
+Color calibration & 72 & none & correct corner framed \\
+Sound calibration & 72 & none & correct corner framed \\
+Practice & 15 (7 valid, 4 invalid, 4 no cue) & yes & correct corner framed \\
+Main & 576 in 4 blocks of 144 & yes & none \\
+\bottomrule
+\end{tabular}
+\end{center}
+% N_MOUSE_PRACTICE = 6  GRTv3_retrocue_EN.py:555 ; N_ADAPT_COL = 72 :515 ; N_ADAPT_SND = 72 :516 ; N_PRACTICE = 15 :523 (7 / 4 / 4 :564-570)
+% N_PER_CELL = 36 :485 ; BLOCK_SIZE = 144 :486 ; N_MAIN = 16 * N_PER_CELL :497
+
+The cue interval (1~s) is part of every trial of every part, so that the time between study and test is the
+same throughout. In the mouse practice and the two calibrations it always holds the fixation cross.
+% calibration and mouse practice plans are all 'none'  GRTv3_retrocue_EN.py:520, :581
+
+\quoteitem{Main trials.} A cell is one probed item at one serial position of the study list (4 items $\times$ 4
+positions = 16 cells).
+
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+ & Valid & Invalid & No cue \\
+\midrule
+Per cell, whole session & 18 & 9 & 9 \\
+Per block of 144 & 72 & 36 & 36 \\
+Whole session (576) & 288 & 144 & 144 \\
+\bottomrule
+\end{tabular}
+\end{center}
+% PER_CELL = N_PER_CELL * mix / 4 -> 18 / 9 / 9  GRTv3_retrocue_EN.py:489 ; the dealing into blocks :492-
+Every block holds 9 trials of every cell. The 9 invalid trials of a cell are 3 with a cued item that differs in
+color, 3 in sound and 3 in both.
+
+\quoteitem{The form of the probe.} A switch in the program decides how the probe is drawn. It is set to
+\emph{as studied} for the practice and the main blocks: the probe has the shape of the studied item and its
+sound is in that item's kind of noise. The other setting is \emph{neutral}: a diamond, and steady noise. The
+mouse practice and the calibrations always use the neutral form.
+% PROBE_FORM = 'as_studied'  GRTv3_retrocue_EN.py:481 ; PREMAIN_PROBE_FORM = 'neutral' :484 ; which one a trial uses :1949
+
+\section{SFT with a retro-cue}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig_sft_sequence.pdf}
+\caption{One set of the SFT program and one of its 16 probes, here with a valid cue. The study phase is the one
+of the original program: two colors and then two syllables, 1~s each.
+% study  SFT_WM_retrocue_EN.py:184-194
+What is new: the first color is drawn in the shape of pair 1 and the second in the shape of pair 2, and each
+syllable is mixed with the kind of noise of its pair. The two assignments are drawn for every set,
+independently of each other.
+% pair_features  SFT_WM_retrocue_EN.py:299-303
+Every probe is now preceded by the cue interval (1~s). The response rule is unchanged: Y if both the color and
+the syllable were studied, N if at least one is different, within 3~s of probe onset.}
+% probe_trial  SFT_WM_retrocue_EN.py:210 ; cue_interval :201-208 ; RESP_WINDOW = 3.0 :67
+\label{fig:sftseq}
+\end{figure}
+
+A probe is built from one of the two studied pairs. A valid cue is the shape and the noise of that pair. An
+invalid cue is the shape and the noise of the other pair. Shape and noise in one cue always come from the same
+pair.
+% cue_for  SFT_WM_retrocue_EN.py:320-326
+
+\quoteitem{Counts.} The design of the original program is kept: 6 blocks of 14 sets, 16 probes per set, after 2
+practice sets with feedback.
+% N_BLOCKS = 6  SFT_WM_retrocue_EN.py:63 ; SETS_PER_BLOCK = 14 :64 ; PROBES_PER_SET = 16 :65 ; N_PRACTICE_SETS = 2 :66
+The kind of cue is dealt separately within every probe condition, so that no cell of the factorial design gets
+more valid cues than another.
+% next_cue_type: one shuffled deck of 2 valid, 1 invalid, 1 none per condition name  SFT_WM_retrocue_EN.py:309-317
+
+\begin{center}
+\begin{tabular}{lcccc}
+\toprule
+Probe type & Per session & Valid & Invalid & No cue \\
+\midrule
+Same & 336 & 168 & 84 & 84 \\
+One changed, each of 4 kinds & 168 & 84 & 42 & 42 \\
+Both changed, each of 4 cells (HH, HL, LH, LL) & 84 & 42 & 21 & 21 \\
+\bottomrule
+\end{tabular}
+\end{center}
+% counted in a simulated session: tests/test_sft_retrocue_lab.py:106-116
+
+H is a change of high salience and L a change of low salience, set for each participant by the calibration.
+The calibration is the one of the original program, without a cue.
+% probe_trial with cue=None is the original's trial  SFT_WM_retrocue_EN.py:212
+
+The survivor interaction contrast needs the correct N response times of the four double-change cells. With the
+cue, each cell has 42 valid, 21 invalid and 21 no-cue probes instead of 84 probes of one kind.
+
+\quoteitem{The form of the probe.} The same switch as in the GRT program, set to \emph{as studied}: the probe's
+color is drawn in the shape of the probed pair and its syllable is in that pair's kind of noise.
+% PROBE_FORM = "as_studied"  SFT_WM_retrocue_EN.py:79 ; probe_form :329-333
+
+\section{Open decisions}
+
+These were built on defaults. The first is the important one.
+
+\begin{enumerate}[leftmargin=1.6em,itemsep=0.25em]
+\item \textbf{The cue can give the answer away.} In the GRT program the answer is a place, and the cue names an
+item by its shape and noise. A participant who remembers where each shape-and-noise combination was can answer
+a valid trial from the cue alone, without the probe's color or sound. With the probe drawn \emph{as studied},
+the probe's own shape and noise allow the same on every kind of trial. The \emph{neutral} probe form removes
+the second route, not the first. In the SFT program the answer is Y or N about color and syllable, so the cue
+does not give it away; there the open point is only whether the probe is drawn as studied or neutral.
+\item The proportions valid : invalid : no cue (2 : 1 : 1), and the resulting number of trials per cell.
+\item The length of the cue (1~s), no gap after it, and what fills the interval when there is no cue (a fixation
+cross).
+\item Whether the calibration should run without a cue, as it does now.
+\item The size of the circle and of the diamond, and the gray of the cue.
+\item The sentences that explain the hint to the participant.
+\item The online version of the GRT program runs the whole session (about 110 minutes, all four main blocks):
+whether that is wanted, or fewer blocks or two sessions.
+\end{enumerate}
+
+\end{document}

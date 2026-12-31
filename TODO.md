@@ -33,7 +33,7 @@
   - 等研究者：四個地方要不要一起改（實驗室與線上、有提示與沒有提示，各是分開的要求）。
 
 - [ ] **5. 線上 GRT：三個欄位沒有轉進 CSV**
-  - 在哪：頁面寫了 `psi_ties`（`online/grt_calib/experiment.js:651`）、`save_last_error`（`:656`）、`fs_gate_clicks`（`:721`）；轉檔的欄位清單沒有（`online/pavlovia_to_grt_calib_csv.py:50-77`）。原始檔裡有，沒有遺失。
+  - 在哪：頁面寫了 `psi_ties`（`online/grt_calib/experiment.js:651`）、`save_last_error`（`:656`）、`fs_gate_clicks`（`:721`）；轉檔的欄位清單沒有（`online/pavlovia_to_grt_calib_csv.py:57-84`）。原始檔裡有，沒有遺失。
   - 要做的：把三欄加進轉檔的清單，或確認不需要。
   - 等研究者：要不要加。
 

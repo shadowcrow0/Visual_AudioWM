@@ -99,7 +99,7 @@ class SNRStimulus:
     # 主要介面
     # ────────────────────────────────────────────────────────────
 
-    def make(self, snr_db, tag=None, seed=None):
+    def make(self, snr_db, tag=None, seed=None, kind='steady'):
         """即時混一個刺激,寫成 wav,回傳路徑。
 
         Parameters
@@ -121,14 +121,17 @@ class SNRStimulus:
 
         # 用 mix_components 而不是 mix_at_snr:兩個成分分開拿得到,就能量出
         # **這一個檔案**真正做出來的 SNR,而不是另外混一次去估。
+        # kind: 'steady' (the noise this class always made) or 'pulsing' (same spectrum, loudness going up and down;
+        # snr_audio.NOISE_KINDS, DECISIONS 55). Steady keeps its file name and its summary exactly as before.
         sr, sp, nz, lead = snr_audio.mix_components(
-            self.token, snr_db, np.random.default_rng(seed))
+            self.token, snr_db, np.random.default_rng(seed), kind)
         tail = int(round(snr_audio.NOISE_TAIL_MS * sr / 1000.0))
         seg = slice(lead, len(sp) - tail)
         realised = 20.0 * np.log10(_rms(sp[seg]) / _rms(nz[seg]))
 
         self.n_made += 1
-        name = f"{self.n_made:05d}_{'na' if tag is None else tag}_{snr_db:+.2f}dB.wav"
+        _k = '' if kind == 'steady' else '_' + kind
+        name = f"{self.n_made:05d}_{'na' if tag is None else tag}_{snr_db:+.2f}dB{_k}.wav"
         path = os.path.join(self.outdir, name)
         # write_wav 回傳縮放量:>0 表示峰值超過上限被壓下來過。等比縮放不會改變
         # SNR,但會改變呈現音量,所以還是記下來 —— 正常設定下不該發生。
@@ -143,10 +146,11 @@ class SNRStimulus:
             'realised_db': float(realised),
             'seed': seed,
             'token': self.token,
+            'kind': kind,
             'path': path,
             'peak_scale': float(scale),
             'ms': dt * 1000.0,
-            'summary': f"{self.token}|{snr_db:+.2f}dB|seed={seed}|{name}",
+            'summary': f"{self.token}|{snr_db:+.2f}dB|seed={seed}|{name}" + ('' if kind == 'steady' else f"|{kind}"),
         })
 
         self._written.append(path)
@@ -154,7 +158,27 @@ class SNRStimulus:
             self._prune()
         return path
 
-    def make_many(self, snr_db_list, tags=None):
+    def make_cue(self, kind, dur_s, tag='cue', seed=None):
+        """The retro-cue sound: `dur_s` seconds of noise of one kind WITHOUT speech (snr_audio.noise_alone), written as a
+        wav; returns the path. Logged like a stimulus (snr_db and realised_db are None: there is no speech in it)."""
+        t0 = time.perf_counter()
+        seed = int(snr_audio.new_seed() if seed is None else seed)
+        sr, y = snr_audio.noise_alone(kind, dur_s, np.random.default_rng(seed))
+        self.n_made += 1
+        name = f"{self.n_made:05d}_{tag}_{kind}_noise.wav"
+        path = os.path.join(self.outdir, name)
+        scale = snr_audio.write_wav(path, sr, y)
+        dt = time.perf_counter() - t0
+        self._t_total += dt
+        self._log.append({'n': self.n_made, 'tag': tag, 'snr_db': None, 'realised_db': None, 'seed': seed,
+                          'token': None, 'kind': kind, 'path': path, 'peak_scale': float(scale), 'ms': dt * 1000.0,
+                          'summary': f"noise_alone|{kind}|{dur_s:g}s|seed={seed}|{name}"})
+        self._written.append(path)
+        if not self.keep_wavs:
+            self._prune()
+        return path
+
+    def make_many(self, snr_db_list, tags=None, kinds=None):
         """一次做好幾個,回傳路徑 list。順序與輸入一致。
 
         同一個 dB 出現兩次也沒關係:每次都抽新種子,兩個檔案的噪音必然不同。
@@ -162,7 +186,10 @@ class SNRStimulus:
         tags = [None] * len(snr_db_list) if tags is None else list(tags)
         if len(tags) != len(snr_db_list):
             raise ValueError("tags 的長度要跟 snr_db_list 一樣")
-        return [self.make(db, tag=t) for db, t in zip(snr_db_list, tags)]
+        kinds = ['steady'] * len(snr_db_list) if kinds is None else list(kinds)
+        if len(kinds) != len(snr_db_list):
+            raise ValueError("kinds must be as long as snr_db_list")
+        return [self.make(db, tag=t, kind=k) for db, t, k in zip(snr_db_list, tags, kinds)]
 
     def drain_log(self):
         """取走並清空還沒讀過的紀錄。每個試次結束時呼叫一次,寫進資料檔。"""
@@ -197,14 +224,14 @@ class SNRStimulus:
                 pass
 
     @staticmethod
-    def rebuild(seed, snr_db, token='bi'):
+    def rebuild(seed, snr_db, token='bi', kind='steady'):
         """從紀錄裡的 (seed, snr_db) 位元重建某個刺激,回傳 (sr, waveform)。
 
         double-pass 一致性(同一段噪音重播,看反應一不一致 -> 分離知覺雜訊與
         決策雜訊)與反向相關(哪些頻譜時間區域驅動了反應)這兩條分析靠它。
         """
         return snr_audio.mix_at_snr(token, float(snr_db),
-                                    np.random.default_rng(int(seed)))
+                                    np.random.default_rng(int(seed)), kind)
 
 
 # ──────────────────────────────────────────────────────────────

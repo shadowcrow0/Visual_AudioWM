@@ -102,6 +102,10 @@ LEVELS_PER_BUNDLE = 5           # 5 magnitudes x 2 signs x 6 samples = 60 files,
 # build with other values; for grt_calib they are what the code had written out.
 IMAGES = {"box": "box.png"}     # pictures the page shows: the box on the response screen (the picture of the four keys is not shown online since version 3)
 FB_FRAMED = "The correct option is framed."      # the feedback line, checked to be in the lab source
+# A hook for online/make_grt_retrocue_stimuli.py (the retro-cue page mixes two kinds of noise and plays a noise without
+# speech as the cue): f(make, mixer, levels, fixed, ns) -> (entries added to the plan's "sound", bundle groups added).
+# None for grt_calib and grt_nocue: their plans and files come out as before.
+EXTRA_SOUNDS = None
 
 # Names taken from the lab program, in the order they are defined there.
 CONSTANTS = ["REL_NAME", "N_ADAPT_COL", "N_ADAPT_SND", "N_ADAPT", "FEEDBACK_PRE_MAIN", "FEEDBACK_SEC",
@@ -440,8 +444,8 @@ def main():
     tmp = tempfile.mkdtemp(prefix="grt_calib_snd_")
     mixer = SNRStimulus(outdir=tmp, token=C["SND_TOKEN"])
 
-    def make(db, seed, name):
-        path = mixer.make(db, tag="x", seed=seed)
+    def make(db, seed, name, kind="steady"):
+        path = mixer.make(db, tag="x", seed=seed, kind=kind)
         row = mixer.drain_log()[0]
         shutil.move(path, os.path.join(STIM, name))
         return dict(file=name, db=float(db), seed=str(seed), realised_db=round(row["realised_db"], 9), peak_scale=round(row["peak_scale"], 6))
@@ -456,6 +460,7 @@ def main():
                 lv[key].append(make(sign * m, sft_noise.seed_for(DESIGN, "snd", j, key, n), level_name(j, sign, n)))
         levels.append(lv)
     fixed = [make(C["ADAPT_FIX_SNR"], sft_noise.seed_for(DESIGN, "fix", n), f"fix_{n:02d}.wav") for n in range(1, N_FIXED + 1)]
+    extra_sound, extra_groups = EXTRA_SOUNDS(make, mixer, levels, fixed, ns) if EXTRA_SOUNDS else ({}, {})
     shutil.rmtree(tmp, ignore_errors=True)
 
     # ---- audio masks, by the lab's own make_mask_noise ----
@@ -481,13 +486,14 @@ def main():
         del groups["img"]
     for b in range(0, half, LEVELS_PER_BUNDLE):
         groups[f"s{b // LEVELS_PER_BUNDLE}"] = [s["file"] for lv in levels[b:b + LEVELS_PER_BUNDLE] for key in ("hi", "lo") for s in lv[key]]
+    groups.update(extra_groups)
 
     cond = dict(
         design=DESIGN, version=VERSION, built=BUILT, plan_seed=PLAN_SEED,
         built_from={os.path.relpath(p, ROOT): sha256(p) for p in (LAB_SCRIPT, os.path.join(ROOT, "AGRT.py"), os.path.join(ROOT, "snr_audio.py"),
                                                                   os.path.join(ROOT, "snr_runtime.py"), LUT_JSON, os.path.join(ROOT, snr_audio_token(C["SND_TOKEN"])))},
         sound=dict(token=C["SND_TOKEN"], n_per_level=N_PER_LEVEL, levels=levels, fixed=dict(db=C["ADAPT_FIX_SNR"], samples=fixed),
-                   mask=dict(db=C["MASK_NOISE_DB"], ref_rms=float(ns["MASK_REF_RMS"]), sr=int(ns["MASK_SR"]), samples=masks)),
+                   mask=dict(db=C["MASK_NOISE_DB"], ref_rms=float(ns["MASK_REF_RMS"]), sr=int(ns["MASK_SR"]), samples=masks), **extra_sound),
         images=images,
         headphone_check=hp, bundle_groups=groups, **static)
     with open(os.path.join(OUT, "conditions.json"), "w", encoding="utf-8") as f:

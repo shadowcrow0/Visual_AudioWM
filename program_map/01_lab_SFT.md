@@ -471,7 +471,7 @@ psi  = 0.2
 | `data/{SUBJ}_simple_calib.json` | `json.dump`（`SFT_WM_nochange_EN.py:453-454`） | 兩段校準都做完後一次 | `info`、`colour`、`audio` |
 | `data/{SUBJ}_simple_main.csv` | `write_csv`（`SFT_WM_nochange_EN.py:443`） | 每個探測後整檔重寫 | 1.11 的欄位；練習和正式都在 |
 | `data/{SUBJ}_SFT_WM_{日期}.csv` / `.psydat` / `.log` | `thisExp`（`SFT_WM_nochange_EN.py:87-90`、`SFT_WM_nochange_EN.py:470-472`） | 每題 `record`，結束時存檔 | 暖身、校準、練習、正式全部，靠 `phase` 欄分辨；只有真人路徑有 |
-| `data/{SUBJ}_snr/{種子}_{原檔名}` | `NoiseMixer.render`（`sft_noise.py:130-135`） | 每個聲音要播之前 | 加了噪音的聲音檔；只有真人路徑、而且 `SND_SNR_DB` 不是 `None` 時才有（`SFT_WM_nochange_EN.py:91`、`SFT_WM_nochange_EN.py:178`） |
+| `data/{SUBJ}_snr/{種子}_{原檔名}` | `NoiseMixer.render`（`sft_noise.py:147-160`） | 每個聲音要播之前 | 加了噪音的聲音檔；只有真人路徑、而且 `SND_SNR_DB` 不是 `None` 時才有（`SFT_WM_nochange_EN.py:91`、`SFT_WM_nochange_EN.py:178`） |
 
 ---
 
@@ -666,7 +666,7 @@ H 點（high） = logistic = 0.9 的 x  = midpoint + logit(0.9) ÷ slope
 | `_WAV_CACHE` | `{}` | 讀過的聲音檔留著，不重讀 | `sft_noise.py:38` |
 | `_LTAS_CACHE` | `None` | 算過的平均頻譜留著 | `sft_noise.py:39` |
 
-用到的 `snr_audio` 內容：`ONSET_THRESH_DB = -40.0`（`snr_audio.py:51`）、`OUTPUT_RMS = 0.05`（`snr_audio.py:52`）、`PEAK_LIMIT = 0.95`（`snr_audio.py:61`）、`_rms`（均方根，代表音量；`snr_audio.py:68`）、`_read_wav`（只收 16 位元單聲道；`snr_audio.py:72-81`）、`write_wav`（寫 16 位元檔，峰值超過 `PEAK_LIMIT` 會等比縮小；`snr_audio.py:84-91`）。
+用到的 `snr_audio` 內容：`ONSET_THRESH_DB = -40.0`（`snr_audio.py:51`）、`OUTPUT_RMS = 0.05`（`snr_audio.py:52`）、`PEAK_LIMIT = 0.95`（`snr_audio.py:61`）、`_rms`（均方根，代表音量；`snr_audio.py:76`）、`_read_wav`（只收 16 位元單聲道；`snr_audio.py:80-89`）、`write_wav`（寫 16 位元檔，峰值超過 `PEAK_LIMIT` 會等比縮小；`snr_audio.py:92-99`）。
 
 ### 3.2 函式
 
@@ -681,35 +681,35 @@ H 點（high） = logistic = 0.9 的 x  = midpoint + logit(0.9) ÷ slope
   - 找不到任何語音檔：丟 `FileNotFoundError`（`sft_noise.py:65-66`）。
   - 外層迴圈每個檔（`sft_noise.py:70`）：取語音有聲的那一段（`sft_noise.py:71-72`）。內層迴圈每次前進半段（`sft_noise.py:74`）：加窗、做頻譜、內插到共用的格子上、累加（`sft_noise.py:75-76`）。窗和格子（0–8000 Hz，513 點）在迴圈前定義（`sft_noise.py:67-68`）。內插是因為各檔取樣率不同（`sft_noise.py:60-61`）。
   - 最後除以段數（`sft_noise.py:77`）。
-- `_shaped_noise(n, sr, rng)`（`sft_noise.py:81-85`）：抽 `n` 個白噪音樣本（`sft_noise.py:83`）；在頻率上乘以平均頻譜，讓噪音的音色像語音（`sft_noise.py:84`）；除以自己的均方根，音量變成 1（`sft_noise.py:85`）。
-- `mix_components(wav_rel, snr_db, seed)`（`sft_noise.py:88-101`）：
+- `_shaped_noise(n, sr, rng)`（`sft_noise.py:81-86`）：抽 `n` 個白噪音樣本（`sft_noise.py:83`）；在頻率上乘以平均頻譜，讓噪音的音色像語音（`sft_noise.py:84`）；除以自己的均方根，音量變成 1（`sft_noise.py:86`）。
+- `mix_components(wav_rel, snr_db, seed)`（`sft_noise.py:89-102`）：
   - 回傳 `(取樣率, 語音, 噪音, 語音所在的區段)`；語音和噪音相加就是成品。
   - 步驟：
-    1. 讀檔（`sft_noise.py:91`）。
-    2. 前導和尾巴換算成樣本數，總長 = 前導 + 語音檔 + 尾巴（`sft_noise.py:92-94`）。
-    3. 用 `seed` 建亂數，做一段總長的噪音（`sft_noise.py:95`）。
-    4. `span`：語音有聲段在總長裡的位置（`sft_noise.py:96`）。
-    5. 調整噪音大小，讓「語音有聲段的音量 ÷ 同一區段噪音的音量」剛好是指定的 SNR（`sft_noise.py:97`）。
-    6. 語音放進全零的陣列裡，位置在前導之後（`sft_noise.py:98-99`）。
-    7. 整體增益：讓語音加噪音的音量等於 `OUTPUT_RMS`（`sft_noise.py:100`），所以不同題的響度一樣。
-    8. 回傳乘過增益的語音和噪音（`sft_noise.py:101`）。
+    1. 讀檔（`sft_noise.py:92`）。
+    2. 前導和尾巴換算成樣本數，總長 = 前導 + 語音檔 + 尾巴（`sft_noise.py:93-95`）。
+    3. 用 `seed` 建亂數，做一段總長的噪音（`sft_noise.py:96`）。
+    4. `span`：語音有聲段在總長裡的位置（`sft_noise.py:97`）。
+    5. 調整噪音大小，讓「語音有聲段的音量 ÷ 同一區段噪音的音量」剛好是指定的 SNR（`sft_noise.py:98`）。
+    6. 語音放進全零的陣列裡，位置在前導之後（`sft_noise.py:99-100`）。
+    7. 整體增益：讓語音加噪音的音量等於 `OUTPUT_RMS`（`sft_noise.py:101`），所以不同題的響度一樣。
+    8. 回傳乘過增益的語音和噪音（`sft_noise.py:102`）。
 
 ```
 噪音倍率 = ( rms(語音有聲段) ÷ 10^(SNR ÷ 20) ) ÷ rms(噪音在同一區段)
 整體增益 = OUTPUT_RMS ÷ rms(語音 + 噪音)
 ```
 
-- `mix(wav_rel, snr_db, seed)`（`sft_noise.py:104-106`）：回 `(取樣率, 語音 + 噪音)`。
-- `realised_snr(...)`（`sft_noise.py:109-111`）：回成品實際的 SNR（dB），檢查用。
-- `rebuild(wav_rel, snr_db, seed, path)`（`sft_noise.py:114-118`）：混好寫成檔，回路徑。同一個檔、同一個 dB、同一個種子會得到一模一樣的內容（`sft_noise.py:115`）。
-- 類別 `NoiseMixer`（`sft_noise.py:121-135`）：
-  - `__init__(outdir, snr_db)`：記下資料夾和 SNR，`self.log = []`，建資料夾（`sft_noise.py:124-128`）。
-  - `render(wav_rel, seed)`（`sft_noise.py:130-135`）：
-    1. 輸出路徑 = `outdir/{種子}_{原檔名}`（`sft_noise.py:131`）。
-    2. 檔案不存在才 `rebuild`（`sft_noise.py:132-133`）。
-    3. 在 `self.log` 記一筆 `(原檔, SNR, 種子, 路徑)`（`sft_noise.py:134`）。
-    4. 回路徑（`sft_noise.py:135`）。
-- `validate()`（`sft_noise.py:138-158`）：自我檢查，單獨執行這個檔時才跑（`sft_noise.py:161-162`）。檢查種子固定而且學習和探測不同（`sft_noise.py:143-144`）、三個 SNR 的實際值誤差小於 0.05 dB（`sft_noise.py:145-147`）、同種子結果相同而不同種子不同（`sft_noise.py:148-149`）、長度不到 1 秒且峰值不超過上限（`sft_noise.py:150`）、`rebuild` 和 `render` 寫出的檔一樣（`sft_noise.py:151-154`）、最長的成品不到 1 秒（`sft_noise.py:155-156`）。
+- `mix(wav_rel, snr_db, seed)`（`sft_noise.py:105-107`）：回 `(取樣率, 語音 + 噪音)`。
+- `realised_snr(...)`（`sft_noise.py:110-112`）：回成品實際的 SNR（dB），檢查用。
+- `rebuild(wav_rel, snr_db, seed, path)`（`sft_noise.py:115-119`）：混好寫成檔，回路徑。同一個檔、同一個 dB、同一個種子會得到一模一樣的內容（`sft_noise.py:116`）。
+- 類別 `NoiseMixer`（`sft_noise.py:138-160`）：
+  - `__init__(outdir, snr_db)`：記下資料夾和 SNR，`self.log = []`，建資料夾（`sft_noise.py:141-145`）。
+  - `render(wav_rel, seed)`（`sft_noise.py:147-160`）：
+    1. 輸出路徑 = `outdir/{種子}_{原檔名}`（`sft_noise.py:148`）。
+    2. 檔案不存在才 `rebuild`（`sft_noise.py:150-151`）。
+    3. 在 `self.log` 記一筆 `(原檔, SNR, 種子, 路徑)`（`sft_noise.py:152`）。
+    4. 回路徑（`sft_noise.py:160`）。
+- `validate()`（`sft_noise.py:163-183`）：自我檢查，單獨執行這個檔時才跑（`sft_noise.py:186-187`）。檢查種子固定而且學習和探測不同（`sft_noise.py:168-169`）、三個 SNR 的實際值誤差小於 0.05 dB（`sft_noise.py:170-172`）、同種子結果相同而不同種子不同（`sft_noise.py:173-174`）、長度不到 1 秒且峰值不超過上限（`sft_noise.py:175`）、`rebuild` 和 `render` 寫出的檔一樣（`sft_noise.py:176-179`）、最長的成品不到 1 秒（`sft_noise.py:180-181`）。
 
 ### 3.3 實驗程式怎麼用它
 
@@ -760,7 +760,7 @@ H 點（high） = logistic = 0.9 的 x  = midpoint + logit(0.9) ÷ slope
 8. 聲音校準時 `fixed_cols` 已經把四格都填好（`SFT_WM_nochange_EN.py:322-326`），所以 `SFT_WM_nochange_EN.py:285-287` 的 `else` 在 `OTHER_TARGETS_CHANGE = False` 時走不到（推論）。
 9. `probe_trial` 的時鐘在 `SFT_WM_nochange_EN.py:144` 歸零，之後才設定並播聲音（`SFT_WM_nochange_EN.py:145-146`）、才第一次畫出探測並翻頁（`SFT_WM_nochange_EN.py:149-150`）。所以反應時間的零點比探測真正出現在螢幕上早一點（推論；差多少沒有量）。
 10. `--quick` 的效果沒有限定在 `--robot` 底下（`SFT_WM_nochange_EN.py:53-55`）；檔頭只寫了 `--robot --quick` 的用法（`SFT_WM_nochange_EN.py:8`）。
-11. `NoiseMixer` 每次 `render` 都往 `self.log` 加一筆（`sft_noise.py:134`）；實驗程式只用了 `MIX.render` 的回傳值（`SFT_WM_nochange_EN.py:218`），沒有讀這份紀錄（這次用 `grep` 查的）。
+11. `NoiseMixer` 每次 `render` 都往 `self.log` 加一筆（`sft_noise.py:152`）；實驗程式只用了 `MIX.render` 的回傳值（`SFT_WM_nochange_EN.py:218`），沒有讀這份紀錄（這次用 `grep` 查的）。
 12. `adaptive_vawm_EN.py` 開頭的說明寫校準用 `LNRMCalibrator` 或 `PsiCalibrator`，校準結果再產生 `stimuli/block1..6.csv`（`adaptive_vawm_EN.py:2`）。實驗程式沒有匯入這兩個校準器，也沒有匯入 `write_blocks`（`SFT_WM_nochange_EN.py:59-62`）。
 13. `H_TARG_DEFAULT` / `L_TARG_DEFAULT` 的註解寫它們「recorded in the json」（`adaptive_vawm_EN.py:111-112`）。會把目標值寫進結果的是 `make_result` 的 `p_high` / `p_low`（`adaptive_vawm_EN.py:396`）；實驗程式自己組的結果裡沒有這兩個鍵（`SFT_WM_nochange_EN.py:357-360`）。
 14. `delta_e` 和 `random_lab` 的說明文字引用 `colorpool.py` 的行號（`adaptive_vawm_EN.py:165`、`adaptive_vawm_EN.py:171`）；`colorpool.py` 只在 `archive/` 裡找到（這次用 `find` 查的）。

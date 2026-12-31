@@ -43,7 +43,14 @@ import mouse_measures  # noqa: E402   (the trajectory measures: the lab program 
 # The two online GRT projects (DECISIONS 46): the page writes its `design` into every row, and that picks the plan, the lab
 # program the session is replayed with, the lab expName and the output name. A grt_nocue file has one more column, `procedure`.
 DESIGNS = {"grt_calib": dict(exp_name="GRTv3_ada", lab="GRTv3_ada_EN.py", suffix="_grt_calib_online", extra_cols=[]),
-           "grt_nocue": dict(exp_name="GRTv3_nocue", lab="GRTv3_nocue_EN.py", suffix="_grt_nocue_online", extra_cols=["procedure"])}
+           "grt_nocue": dict(exp_name="GRTv3_nocue", lab="GRTv3_nocue_EN.py", suffix="_grt_nocue_online", extra_cols=["procedure"]),
+           # The retro-cue project (DECISIONS 55): the columns of GRTv3_retrocue_EN.py's design (kind of trial, the items' shapes and
+           # kinds of noise, the cue, the probe's form), the main block's number, and the two SNR levels the page played after the
+           # calibration (the pre-mixed levels nearest to final_snr_hi / final_snr_lo).
+           "grt_retrocue": dict(exp_name="GRTv3_retrocue", lab="GRTv3_retrocue_EN.py", suffix="_grt_retrocue_online",
+                                extra_cols=["procedure", "block", "cue_type", "item_shape", "item_kind", "cue_shape", "cue_kind", "cue_noise", "cue_file", "cue_seed",
+                                            "cue_dur", "cue_gap", "cue_dur_measured", "probe_form", "probe_shape", "probe_kind", "main_snr_hi", "main_snr_lo"])}
+BUILD = {"grt_nocue": "make_grt_nocue_stimuli", "grt_retrocue": "make_grt_retrocue_stimuli"}   # the generator whose configured() reads that project's lab program
 PLAN = os.path.join(HERE, "grt_calib", "conditions.json")        # grt_calib's plan; convert() reads the plan of the file's own design
 SLOTS = ["UR", "UL", "BL", "BR"]                                  # the lab's NAMES, the order of POS
 MT_COLS = [k if k.startswith("mt_") else "mt_" + k for k in mouse_measures.columns({s_: None for s_ in SLOTS})]
@@ -94,6 +101,10 @@ def plan_index(plan):
     out = {s["file"]: s for lv in S["levels"] for key in ("hi", "lo") for s in lv[key]}
     out.update({s["file"]: s for s in S["fixed"]["samples"]})
     out.update({s["file"]: s for s in S["mask"]["samples"]})
+    if "pulsing" in S:                                     # grt_retrocue: every level again in pulsing noise, and the cue noises (no speech)
+        out.update({s["file"]: s for lv in S["pulsing"]["levels"] for key in ("hi", "lo") for s in lv[key]})
+        out.update({s["file"]: s for s in S["pulsing"]["fixed"]})
+        out.update({s["file"]: s for k in S["kinds"] for s in S["cue"]["samples"][k]})
     return out
 
 
@@ -101,9 +112,9 @@ def replay(rows, finals, design="grt_calib"):
     """Run the recorded session through the lab's AGRT.py. Returns (summary dict, the two posteriors)."""
     import numpy as np
     import make_grt_calib_stimuli as G
-    if design == "grt_nocue":                              # the AGRTHandler call is rebuilt from that project's own lab program
-        import make_grt_nocue_stimuli as N
-        with N.configured():
+    if design in BUILD:                                    # the AGRTHandler call is rebuilt from that project's own lab program
+        import importlib
+        with importlib.import_module(BUILD[design]).configured():
             ns = G.lab_namespace(psi=True)
     else:
         ns = G.lab_namespace(psi=True)
@@ -205,7 +216,8 @@ def convert(path, new_id=None, force=False, do_replay=True, outdir=None, plot_pa
 
     def summary(file):
         s = files[file]
-        return f"{plan['sound']['token']}|{s['db']:+.2f}dB|seed={s['seed']}|{file}"            # the form of snr_runtime.py:149
+        return (f"{plan['sound']['token']}|{s['db']:+.2f}dB|seed={s['seed']}|{file}"           # the form of snr_runtime.py (SNRStimulus.make, 'summary')
+                + ("" if s.get("kind", "steady") == "steady" else f"|{s['kind']}"))
 
     out, bad, bad_init = [], [], []
     targets = dict(zip(SLOTS, [tuple(c) for c in P]))             # option centres in degrees
@@ -219,17 +231,26 @@ def convert(path, new_id=None, force=False, do_replay=True, outdir=None, plot_pa
         m = files.get(r["mask_file"])
         if m is None or str(m["seed"]) != r["mask_noise_seed"]:
             bad.append(f"trial_i {r['trial_i']} mask: {r['mask_file']} seed {r['mask_noise_seed']}")
+        if val(r.get("cue_file")) is not None:                                                # grt_retrocue: the cue's noise
+            c = files.get(r["cue_file"])
+            if c is None or str(c["seed"]) != r["cue_seed"] or c["kind"] != r["cue_kind"]:
+                bad.append(f"trial_i {r['trial_i']} cue: {r['cue_file']} seed {r['cue_seed']} kind {r['cue_kind']}")
         pos = lambda q: str((P[q][0], P[q][1]))
         row = {k: val(r.get(k)) for k in LAB_COLS + ONLINE_COLS + D["extra_cols"]}
         row.update(participant=pid, expName=D["exp_name"], source=source,
                    is_practice=pybool(r["is_practice"]), mask_visual=pybool(r["mask_visual"]), mask_audio=pybool(r["mask_audio"]), is_correct=pybool(r["is_correct"]),
                    quad_content=pylist(r["quad_content"]), time_perm=pylist(r["time_perm"]), opt_perm=pylist(r["opt_perm"]),
                    rt=None if val(r["rt"]) is None else float(r["rt"]) / 1000.0,              # the lab writes seconds
-                   cue_audi=r["probe_file"], POS_cue=pos(int(r["cue_idx"])), target_pos=pos(int(r["target_quad"])),
+                   cue_audi=r["probe_file"], POS_cue=None if val(r["cue_idx"]) is None else pos(int(r["cue_idx"])), target_pos=pos(int(r["target_quad"])),
                    snd_probe=summary(r["probe_file"]),
                    snd_mask=None if m is None else f"ssn|{m['db']:+.2f}dB|seed={m['seed']}|{r['mask_file']}|scale={m['scale']:.3f}")   # GRTv3_ada_EN.py:958
         for i in range(4):
             row[f"snd_item{i}"] = summary(r[f"item{i}_file"]) if r[f"item{i}_file"] in files else None
+        if design == "grt_retrocue":
+            c = files.get(r["cue_file"]) if val(r.get("cue_file")) is not None else None
+            row.update(item_shape=pylist(r["item_shape"]), item_kind=pylist(r["item_kind"]),
+                       cue_noise=None if c is None else f"noise_alone|{c['kind']}|{c['dur']:g}s|seed={c['seed']}|{r['cue_file']}",   # the form of SNRStimulus.make_cue
+                       cue_dur_measured=None if val(r.get("cue_dur_measured_ms")) is None else float(r["cue_dur_measured_ms"]) / 1000.0)   # the lab writes seconds
         # ---- the mouse trajectory: pixels and ms on the page -> degrees and seconds, then the lab's measures ----
         ppd = float(r["px_per_deg"])
         mx, my, mt = (json.loads(r[k]) for k in ("mt_x", "mt_y", "mt_t"))
@@ -256,8 +277,9 @@ def convert(path, new_id=None, force=False, do_replay=True, outdir=None, plot_pa
         raise SystemExit(f"{path}: the start of the movement differs between the page and mouse_measures on {len(bad_init)} trials (first: {bad_init[0]})")
 
     last = wm[-1]
-    finals = {k: last[k] for k in ("psi_col_alpha", "psi_col_beta", "psi_snd_alpha", "psi_snd_beta", "final_colour_arc_lo", "final_colour_arc_hi", "final_snr_hi", "final_snr_lo")
-              if val(last.get(k)) is not None}
+    last_cal = ([r for r in wm if r["phase"] == "adapt_snd"] or [last])[-1]                   # the estimates are written with the last calibration trial
+    finals = {k: last_cal[k] for k in ("psi_col_alpha", "psi_col_beta", "psi_snd_alpha", "psi_snd_beta", "final_colour_arc_lo", "final_colour_arc_hi", "final_snr_hi", "final_snr_lo")
+              if val(last_cal.get(k)) is not None}
     rep, post = None, None
     if do_replay:
         try:
@@ -291,13 +313,47 @@ def convert(path, new_id=None, force=False, do_replay=True, outdir=None, plot_pa
                     correct=sum(r["is_correct"] == "True" for r in b), median_rt=med([r["rt"] for r in ans]),
                     distinct_levels=len({abs(float(r["adapt_x"])) for r in b}), psi_alpha=fl(b[-1]["psi_alpha"]), psi_beta=fl(b[-1]["psi_beta"]))
 
+    def memory_summary():
+        """grt_retrocue: the practice and the main blocks. Per kind of trial: how many, and how they were scored;
+        accuracy over the trials that were not void; benefit = acc(valid) - acc(none), cost = acc(none) - acc(invalid)."""
+        res = {}
+        for ph in ("practice", "main"):
+            b = block(ph)
+            if not b:
+                res[ph] = None
+                continue
+            by = {}
+            for ty in ("valid", "invalid", "none"):
+                t = [r for r in b if r["cue_type"] == ty]
+                cnt = {o: sum(r["outcome"] == o for r in t) for o in ("correct", "intrusion", "other", "noresp", "void")}
+                n_ok = len(t) - cnt["void"]
+                by[ty] = dict(n_trials=len(t), **cnt, accuracy=None if n_ok == 0 else cnt["correct"] / n_ok)
+            acc = {ty: by[ty]["accuracy"] for ty in by}
+            res[ph] = dict(n_trials=len(b), by_cue_type=by, median_rt=med([r["rt"] for r in b if r["rt"] is not None]),
+                           hold_broken_trials=sum(int(float(r["hold_ok"])) == 0 for r in b),
+                           benefit=None if None in (acc["valid"], acc["none"]) else acc["valid"] - acc["none"],
+                           cost=None if None in (acc["none"], acc["invalid"]) else acc["none"] - acc["invalid"])
+        return res
+
     is_test = any(val(first.get(k)) is not None for k in ("test_maxtrials", "test_speed"))
     complete = len(block("adapt_col")) == C["N_ADAPT_COL"] and len(block("adapt_snd")) == C["N_ADAPT_SND"]
+    memory = None
+    if design == "grt_retrocue":
+        memory = memory_summary()
+        complete = complete and len(block("practice")) == plan["practice_wm"]["n"] and len(block("main")) == plan["main"]["blocks"] * plan["main"]["block_size"]
+        # the levels played after the calibration must be the grid levels nearest to the estimates
+        x = plan["psi"]["sound"]["x"]
+        for r in block("practice") + block("main"):
+            want = [min(x, key=lambda v: abs(v - float(finals[k]))) for k in ("final_snr_hi", "final_snr_lo")]
+            if [float(r["snr_hi"]), float(r["snr_lo"])] != want:
+                raise SystemExit(f"{path}: trial_i {r['trial_i']} played SNR {r['snr_hi']} / {r['snr_lo']}; the grid levels nearest to the estimates are {want}")
     fnum = lambda k: None if k not in finals else float(finals[k])
     summ = dict(participant=pid, design=design, version=plan["version"], built=plan["built"], source=source, source_file=os.path.basename(path),
                 id_in_file=first["participant"], id_source=val(first.get("id_source")), order_seed=val(first.get("order_seed")),
                 complete=complete, test_run=is_test, test_maxtrials=val(first.get("test_maxtrials")), test_speed=val(first.get("test_speed")),
                 practice_mouse=block_summary("practice_mouse"), colour=block_summary("adapt_col"), sound=block_summary("adapt_snd"),
+                **({} if memory is None else dict(practice=memory["practice"], main=memory["main"],
+                                                  main_snr_played=dict(hi=val(last_cal.get("main_snr_hi")), lo=val(last_cal.get("main_snr_lo"))))),
                 # what kind of file this is: the complete one (sent by Pavlovia's plugin at the end, or downloaded) or the per-trial
                 # one (<...>_trials.csv, replaced after every trial: all that exists when a session was not finished)
                 file_kind="per-trial upload" if os.path.basename(path).endswith("_trials.csv") else "complete file",
@@ -337,7 +393,8 @@ def convert(path, new_id=None, force=False, do_replay=True, outdir=None, plot_pa
     if plot_path:
         plot(out, summ, plot_path, truth)
     rel = os.path.relpath(base, ROOT) if base.startswith(ROOT) else base
-    print(f"{pid}: {len(block('practice_mouse'))} practice + {len(block('adapt_col'))} colour + {len(block('adapt_snd'))} sound trials ({source}, {summ['file_kind']})"
+    print(f"{pid}: {len(block('practice_mouse'))} practice + {len(block('adapt_col'))} colour + {len(block('adapt_snd'))} sound trials"
+          + (f" + {len(block('practice'))} practice with the cue + {len(block('main'))} main trials" if memory else "") + f" ({source}, {summ['file_kind']})"
           + ("" if complete else "  ** NOT a complete session **") + ("  ** TEST RUN (maxtrials / speed) **" if is_test else ""))
     for name, key in (("colour", "colour"), ("sound", "sound")):
         b = summ[key]
@@ -349,11 +406,18 @@ def convert(path, new_id=None, force=False, do_replay=True, outdir=None, plot_pa
                   f"button let go before the options {mo['hold_broken_trials']}, before reaching an option {mo['let_go_before_an_option']}; "
                   f"release to confirming click {f3(mo['median_release_to_click_s'])} s; "
                   # hold_wait_ms: grt_calib = how much later than its schedule the cue item came; grt_nocue = start circle shown -> button held
-                  + (f"circle held more than 50 ms after it came on {mo['cue_item_delayed_trials']}; " if design == "grt_nocue" else f"cue item delayed {mo['cue_item_delayed_trials']}; ")
+                  + (f"circle held more than 50 ms after it came on {mo['cue_item_delayed_trials']}; " if design in BUILD else f"cue item delayed {mo['cue_item_delayed_trials']}; ")
                   + f"{f3(mo['median_samples_per_s'])} samples/s")
     if finals:
         print(f"  levels for the main task: colour arc {fnum('final_colour_arc_lo'):+.2f} / {fnum('final_colour_arc_hi'):+.2f} dE00"
               + (f" ({summ['final_colour_hex'][0]}, {summ['final_colour_hex'][1]})" if rep else "") + f";  SNR hi {fnum('final_snr_hi'):+.2f} / lo {fnum('final_snr_lo'):+.2f} dB")
+    for ph in ("practice", "main") if memory else ():
+        m = memory[ph]
+        if m:
+            pc = lambda v: "-" if v is None else f"{100 * v:.0f}%"                           # noqa: E731
+            print(f"  {ph}: " + ";  ".join(f"{ty} {c['correct']}/{c['n_trials']} correct" + (f" ({c['intrusion']} at the cued corner)" if ty == "invalid" else "")
+                                            for ty, c in m["by_cue_type"].items())
+                  + f";  benefit {pc(m['benefit'])}, cost {pc(m['cost'])};  button let go during the cue or before the frames {m['hold_broken_trials']}")
     if rep:
         print(f"  replay through AGRT.py: {rep['proposals_same']} of {rep['n_trials']} proposals identical, {rep['ties_resolved']} tie(s), {len(rep['proposals_different'])} different; "
               f"largest difference alpha {rep['max_abs_alpha_diff']:.1e}, beta {rep['max_rel_beta_diff']:.1e} (relative)"
