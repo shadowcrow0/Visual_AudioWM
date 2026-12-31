@@ -4,7 +4,7 @@
 
 | 檔案 | 內容 |
 |---|---|
-| `sft_task_design.tex` / `.pdf` | SFT 的邏輯與引句、學習與測驗流程、三種探測與數量、SIC / MIC、選擇性影響的檢查、還沒決定的 |
+| `sft_task_design.tex` / `.pdf` | SFT 的邏輯與引句、學習與測驗流程、三種探測與數量、SIC / MIC、選擇性影響的檢查、已定的五項（DECISIONS 53）、還沒決定的 |
 | `sft_double_change_trials.tex` / `.pdf` | 顏色與聲音都換的四格（HH、HL、LH、LL）：各格的意思、怎麼比、各種結果代表什麼 |
 | `make_figures.py` | 畫 `fig_logic`、`fig_trial_types`、`fig_four_cells`、`fig_sic_example`（各有 PDF 與 PNG） |
 

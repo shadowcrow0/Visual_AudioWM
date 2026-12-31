@@ -42,7 +42,7 @@
 | How do you want to record IDs? | **URL parameters**。Prolific 會在網址後面加上 `?PROLIFIC_PID={{%PROLIFIC_PID%}}&STUDY_ID={{%STUDY_ID%}}&SESSION_ID={{%SESSION_ID%}}`；三個參數的名字不要改，頁面認的就是這三個（大寫） |
 | Completion paths | 保留 Manually review（看過資料再核准）。選「用網址把受試者導回 Prolific」，頁面會顯示這個研究的完成碼：**把它放進題目表（第 2 步）** |
 | How do you want to distribute your sample? | **Standard sample**（Quota sample 要另外定配額並加收費用，這裡用不到） |
-| 篩選條件（Filter participants / 預篩）【憑記憶】 | First language = English。可再考慮：色覺正常、聽力正常、核准率門檻；做過 `sft_calib` 的人要不要排除在 `sft_main` 之外，用「排除做過某研究的人」 |
+| 篩選條件（Filter participants / 預篩）【憑記憶】 | First language = English（已定：受試者限英語母語者，DECISIONS 53）。可再考慮：色覺正常、聽力正常、核准率門檻；做過 `sft_calib` 的人要不要排除在 `sft_main` 之外，用「排除做過某研究的人」 |
 | Credentials | No |
 | Reject exceptionally fast submissions | No（已經是人工審核；作答時間本來就有人快有人慢） |
 | How long will your study take to complete? | `sft_calib` 30 分鐘、`sft_main` 35、`grt_calib` 35（估計值，見下） |
