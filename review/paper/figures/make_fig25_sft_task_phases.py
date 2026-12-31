@@ -40,8 +40,9 @@ N_DOUBLE = 1
 N_SET = N_SAME + 4 * N_SINGLE + 4 * N_DOUBLE
 assert N_SET == int(num(r"^PROBES_PER_SET = (\d+)"))
 
-serif = next((f for f in ("Liberation Serif", "Times New Roman", "DejaVu Serif") if any(f == x.name for x in font_manager.fontManager.ttflist)), "serif")
-plt.rcParams.update({"font.family": serif, "pdf.fonttype": 42})
+plt.rcParams.update({"font.family": "serif", "font.serif": ["Times New Roman", "Times", "Liberation Serif", "DejaVu Serif"],
+                     "pdf.use14corefonts": True})          # PDF: the standard Times font; PNG: Times New Roman if installed, else its metric twin
+serif = "Times New Roman / Times"
 BLUE, GREEN, INK, GREY, FILL = "#2f5f8f", "#2e7d4f", "#1a1a1a", "#8a8a8a", "#f3f3f3"
 C1, C2, C1_NEAR = "#2a9d8f", "#e07a3f", "#3f9aa8"          # example colours only
 W, H = 0.185, 0.135                                          # a screen, in figure fractions
