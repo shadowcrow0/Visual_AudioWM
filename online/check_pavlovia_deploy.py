@@ -29,7 +29,8 @@ FIXED = ["index.html", "experiment.js", "conditions.json", "js/jspsych.js", "js/
          "js/plugin-html-keyboard-response.js", "js/plugin-audio-keyboard-response.js", "js/plugin-preload.js"]
 EXTRA = {"grt_calib": ["psi.js"], "grt_nocue": ["psi.js"], "grt_retrocue": ["psi.js"],        # page files one design needs beyond FIXED (grt_calib: the Psi procedure the page runs;
          "sft_calib": ["js/sft_fit.js", "js/sft_fit_wasm.js"],   # the two SFT projects: the calibration fit and its WebAssembly module)
-         "sft_main": ["js/sft_fit.js", "js/sft_fit_wasm.js"]}
+         "sft_main": ["js/sft_fit.js", "js/sft_fit_wasm.js"],
+         "sft_retrocue": ["js/sft_fit.js", "js/sft_fit_wasm.js"]}
 
 
 def upload_list(pilot):
